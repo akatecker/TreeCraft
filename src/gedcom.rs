@@ -391,15 +391,7 @@ impl Node {
 
     /// Puts this line and everything below it on a new level.
     pub fn set_level(&mut self, level: u32) {
-        if self.level != level || self.raw.is_some() {
-            if self.is_junk() {
-                // Not GEDCOM: keep the text as it is.
-                self.level = level;
-            } else {
-                self.level = level;
-                self.raw = None;
-            }
-        }
+        self.level = level;
         for child in &mut self.children {
             child.set_level(level + 1);
         }

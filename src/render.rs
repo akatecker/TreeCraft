@@ -1,0 +1,96 @@
+//! Charts as files: SVG, PDF (vector, fonts embedded) and PNG.
+
+use std::sync::{Arc, OnceLock};
+
+use svg2pdf::usvg;
+
+use crate::chart::{self, Scene};
+
+/// The fonts of the system, read once.
+fn fonts() -> Arc<usvg::fontdb::Database> {
+    static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
+    FONTS
+        .get_or_init(|| {
+            let mut db = usvg::fontdb::Database::new();
+            db.load_system_fonts();
+            // What "sans-serif" means if none of the named fonts exists.
+            for family in ["Helvetica Neue", "Helvetica", "Arial", "Segoe UI", "Liberation Sans", "DejaVu Sans"] {
+                if db.faces().any(|f| f.families.iter().any(|(name, _)| name == family)) {
+                    db.set_sans_serif_family(family);
+                    break;
+                }
+            }
+            Arc::new(db)
+        })
+        .clone()
+}
+
+fn parse(svg: &str) -> Result<usvg::Tree, String> {
+    let options = usvg::Options { fontdb: fonts(), ..usvg::Options::default() };
+    usvg::Tree::from_str(svg, &options).map_err(|e| format!("Die Zeichnung konnte nicht gelesen werden: {e}"))
+}
+
+/// A PDF with one page. `page` is the paper size in mm (the chart is scaled to fit);
+/// without it the page is as large as the chart.
+pub fn pdf(scene: &Scene, page: Option<(f32, f32)>) -> Result<Vec<u8>, String> {
+    let tree = parse(&chart::to_svg(scene, page, false, true))?;
+    // SVG sizes are in CSS pixels (96 per inch); a PDF counts in points (72 per inch).
+    let page_options = svg2pdf::PageOptions { dpi: 96.0 };
+    svg2pdf::to_pdf(&tree, svg2pdf::ConversionOptions::default(), page_options).map_err(|e| format!("Das PDF konnte nicht erzeugt werden: {e}"))
+}
+
+/// A PNG picture; `scale` 2.0 gives twice the resolution of the screen drawing.
+pub fn png(scene: &Scene, scale: f32) -> Result<Vec<u8>, String> {
+    let tree = parse(&chart::to_svg(scene, None, true, true))?;
+    let size = tree.size();
+    let mut scale = scale;
+    // Keep very large charts within what a picture can hold.
+    let longest = size.width().max(size.height()) * scale;
+    if longest > 16000.0 {
+        scale *= 16000.0 / longest;
+    }
+    let (w, h) = ((size.width() * scale).ceil() as u32, (size.height() * scale).ceil() as u32);
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(w.max(1), h.max(1)).ok_or("Das Bild ist zu groß.")?;
+    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
+    pixmap.encode_png().map_err(|e| format!("Das Bild konnte nicht geschrieben werden: {e}"))
+}
+
+pub fn svg(scene: &Scene) -> String {
+    chart::to_svg(scene, None, true, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::Store;
+
+    #[test]
+    fn demo_charts_become_pdf_and_png() {
+        let store = Store::open_in_memory().unwrap();
+        let id = store.import("d", "D", include_bytes!("../assets/beispiel.ged"), "").unwrap().tree_id;
+        let tree = store.load(id).unwrap();
+        let out = std::env::var_os("TREECRAFT_TEST_OUT").map(std::path::PathBuf::from);
+        let path = crate::relation::find(&tree, "I10", "I33").unwrap();
+        for (name, scene) in [
+            ("ahnen", chart::ancestors(&tree, "I30", 6)),
+            ("nachkommen", chart::descendants(&tree, "I1", 9)),
+            ("faecher", chart::fan(&tree, "I30", 7, 240.0)),
+            ("verwandtschaft", chart::relationship(&tree, &path)),
+        ] {
+            let pdf_bytes = pdf(&scene, Some((297.0, 210.0))).unwrap();
+            assert!(pdf_bytes.starts_with(b"%PDF-"), "{name}");
+            // Text is kept as text with an embedded font, not turned into outlines only.
+            assert!(pdf_bytes.windows(9).any(|w| w == b"/FontFile") || pdf_bytes.windows(5).any(|w| w == b"/Font"), "{name}: no font in the PDF");
+            let png_bytes = png(&scene, 1.0).unwrap();
+            assert!(png_bytes.starts_with(&[0x89, b'P', b'N', b'G']), "{name}");
+            let natural = pdf(&scene, None).unwrap();
+            assert!(natural.starts_with(b"%PDF-"));
+            if let Some(dir) = &out {
+                std::fs::create_dir_all(dir).unwrap();
+                std::fs::write(dir.join(format!("{name}.pdf")), &pdf_bytes).unwrap();
+                std::fs::write(dir.join(format!("{name}.png")), &png_bytes).unwrap();
+                std::fs::write(dir.join(format!("{name}.svg")), svg(&scene)).unwrap();
+            }
+        }
+    }
+}
