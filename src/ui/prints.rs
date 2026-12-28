@@ -1,0 +1,250 @@
+//! Decorated reports for a sheet of paper: the engraved family tree and the old map.
+//!
+//! Both are drawings made in one piece (`crate::kupferstich`, `crate::oldmap`). The window
+//! shows a picture of the sheet and writes it as PDF, PNG or SVG.
+
+use std::sync::mpsc::{Receiver, channel};
+
+use egui::{Color32, Pos2, RichText, Sense, Vec2};
+
+use super::charts::Format;
+use super::{Action, App, PickTarget, View, style, widgets};
+use crate::model::RecordType;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum PrintKind {
+    Engraving,
+    OldMap,
+}
+
+impl PrintKind {
+    pub const ALL: [PrintKind; 2] = [PrintKind::Engraving, PrintKind::OldMap];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            PrintKind::Engraving => "Kupferstich-Stammbaum",
+            PrintKind::OldMap => "Alte Landkarte",
+        }
+    }
+}
+
+/// The longest side of the picture shown in the window, in pixels.
+const PREVIEW_SIDE: u32 = 3200;
+/// The longest side of a PNG file.
+const PNG_SIDE: u32 = 7000;
+
+type Picture = Result<egui::ColorImage, String>;
+
+#[derive(Default)]
+pub struct PrintState {
+    pub engraving: crate::kupferstich::Options,
+    pub oldmap: crate::oldmap::Options,
+    /// What the drawing was made for.
+    key: String,
+    /// The drawing as SVG, or why there is none.
+    svg: Option<Result<String, String>>,
+    /// The picture of the drawing is being made for this key.
+    pending: Option<(String, Receiver<Picture>)>,
+    picture: Option<Result<egui::TextureHandle, String>>,
+    zoom: f32,
+    offset: Vec2,
+    fit: bool,
+}
+
+/// The paper size of a drawing in mm, from its `width` and `height`.
+pub fn paper_size(svg: &str) -> Option<(f32, f32)> {
+    let head = &svg[..svg.find('>')?];
+    let side = |name: &str| {
+        let rest = &head[head.find(&format!(" {name}=\""))? + name.len() + 3..];
+        rest[..rest.find('"')?].trim_end_matches("mm").parse::<f32>().ok()
+    };
+    Some((side("width")?, side("height")?))
+}
+
+fn rasterise(svg: &str, side: u32) -> Picture {
+    let png = crate::render::png_from_svg(svg, side)?;
+    let picture = image::load_from_memory(&png).map_err(|e| e.to_string())?.to_rgba8();
+    Ok(egui::ColorImage::from_rgba_unmultiplied([picture.width() as usize, picture.height() as usize], picture.as_raw()))
+}
+
+impl App {
+    /// The drawing for the settings, made anew when they or the tree changed.
+    fn ensure_print(&mut self, kind: PrintKind, root: &str, ctx: &egui::Context) {
+        let options = match kind {
+            PrintKind::Engraving => format!("{:?}", self.print.engraving),
+            PrintKind::OldMap => format!("{:?}", self.print.oldmap),
+        };
+        let key = format!("{kind:?}|{root}|{options}|{:?}", self.cache.key);
+        if self.print.key != key {
+            if kind == PrintKind::OldMap {
+                self.ensure_places();
+            }
+            let Some(tree) = &self.tree else { return };
+            let svg = match kind {
+                PrintKind::Engraving => crate::kupferstich::svg(tree, root, &self.print.engraving),
+                PrintKind::OldMap => match &self.cache.locations {
+                    Some(locations) => crate::oldmap::svg(tree, locations, root, &self.print.oldmap),
+                    None => Err("Die Orte konnten nicht gelesen werden.".into()),
+                },
+            };
+            let state = &mut self.print;
+            state.key = key.clone();
+            state.picture = None;
+            state.pending = None;
+            state.fit = true;
+            if let Ok(svg) = &svg {
+                // Drawing the picture takes a moment: it is done beside the window.
+                let (tx, rx) = channel();
+                let (svg, ctx) = (svg.clone(), ctx.clone());
+                std::thread::spawn(move || {
+                    let _ = tx.send(rasterise(&svg, PREVIEW_SIDE));
+                    ctx.request_repaint();
+                });
+                state.pending = Some((key, rx));
+            }
+            state.svg = Some(svg);
+        }
+        let state = &mut self.print;
+        if let Some((for_key, rx)) = &state.pending {
+            if let Ok(picture) = rx.try_recv() {
+                if *for_key == state.key {
+                    state.picture = Some(picture.map(|p| ctx.load_texture("print", p, egui::TextureOptions::LINEAR)));
+                }
+                state.pending = None;
+            }
+        }
+    }
+
+    pub(super) fn print_view(&mut self, ui: &mut egui::Ui, kind: PrintKind, root: &str) {
+        let Some(tree) = &self.tree else { return };
+        if tree.person(root).is_none() {
+            ui.label("Diese Person gibt es nicht mehr.");
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            widgets::person_line(ui, tree, root, &mut self.actions);
+            if ui.button("Person wählen …").clicked() {
+                self.actions.push(Action::Pick { rtype: RecordType::Individual, target: PickTarget::ChartRoot });
+            }
+            ui.separator();
+            match kind {
+                PrintKind::Engraving => engraving_options(ui, &mut self.print.engraving),
+                PrintKind::OldMap => oldmap_options(ui, &mut self.print.oldmap),
+            }
+        });
+        self.ensure_print(kind, root, ui.ctx());
+        let state = &mut self.print;
+        let ready = matches!(state.svg, Some(Ok(_)));
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("−").on_hover_text("Verkleinern").clicked() {
+                state.zoom = (state.zoom / 1.25).max(0.02);
+            }
+            if ui.button("+").on_hover_text("Vergrößern").clicked() {
+                state.zoom = (state.zoom * 1.25).min(8.0);
+            }
+            if ui.button("Einpassen").clicked() {
+                state.fit = true;
+            }
+            ui.separator();
+            for (label, format) in [("PDF …", Format::Pdf), ("PNG …", Format::Png), ("SVG …", Format::Svg)] {
+                if ui.add_enabled(ready, egui::Button::new(label)).clicked() {
+                    self.actions.push(Action::ExportPrint(kind, format));
+                }
+            }
+            if let Some(Ok(svg)) = &state.svg {
+                if let Some((w, h)) = paper_size(svg) {
+                    ui.label(RichText::new(format!("Blatt {w:.0} × {h:.0} mm")).weak()).on_hover_text("Das PDF hat genau diese Größe. Beim Drucken auf kleineres Papier „an Seite anpassen“ wählen.");
+                }
+            }
+        });
+        let (response, painter) = ui.allocate_painter(ui.available_size(), Sense::click_and_drag());
+        let rect = response.rect;
+        painter.rect_filled(rect, 4.0, if ui.visuals().dark_mode { Color32::from_gray(34) } else { Color32::from_gray(214) });
+        let note = |text: &str, color: Color32| {
+            painter.text(rect.center(), egui::Align2::CENTER_CENTER, text, style::semibold(15.0), color);
+        };
+        let weak = ui.visuals().weak_text_color();
+        match (&state.svg, &state.picture) {
+            (Some(Err(e)), _) | (_, Some(Err(e))) => note(e, style::WARNING),
+            (_, Some(Ok(texture))) => {
+                let size = texture.resolution_vec2();
+                if state.fit && rect.width() > 10.0 {
+                    state.fit = false;
+                    state.zoom = ((rect.width() - 30.0) / size.x).min((rect.height() - 30.0) / size.y).max(0.02);
+                    state.offset = (rect.size() - size * state.zoom) / 2.0;
+                }
+                if response.dragged() {
+                    state.offset += response.drag_delta();
+                }
+                if let Some(pointer) = response.hover_pos() {
+                    let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta()));
+                    let factor = if response.double_clicked() { 1.6 } else { pinch };
+                    if factor != 1.0 {
+                        let new = (state.zoom * factor).clamp(0.02, 8.0);
+                        let at = (pointer - rect.min - state.offset) / state.zoom;
+                        state.offset = pointer - rect.min - at * new;
+                        state.zoom = new;
+                    } else if scroll != Vec2::ZERO {
+                        state.offset += scroll;
+                    }
+                }
+                let sheet = egui::Rect::from_min_size(rect.min + state.offset, size * state.zoom);
+                let painter = painter.with_clip_rect(rect);
+                painter.rect_filled(sheet.translate(Vec2::splat(3.0)), 0.0, Color32::from_black_alpha(70));
+                painter.image(texture.id(), sheet, egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+            }
+            _ => {
+                note("Die Zeichnung entsteht …", weak);
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(150));
+            }
+        }
+    }
+
+    pub(super) fn export_print(&mut self, kind: PrintKind, format: Format) {
+        let Some(tree) = &self.tree else { return };
+        let View::Print(_, root) = &self.view else { return };
+        let (extension, filter) = match format {
+            Format::Pdf => ("pdf", "PDF"),
+            Format::Png => ("png", "PNG-Bild"),
+            Format::Svg => ("svg", "SVG-Zeichnung"),
+        };
+        let name: String = format!("{} {}", kind.label(), tree.person_name(root)).chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' { c } else { '_' }).collect();
+        let Some(path) = rfd::FileDialog::new().set_title("Bericht sichern").set_file_name(format!("{name}.{extension}")).add_filter(filter, &[extension]).save_file() else { return };
+        match self.write_print(format, &path) {
+            Ok(()) => self.info(format!("Bericht gesichert: {}", path.display())),
+            Err(e) => self.error(e),
+        }
+    }
+
+    /// Writes the drawing that is shown.
+    pub fn write_print(&self, format: Format, path: &std::path::Path) -> Result<(), String> {
+        let svg = match &self.print.svg {
+            Some(Ok(svg)) => svg,
+            Some(Err(e)) => return Err(e.clone()),
+            None => return Err("Kein Bericht geöffnet.".into()),
+        };
+        let bytes = match format {
+            Format::Pdf => crate::render::pdf_from_svg(svg)?,
+            Format::Png => crate::render::png_from_svg(svg, PNG_SIDE)?,
+            Format::Svg => svg.clone().into_bytes(),
+        };
+        std::fs::write(path, bytes).map_err(|e| format!("Die Datei konnte nicht geschrieben werden: {e}"))
+    }
+
+    /// Whether the picture of the report is on the screen (for tests).
+    pub fn print_ready(&self) -> Option<Result<(), String>> {
+        match (&self.print.svg, &self.print.picture) {
+            (Some(Err(e)), _) | (_, Some(Err(e))) => Some(Err(e.clone())),
+            (_, Some(Ok(_))) => Some(Ok(())),
+            _ => None,
+        }
+    }
+}
+
+fn engraving_options(ui: &mut egui::Ui, options: &mut crate::kupferstich::Options) {
+    use crate::kupferstich::Kind;
+    ui.selectable_value(&mut options.kind, Kind::Ancestors, "Vorfahren").on_hover_text("Die Person am Stamm, die Vorfahren in der Krone");
+    ui.selectable_value(&mut options.kind, Kind::Descendants, "Nachkommen").on_hover_text("Die Person mit ihren Partnern am Stamm, die Nachkommen in den Ästen");
+}
+
+fn oldmap_options(_ui: &mut egui::Ui, _options: &mut crate::oldmap::Options) {}

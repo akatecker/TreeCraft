@@ -12,6 +12,8 @@ mod geomap;
 mod lists;
 mod map;
 mod places;
+mod prints;
+pub use prints::PrintKind;
 mod record;
 mod reports;
 pub mod script;
@@ -68,6 +70,8 @@ pub enum View {
     List(RecordType),
     Record(String),
     Chart(ChartKind, String),
+    /// A decorated report for a sheet of paper, starting from this person.
+    Print(PrintKind, String),
     Relation,
     Places,
     Map,
@@ -146,6 +150,7 @@ pub enum Action {
     ImportPlacesDialog,
     ExportPlacesDialog,
     ExportChart(charts::Format),
+    ExportPrint(PrintKind, charts::Format),
     Confirm { title: String, text: String, button: String, then: Box<Action> },
     Info(String),
     Error(String),
@@ -218,6 +223,7 @@ pub struct App {
     show_raw: bool,
     chart: charts::ChartState,
     geomap: geomap::GeoMapState,
+    print: prints::PrintState,
     ws: workspace::Workspace,
     relation: (Option<String>, Option<String>),
     places: places::PlacesState,
@@ -258,6 +264,7 @@ impl App {
             show_raw: false,
             chart: charts::ChartState::default(),
             geomap: geomap::GeoMapState::default(),
+            print: prints::PrintState::default(),
             ws: workspace::Workspace::default(),
             relation: (None, None),
             places: places::PlacesState::default(),
@@ -369,7 +376,7 @@ impl App {
         if let View::Workspace(xref) = &self.view {
             self.ws.selected = Some(xref.clone());
         }
-        if let View::Record(xref) | View::Chart(_, xref) | View::Workspace(xref) = self.view.clone() {
+        if let View::Record(xref) | View::Chart(_, xref) | View::Print(_, xref) | View::Workspace(xref) = self.view.clone() {
             self.remember_person(&xref);
         }
     }
@@ -398,6 +405,7 @@ impl App {
             View::List(t) => t.plural().to_string(),
             View::Record(x) => tree.map(|t| t.title(x)).unwrap_or_default(),
             View::Chart(k, x) => format!("{} – {}", k.label(), tree.map(|t| t.person_name(x)).unwrap_or_default()),
+            View::Print(k, x) => format!("{} – {}", k.label(), tree.map(|t| t.person_name(x)).unwrap_or_default()),
             View::Relation => "Verwandtschaft".into(),
             View::Places => "Orte".into(),
             View::Map => "Karte".into(),
@@ -517,6 +525,11 @@ impl App {
                     item(ui, self, kind.label(), None, View::Chart(kind, focus.clone().unwrap_or_default()), on);
                 }
                 item(ui, self, "Verwandtschaft", None, View::Relation, v == View::Relation);
+                group(ui, "BERICHTE");
+                for kind in PrintKind::ALL {
+                    let on = matches!(&v, View::Print(k, _) if *k == kind);
+                    item(ui, self, kind.label(), None, View::Print(kind, focus.clone().unwrap_or_default()), on);
+                }
                 group(ui, "ORTE");
                 item(ui, self, "Orte", None, View::Places, v == View::Places);
                 item(ui, self, "Karte", None, View::Map, v == View::Map);
@@ -616,6 +629,7 @@ impl App {
             View::List(t) => self.list_view(ui, t),
             View::Record(x) => self.record_view(ui, &x),
             View::Chart(kind, x) => self.chart_view(ui, kind, &x),
+            View::Print(kind, x) => self.print_view(ui, kind, &x),
             View::Relation => self.relation_view(ui),
             View::Places => self.places_view(ui),
             View::Map => self.map_view(ui),
@@ -905,6 +919,13 @@ impl App {
                             return;
                         }
                     },
+                    View::Print(kind, x) if x.is_empty() => match self.focus_person() {
+                        Some(x) => View::Print(kind, x),
+                        None => {
+                            self.info("Der Stammbaum enthält noch keine Person.");
+                            return;
+                        }
+                    },
                     v => v,
                 };
                 self.set_view(view);
@@ -1126,8 +1147,10 @@ impl App {
                 PickTarget::RelationA => self.relation.0 = Some(xref),
                 PickTarget::RelationB => self.relation.1 = Some(xref),
                 PickTarget::ChartRoot => {
-                    if let View::Chart(kind, _) = self.view {
-                        self.set_view(View::Chart(kind, xref));
+                    match self.view {
+                        View::Chart(kind, _) => self.set_view(View::Chart(kind, xref)),
+                        View::Print(kind, _) => self.set_view(View::Print(kind, xref)),
+                        _ => {}
                     }
                 }
                 PickTarget::Person(target) => self.add_person(target, None, Some(xref)),
@@ -1163,6 +1186,7 @@ impl App {
                 }
             }
             Action::ExportChart(format) => self.export_chart(format),
+            Action::ExportPrint(kind, format) => self.export_print(kind, format),
             Action::Confirm { title, text, button, then } => self.dialog = Some(Dialog::Confirm { title, text, button, then: Some(then) }),
             Action::Info(text) => self.info(text),
             Action::Error(text) => self.error(text),
@@ -1261,6 +1285,8 @@ impl App {
                         View::Chart(ChartKind::Fan, arg)
                     }
                     "compact" => View::Chart(ChartKind::Compact, arg),
+                    "engraving" => View::Print(PrintKind::Engraving, arg),
+                    "oldmap" => View::Print(PrintKind::OldMap, arg),
                     "geomap" => {
                         self.geomap.all = false;
                         View::Chart(ChartKind::GeoMap, arg)
