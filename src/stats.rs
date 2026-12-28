@@ -64,10 +64,20 @@ pub fn is_living(tree: &Tree, xref: &str, this_year: i32) -> bool {
     match p.birth.as_ref().and_then(|b| b.date.year()) {
         Some(year) => this_year - year < 100,
         None => {
-            // No birth: judge by the marriage or the children.
-            let later: Option<i32> =
-                tree.partner_families(xref).iter().filter_map(|(f, _)| tree.family(f)).filter_map(|f| f.marriage.as_ref().and_then(|m| m.date.year())).max();
-            later.map(|y| this_year - y < 80).unwrap_or(true)
+            // No birth: judge by the marriage, the children, the parents and the partners.
+            let year_of = |x: &str| tree.person(x).and_then(|p| p.birth.as_ref().and_then(|b| b.date.year()));
+            let families = tree.partner_families(xref);
+            let married = families.iter().filter_map(|(f, _)| tree.family(f)).filter_map(|f| f.marriage.as_ref().and_then(|m| m.date.year())).min();
+            let first_child = tree.children(xref).iter().filter_map(|c| year_of(c)).min();
+            let parent = [tree.father(xref), tree.mother(xref)].into_iter().flatten().filter_map(|x| year_of(&x)).min();
+            let partner = families.iter().filter_map(|(_, p)| p.as_deref()).filter_map(year_of).min();
+            // Married at 15 or later, a child at 15 or later, born at most 60 years after a
+            // parent and at most 30 years after a partner: older than 100 means not living.
+            let too_old = married.is_some_and(|y| this_year - y >= 85)
+                || first_child.is_some_and(|y| this_year - y >= 85)
+                || parent.is_some_and(|y| this_year - y >= 160)
+                || partner.is_some_and(|y| this_year - y >= 130);
+            !too_old
         }
     }
 }

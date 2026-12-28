@@ -9,7 +9,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use egui::{Color32, FontId, Pos2, RichText, Sense, Stroke, Vec2};
 
-use super::{Action, App, View, widgets};
+use super::{Action, App, View, style, widgets};
 use crate::places::coords_of;
 use crate::store::Store;
 
@@ -33,8 +33,10 @@ pub struct MapState {
     fitted: bool,
     tiles: HashMap<TileKey, Tile>,
     fetching: usize,
-    tx: Sender<(TileKey, Option<egui::ColorImage>)>,
-    rx: Receiver<(TileKey, Option<egui::ColorImage>)>,
+    tx: Sender<(TileKey, Result<egui::ColorImage, String>)>,
+    rx: Receiver<(TileKey, Result<egui::ColorImage, String>)>,
+    /// Why the last map picture could not be loaded.
+    error: Option<String>,
     selected: Option<String>,
 }
 
@@ -54,16 +56,25 @@ fn tile_file(key: TileKey) -> std::path::PathBuf {
     crate::store::data_dir().join("tiles").join(key.0.to_string()).join(key.1.to_string()).join(format!("{}.png", key.2))
 }
 
+/// Gets one map picture from the tile server.
+fn download(key: TileKey) -> Result<Vec<u8>, String> {
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(20)))
+        .user_agent(concat!("TreeCraft/", env!("CARGO_PKG_VERSION"), " (desktop genealogy program)"))
+        .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).build())
+        .build();
+    let agent: ureq::Agent = config.into();
+    let mut response = agent.get(format!("{TILE_SERVER}/{}/{}/{}.png", key.0, key.1, key.2)).call().map_err(|e| e.to_string())?;
+    response.body_mut().with_config().limit(4 * 1024 * 1024).read_to_vec().map_err(|e| e.to_string())
+}
+
 /// Reads a map picture from the folder of kept pictures, else from the tile server.
-fn fetch(key: TileKey) -> Option<egui::ColorImage> {
+fn fetch(key: TileKey) -> Result<egui::ColorImage, String> {
     let file = tile_file(key);
     let bytes = match std::fs::read(&file) {
         Ok(bytes) => bytes,
         Err(_) => {
-            let config = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(20))).user_agent(concat!("TreeCraft/", env!("CARGO_PKG_VERSION"), " (desktop genealogy program)")).build();
-            let agent: ureq::Agent = config.into();
-            let mut response = agent.get(format!("{TILE_SERVER}/{}/{}/{}.png", key.0, key.1, key.2)).call().ok()?;
-            let bytes = response.body_mut().with_config().limit(4 * 1024 * 1024).read_to_vec().ok()?;
+            let bytes = download(key)?;
             if let Some(dir) = file.parent() {
                 let _ = std::fs::create_dir_all(dir);
             }
@@ -71,19 +82,20 @@ fn fetch(key: TileKey) -> Option<egui::ColorImage> {
             bytes
         }
     };
-    let picture = image::load_from_memory(&bytes).ok()?.to_rgba8();
-    Some(egui::ColorImage::from_rgba_unmultiplied([picture.width() as usize, picture.height() as usize], picture.as_raw()))
+    let picture = image::load_from_memory(&bytes).map_err(|e| e.to_string())?.to_rgba8();
+    Ok(egui::ColorImage::from_rgba_unmultiplied([picture.width() as usize, picture.height() as usize], picture.as_raw()))
 }
 
 impl MapState {
     pub fn new(online: bool) -> MapState {
         let (tx, rx) = channel();
-        MapState { online, centre: (14.0, 48.0), zoom: 5.0, fitted: false, tiles: HashMap::new(), fetching: 0, tx, rx, selected: None }
+        MapState { online, centre: (14.0, 48.0), zoom: 5.0, fitted: false, tiles: HashMap::new(), fetching: 0, tx, rx, error: None, selected: None }
     }
 
     pub fn set_online(&mut self, store: &Store, online: bool) {
         self.online = online;
         let _ = store.set_setting("online_map", if online { "1" } else { "0" });
+        self.error = None;
         if !online {
             self.tiles.clear();
         }
@@ -138,6 +150,9 @@ impl App {
                 self.places.only_missing = true;
                 self.actions.push(Action::Go(View::Places));
             }
+            if self.map.online && let Some(error) = &self.map.error {
+                ui.label(RichText::new("Kartenbilder lassen sich nicht laden").color(style::WARNING)).on_hover_text(error);
+            }
         });
         if online != self.map.online {
             self.map.set_online(&self.store, online);
@@ -190,8 +205,14 @@ impl App {
         while let Ok((key, picture)) = state.rx.try_recv() {
             state.fetching = state.fetching.saturating_sub(1);
             let tile = match picture {
-                Some(picture) => Tile::Ready(ui.ctx().load_texture(format!("tile-{}-{}-{}", key.0, key.1, key.2), picture, egui::TextureOptions::LINEAR)),
-                None => Tile::Failed,
+                Ok(picture) => {
+                    state.error = None;
+                    Tile::Ready(ui.ctx().load_texture(format!("tile-{}-{}-{}", key.0, key.1, key.2), picture, egui::TextureOptions::LINEAR))
+                }
+                Err(e) => {
+                    state.error = Some(e);
+                    Tile::Failed
+                }
             };
             state.tiles.insert(key, tile);
         }
@@ -327,6 +348,16 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Needs the internet, so it only runs when asked for:
+    /// `cargo test --lib map -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn one_map_picture_can_be_downloaded() {
+        let bytes = download((4, 8, 5)).unwrap();
+        println!("{} bytes", bytes.len());
+        assert!(bytes.starts_with(b"\x89PNG"));
+    }
 
     #[test]
     fn projection_roundtrips() {

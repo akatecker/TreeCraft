@@ -15,8 +15,12 @@ fn harness<'a>() -> Ui<'a> {
 }
 
 fn harness_with<'a>(store: Store) -> Ui<'a> {
+    harness_themed(store, egui::Theme::Dark)
+}
+
+fn harness_themed<'a>(store: Store, theme: egui::Theme) -> Ui<'a> {
     let mut store = Some(store);
-    let mut harness = Harness::builder().with_size(egui::vec2(1320.0, 860.0)).with_max_steps(40).build_ui_state(
+    let mut harness = Harness::builder().with_theme(theme).with_size(egui::vec2(1320.0, 860.0)).with_max_steps(40).build_ui_state(
         move |ui, app: &mut Option<App>| {
             if app.is_none() {
                 *app = Some(App::new(ui.ctx(), store.take().unwrap()));
@@ -283,4 +287,19 @@ fn a_field_keeps_the_keyboard_when_the_status_message_runs_out() {
     harness.event(egui::Event::Text("!".into()));
     harness.run_steps(3);
     assert!(harness.get_all_by_role(egui::accesskit::Role::TextInput).any(|n| n.value().is_some_and(|v| v.contains('!') && v.contains("Buchhalter"))));
+}
+
+#[test]
+fn the_light_theme_draws_too() {
+    let mut harness = harness_themed(Store::open_in_memory().unwrap(), egui::Theme::Light);
+    click(&mut harness, "Beispielbaum laden");
+    shot(&mut harness, "40-hell-uebersicht");
+    click(&mut harness, "Personen  ·  33");
+    click(&mut harness, "Baumgartner, Karl");
+    shot(&mut harness, "41-hell-person");
+    click(&mut harness, "Bearbeiten");
+    shot(&mut harness, "42-hell-bearbeiten");
+    harness.get_all_by_label("Statistik").next().unwrap().click();
+    harness.run_steps(4);
+    shot(&mut harness, "43-hell-statistik");
 }
