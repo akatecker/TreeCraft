@@ -4172,6 +4172,7 @@ dependencies = [
  "rusqlite",
  "svg2pdf",
  "tempfile",
+ "ttf-parser",
  "unicode-normalization",
  "ureq",
 ]

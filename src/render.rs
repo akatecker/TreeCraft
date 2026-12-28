@@ -13,6 +13,10 @@ fn fonts() -> Arc<usvg::fontdb::Database> {
         .get_or_init(|| {
             let mut db = usvg::fontdb::Database::new();
             db.load_system_fonts();
+            // The fonts of the decorated reports are part of the program.
+            for face in crate::fonts::Face::ALL {
+                db.load_font_data(face.data().to_vec());
+            }
             // What "sans-serif" means if none of the named fonts exists.
             for family in ["Helvetica Neue", "Helvetica", "Arial", "Segoe UI", "Liberation Sans", "DejaVu Sans"] {
                 if db.faces().any(|f| f.families.iter().any(|(name, _)| name == family)) {
@@ -55,6 +59,24 @@ pub fn png(scene: &Scene, scale: f32) -> Result<Vec<u8>, String> {
     pixmap.encode_png().map_err(|e| format!("Das Bild konnte nicht geschrieben werden: {e}"))
 }
 
+/// A PDF from a finished SVG drawing (the decorated reports). The page is as large as the
+/// drawing says (`width`/`height` in mm).
+pub fn pdf_from_svg(svg: &str) -> Result<Vec<u8>, String> {
+    let tree = parse(svg)?;
+    svg2pdf::to_pdf(&tree, svg2pdf::ConversionOptions::default(), svg2pdf::PageOptions { dpi: 96.0 }).map_err(|e| format!("Das PDF konnte nicht erzeugt werden: {e}"))
+}
+
+/// A PNG picture of a finished SVG drawing, at most `max_side` pixels wide or high.
+pub fn png_from_svg(svg: &str, max_side: u32) -> Result<Vec<u8>, String> {
+    let tree = parse(svg)?;
+    let size = tree.size();
+    let scale = max_side as f32 / size.width().max(size.height());
+    let (w, h) = ((size.width() * scale).ceil() as u32, (size.height() * scale).ceil() as u32);
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(w.max(1), h.max(1)).ok_or("Das Bild ist zu groß.")?;
+    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
+    pixmap.encode_png().map_err(|e| format!("Das Bild konnte nicht geschrieben werden: {e}"))
+}
+
 pub fn svg(scene: &Scene) -> String {
     chart::to_svg(scene, None, true, true)
 }
@@ -63,6 +85,27 @@ pub fn svg(scene: &Scene) -> String {
 mod tests {
     use super::*;
     use crate::store::Store;
+
+    #[test]
+    fn the_fonts_of_the_program_are_used() {
+        let mut svg = String::from("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120mm\" height=\"60mm\" viewBox=\"0 0 120 60\"><rect width=\"120\" height=\"60\" fill=\"#f4ecd8\"/>");
+        for (i, face) in crate::fonts::Face::ALL.into_iter().enumerate() {
+            svg.push_str(&format!("<text x=\"5\" y=\"{}\" font-size=\"7\" {}>Václav Dvořák 1798 Größe</text>", 10 + 10 * i, face.svg()));
+        }
+        svg.push_str("</svg>");
+        let pdf = pdf_from_svg(&svg).unwrap();
+        let text = String::from_utf8_lossy(&pdf);
+        for name in ["EBGaramond-Regular", "EBGaramond-Italic", "EBGaramond-SemiBold", "PinyonScript"] {
+            assert!(text.contains(name), "{name} is not in the PDF");
+        }
+        let png = png_from_svg(&svg, 1200).unwrap();
+        assert!(png.starts_with(&[0x89, b'P', b'N', b'G']));
+        if let Some(dir) = std::env::var_os("TREECRAFT_TEST_OUT").map(std::path::PathBuf::from) {
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("schriften.png"), &png).unwrap();
+            std::fs::write(dir.join("schriften.pdf"), &pdf).unwrap();
+        }
+    }
 
     #[test]
     fn demo_charts_become_pdf_and_png() {

@@ -27,6 +27,8 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 svg2pdf = "0.13"
 resvg = "0.45"
 unicode-normalization = "0.1"
+# Widths of the fonts that come with the program (the decorated reports).
+ttf-parser = "0.25"
 # Map tiles (only when the user switches the online map on).
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
 
