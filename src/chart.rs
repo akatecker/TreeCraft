@@ -37,6 +37,35 @@ pub enum Item {
     Text { x: f32, y: f32, text: String, size: f32, bold: bool, color: Rgb, anchor: Anchor, angle: f32 },
     /// A ring segment; angles in radians, clockwise from the right.
     Wedge { cx: f32, cy: f32, r0: f32, r1: f32, a0: f32, a1: f32, fill: Rgb, stroke: Rgb, link: Option<String> },
+    /// A circle; `dash` gives the lengths of stroke and gap of a dashed outline.
+    Circle { cx: f32, cy: f32, r: f32, fill: Option<Rgb>, stroke: Rgb, width: f32, dash: Option<(f32, f32)>, link: Option<String> },
+    /// A dashed line (`on` drawn, `off` left out).
+    Dashed { points: Vec<(f32, f32)>, color: Rgb, width: f32, on: f32, off: f32 },
+}
+
+/// The points of an arc (angles in radians, clockwise from the right), close enough
+/// together to look round.
+pub fn arc(cx: f32, cy: f32, r: f32, a0: f32, a1: f32) -> Vec<(f32, f32)> {
+    let steps = (((a1 - a0).abs() * r / 4.0).ceil() as usize).clamp(2, 240);
+    (0..=steps).map(|i| a0 + (a1 - a0) * i as f32 / steps as f32).map(|a| (cx + r * a.cos(), cy + r * a.sin())).collect()
+}
+
+/// The points of a cubic Bézier curve from `a` to `b` with the control points `c0` and `c1`.
+pub fn curve(a: (f32, f32), c0: (f32, f32), c1: (f32, f32), b: (f32, f32)) -> Vec<(f32, f32)> {
+    (0..=24)
+        .map(|i| i as f32 / 24.0)
+        .map(|t| {
+            let u = 1.0 - t;
+            let (w0, w1, w2, w3) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
+            (w0 * a.0 + w1 * c0.0 + w2 * c1.0 + w3 * b.0, w0 * a.1 + w1 * c0.1 + w2 * c1.1 + w3 * b.1)
+        })
+        .collect()
+}
+
+/// A scene from shapes placed anywhere: moved to start at (0, 0) and sized to its shapes.
+/// The shapes keep their order: what comes later is drawn on top.
+pub fn scene(title: String, items: Vec<Item>) -> Scene {
+    arrange(title, items, false)
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -129,7 +158,11 @@ fn elbow(from: (f32, f32), to: (f32, f32)) -> Item {
     Item::Line { points: vec![from, (mid, from.1), (mid, to.1), to], color: LINE, width: 1.2 }
 }
 
-fn finish(title: String, mut items: Vec<Item>) -> Scene {
+fn finish(title: String, items: Vec<Item>) -> Scene {
+    arrange(title, items, true)
+}
+
+fn arrange(title: String, mut items: Vec<Item>, lines_first: bool) -> Scene {
     // The drawing is moved so that it starts at (0, 0) and is exactly as large as its shapes.
     let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
     let mut grow = |x: f32, y: f32| {
@@ -152,10 +185,14 @@ fn finish(title: String, mut items: Vec<Item>) -> Scene {
                     grow(cx + r0 * a.cos(), cy + r0 * a.sin());
                 }
             }
-            Item::Line { points, .. } => {
+            Item::Line { points, .. } | Item::Dashed { points, .. } => {
                 for p in points {
                     grow(p.0, p.1);
                 }
+            }
+            Item::Circle { cx, cy, r, .. } => {
+                grow(cx - r, cy - r);
+                grow(cx + r, cy + r);
             }
             Item::Text { .. } => {}
         }
@@ -169,11 +206,11 @@ fn finish(title: String, mut items: Vec<Item>) -> Scene {
                 *x -= x0;
                 *y -= y0;
             }
-            Item::Wedge { cx, cy, .. } => {
+            Item::Wedge { cx, cy, .. } | Item::Circle { cx, cy, .. } => {
                 *cx -= x0;
                 *cy -= y0;
             }
-            Item::Line { points, .. } => {
+            Item::Line { points, .. } | Item::Dashed { points, .. } => {
                 for p in points {
                     p.0 -= x0;
                     p.1 -= y0;
@@ -181,8 +218,10 @@ fn finish(title: String, mut items: Vec<Item>) -> Scene {
             }
         }
     }
-    // Lines below boxes.
-    items.sort_by_key(|i| !matches!(i, Item::Line { .. }));
+    if lines_first {
+        // Lines below boxes.
+        items.sort_by_key(|i| !matches!(i, Item::Line { .. }));
+    }
     Scene { title, width: (x1 - x0).max(1.0), height: (y1 - y0).max(1.0), items }
 }
 
@@ -522,6 +561,15 @@ pub fn to_svg(scene: &Scene, page: Option<(f32, f32)>, background: bool, with_ti
                 let weight = if *bold { " font-weight=\"bold\"" } else { "" };
                 // The middle of the text sits about a third of the font size above the baseline.
                 out.push_str(&format!("<text x=\"{x:.1}\" y=\"{:.1}\" font-size=\"{size}\" text-anchor=\"{anchor}\" fill=\"{}\"{weight}{rotate}>{}</text>\n", y + size * 0.35, rgb(*color), esc(text)));
+            }
+            Item::Dashed { points, color, width, on, off } => {
+                let pts: Vec<String> = points.iter().map(|p| format!("{:.1},{:.1}", p.0, p.1)).collect();
+                out.push_str(&format!("<polyline points=\"{}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{width}\" stroke-dasharray=\"{on} {off}\"/>\n", pts.join(" "), rgb(*color)));
+            }
+            Item::Circle { cx, cy, r, fill, stroke, width, dash, .. } => {
+                let fill = fill.map(rgb).unwrap_or_else(|| "none".into());
+                let dash = dash.map(|(on, off)| format!(" stroke-dasharray=\"{on} {off}\"")).unwrap_or_default();
+                out.push_str(&format!("<circle cx=\"{cx:.1}\" cy=\"{cy:.1}\" r=\"{r:.1}\" fill=\"{fill}\" stroke=\"{}\" stroke-width=\"{width}\"{dash}/>\n", rgb(*stroke)));
             }
             Item::Wedge { cx, cy, r0, r1, a0, a1, fill, stroke, .. } => {
                 let style = format!("fill=\"{}\" stroke=\"{}\" stroke-width=\"1\"", rgb(*fill), rgb(*stroke));

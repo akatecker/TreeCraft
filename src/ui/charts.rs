@@ -40,6 +40,7 @@ fn c32(c: chart::Rgb) -> Color32 {
 fn hit(scene: &Scene, x: f32, y: f32) -> Option<&str> {
     scene.items.iter().rev().find_map(|item| match item {
         Item::Rect { x: rx, y: ry, w, h, link: Some(link), .. } if x >= *rx && x <= rx + w && y >= *ry && y <= ry + h => Some(link.as_str()),
+        Item::Circle { cx, cy, r, link: Some(link), .. } if (x - cx).hypot(y - cy) <= *r => Some(link.as_str()),
         Item::Wedge { cx, cy, r0, r1, a0, a1, link: Some(link), .. } => {
             let (dx, dy) = (x - cx, y - cy);
             let r = (dx * dx + dy * dy).sqrt();
@@ -132,6 +133,30 @@ impl App {
                 Item::Line { points, color, width } => {
                     let pts: Vec<Pos2> = points.iter().map(|p| at(p.0, p.1)).collect();
                     painter.line(pts, Stroke::new((width * zoom).max(0.6), c32(*color)));
+                }
+                Item::Dashed { points, color, width, on, off } => {
+                    let pts: Vec<Pos2> = points.iter().map(|p| at(p.0, p.1)).collect();
+                    painter.extend(egui::Shape::dashed_line(&pts, Stroke::new((width * zoom).max(0.6), c32(*color)), (on * zoom).max(1.0), (off * zoom).max(1.0)));
+                }
+                Item::Circle { cx, cy, r, fill, stroke, width, dash, .. } => {
+                    let (centre, radius) = (at(*cx, *cy), r * zoom);
+                    if !visible.expand(radius).contains(centre) {
+                        continue;
+                    }
+                    if let Some(fill) = fill {
+                        painter.circle_filled(centre, radius, c32(*fill));
+                    }
+                    let line = Stroke::new((width * zoom).max(0.6), c32(*stroke));
+                    match dash {
+                        Some((on, off)) => {
+                            let steps = ((radius * std::f32::consts::TAU / 3.0).ceil() as usize).clamp(12, 240);
+                            let pts: Vec<Pos2> = (0..=steps).map(|i| i as f32 / steps as f32 * std::f32::consts::TAU).map(|a| centre + Vec2::new(a.cos(), a.sin()) * radius).collect();
+                            painter.extend(egui::Shape::dashed_line(&pts, line, (on * zoom).max(1.0), (off * zoom).max(1.0)));
+                        }
+                        None => {
+                            painter.circle_stroke(centre, radius, line);
+                        }
+                    }
                 }
                 Item::Text { x, y, text, size, bold, color, anchor, angle } => {
                     let px = size * zoom;

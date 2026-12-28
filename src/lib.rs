@@ -9,6 +9,7 @@ mod encoding_tables;
 pub mod fonts;
 pub mod gedcom;
 pub mod kupferstich;
+pub mod lebenswelt;
 pub mod model;
 pub mod oldmap;
 pub mod places;

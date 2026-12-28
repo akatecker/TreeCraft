@@ -9,3 +9,5 @@
 !tests/fixtures/*.ged
 !assets/beispiel.ged
 /private
+# Arbeitsordner von Claude Code
+/.claude/

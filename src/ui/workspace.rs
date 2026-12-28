@@ -27,6 +27,8 @@ const GROUP_GAP: f32 = 30.0;
 const SLOT: f32 = BOX_W + H_GAP;
 /// Width of the column with the fields.
 const PANEL_W: f32 = 372.0;
+/// How long the tree takes to move to a new middle.
+const GLIDE_SECONDS: f64 = 0.45;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SlotKind {
@@ -513,6 +515,10 @@ pub struct Workspace {
     pub sticky: Option<String>,
     /// Whether the window had the keyboard in the last frame.
     window_active: bool,
+    /// Where the boxes of the persons were drawn last (corner within the canvas, zoom).
+    shown: HashMap<String, (Vec2, f32)>,
+    /// The tree is moving to a new middle: start time and where the boxes come from.
+    glide: Option<(f64, HashMap<String, (Vec2, f32)>)>,
 }
 
 impl Default for Workspace {
@@ -533,6 +539,8 @@ impl Default for Workspace {
             focus: None,
             sticky: None,
             window_active: true,
+            shown: HashMap::new(),
+            glide: None,
         }
     }
 }
@@ -950,7 +958,13 @@ impl App {
         painter.rect_filled(rect, 6.0, ui.visuals().extreme_bg_color);
         let mut bounds = layout.bounds();
         let key = format!("{}|{}|{}", centre.unwrap_or(""), ws.up, ws.siblings);
+        let now = ui.input(|i| i.time);
         if ws.key != key {
+            // Another person in the middle (or more of the tree): the boxes that stay glide
+            // to their new places, so the eye can follow what happens.
+            if !ws.key.is_empty() && !ws.shown.is_empty() {
+                ws.glide = Some((now, std::mem::take(&mut ws.shown)));
+            }
             ws.key = key;
             ws.auto = true;
         }
@@ -976,6 +990,7 @@ impl App {
         if response.dragged() {
             ws.offset += response.drag_delta();
             ws.auto = false;
+            ws.glide = None;
         }
         if let Some(pointer) = response.hover_pos() {
             let (scroll, factor) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta()));
@@ -990,23 +1005,48 @@ impl App {
                 ws.auto = false;
             }
         }
+        // How far the glide has come: 0 at the start, 1 at the end (slow – fast – slow).
+        let progress = ws.glide.as_ref().map(|(start, _)| (((now - *start) / GLIDE_SECONDS) as f32).clamp(0.0, 1.0)).map(|t| t * t * (3.0 - 2.0 * t));
+        if progress.is_some_and(|p| p >= 1.0) {
+            ws.glide = None;
+        } else if progress.is_some() {
+            ui.ctx().request_repaint();
+        }
+        let from = ws.glide.take();
+        let arriving = progress.filter(|_| from.is_some()).unwrap_or(1.0);
+        let mut shown = HashMap::new();
         let (zoom, origin) = (ws.zoom, rect.min + ws.offset);
         let at = |x: f32, y: f32| Pos2::new(origin.x + x * zoom, origin.y + y * zoom);
-        let line = Stroke::new((1.2 * zoom).max(0.8), if dark { Color32::from_gray(120) } else { Color32::from_gray(150) });
+        // What is new in the picture (lines, boxes that were not there) fades in.
+        let line = Stroke::new((1.2 * zoom).max(0.8), (if dark { Color32::from_gray(120) } else { Color32::from_gray(150) }).gamma_multiply(arriving));
         for points in &layout.lines {
             painter.line(points.iter().map(|p| at(p.0, p.1)).collect(), line);
         }
         let weak = ui.visuals().weak_text_color();
         let text = ui.visuals().text_color();
         for (x, y, label) in &layout.labels {
-            painter.text(at(*x, *y), Align2::LEFT_CENTER, label, FontId::proportional(10.5 * zoom), weak);
+            painter.text(at(*x, *y), Align2::LEFT_CENTER, label, FontId::proportional(10.5 * zoom), weak.gamma_multiply(arriving));
         }
         let accent = ui.visuals().hyperlink_color;
         for (i, slot) in layout.slots.iter().enumerate() {
-            let r = Rect::from_min_size(at(slot.x, slot.y), vec2(BOX_W, BOX_H) * zoom);
+            let target = at(slot.x, slot.y);
+            // A person who was in the picture before comes from there; everything else fades in.
+            let came_from = match (&slot.kind, &from) {
+                (SlotKind::Person(xref), Some((_, before))) => before.get(xref),
+                _ => None,
+            };
+            let (corner, zoom, alpha) = match came_from {
+                Some((old, old_zoom)) => (rect.min + *old + (target - rect.min - *old) * arriving, old_zoom + (zoom - old_zoom) * arriving, 1.0),
+                None => (target, zoom, arriving),
+            };
+            let r = Rect::from_min_size(corner, vec2(BOX_W, BOX_H) * zoom);
+            if let SlotKind::Person(xref) = &slot.kind {
+                shown.insert(xref.clone(), (corner - rect.min, zoom));
+            }
             if !rect.intersects(r) {
                 continue;
             }
+            let (text, weak, accent) = (text.gamma_multiply(alpha), weak.gamma_multiply(alpha), accent.gamma_multiply(alpha));
             let hit = ui.interact(r.intersect(rect), Id::unique(("tree-box", i)), Sense::click());
             match &slot.kind {
                 SlotKind::Person(xref) => {
@@ -1014,6 +1054,7 @@ impl App {
                     let span = tree.lifespan(xref);
                     hit.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("{name} {span}").trim()));
                     let (fill, stroke) = box_colors(tree.person(xref).map(|p| p.sex).unwrap_or_default(), dark);
+                    let (fill, stroke) = (fill.gamma_multiply(alpha), stroke.gamma_multiply(alpha));
                     painter.rect_filled(r, 5.0 * zoom, fill);
                     let is_selected = selected.as_deref() == Some(xref.as_str());
                     let border = if is_selected { Stroke::new(2.2, accent) } else { Stroke::new(if hit.hovered() { 1.6 } else { 1.0 }, stroke) };
@@ -1082,6 +1123,8 @@ impl App {
                 }
             }
         }
+        ws.shown = shown;
+        ws.glide = from;
     }
 
     fn entry_panel(&mut self, ui: &mut egui::Ui, centre: Option<&str>) {
