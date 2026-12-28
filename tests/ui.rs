@@ -580,3 +580,52 @@ fn the_geomap_plays_the_family_through_time() {
     assert!(harness.query_by_role_and_label(INPUT, "Vornamen").is_some());
     assert_eq!(exported(&harness), DEMO_GEDCOM);
 }
+
+/// Runs the window until the picture of the report is there.
+fn wait_for_print(harness: &mut Ui<'_>) -> Result<(), String> {
+    for _ in 0..600 {
+        harness.run_steps(2);
+        if let Some(result) = app(harness).print_ready() {
+            return result;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    Err("no picture after a minute".into())
+}
+
+#[test]
+fn the_engraved_tree_is_shown_and_written() {
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    click(&mut harness, "Kupferstich-Stammbaum");
+    assert_eq!(app(&harness).title(), "Kupferstich-Stammbaum – Johann Baumgartner");
+    wait_for_print(&mut harness).unwrap();
+    shot(&mut harness, "63-kupferstich");
+    let dir = std::env::temp_dir().join(format!("treecraft-print-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let written = |harness: &Ui<'_>, name: &str, format| {
+        let path = dir.join(name);
+        app(harness).write_print(format, &path).unwrap();
+        std::fs::read(&path).unwrap()
+    };
+    let svg = String::from_utf8(written(&harness, "a.svg", treecraft::ui::ChartFormat::Svg)).unwrap();
+    assert!(svg.contains("width=\"841mm\"") && svg.contains("Baumgartner"), "A1 landscape with the family");
+    let pdf = written(&harness, "a.pdf", treecraft::ui::ChartFormat::Pdf);
+    assert!(pdf.starts_with(b"%PDF") && pdf.len() > 50_000, "{} bytes", pdf.len());
+    // The descendants on a smaller sheet with a title of one's own: another drawing.
+    // (The side bar has a "Stammbaum" too; the switch of the report comes after it.)
+    harness.get_all_by_label("Stammbaum").last().unwrap().click();
+    harness.run_steps(4);
+    harness.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Papierformat").click();
+    harness.run_steps(3);
+    click(&mut harness, "A3");
+    type_into(&mut harness, "Titel", "Die Baumgartner aus Linz");
+    harness.get_by_role_and_label(INPUT, "Untertitel").focus();
+    harness.run_steps(3);
+    wait_for_print(&mut harness).unwrap();
+    shot(&mut harness, "64-kupferstich-nachkommen");
+    let other = String::from_utf8(written(&harness, "b.svg", treecraft::ui::ChartFormat::Svg)).unwrap();
+    assert!(other.contains("width=\"420mm\"") && other.contains("Die Baumgartner aus Linz") && other != svg);
+    assert_eq!(exported(&harness), DEMO_GEDCOM, "a report changes nothing");
+    std::fs::remove_dir_all(&dir).ok();
+}

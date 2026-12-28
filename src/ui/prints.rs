@@ -49,6 +49,9 @@ pub struct PrintState {
     zoom: f32,
     offset: Vec2,
     fit: bool,
+    /// Title and subtitle as typed; they go into the drawing when the field is left.
+    title: String,
+    subtitle: String,
 }
 
 /// The paper size of a drawing in mm, from its `width` and `height`.
@@ -96,8 +99,10 @@ impl App {
                 // Drawing the picture takes a moment: it is done beside the window.
                 let (tx, rx) = channel();
                 let (svg, ctx) = (svg.clone(), ctx.clone());
+                // Not larger than the graphics card takes as one picture.
+                let side = PREVIEW_SIDE.min(ctx.input(|i| i.max_texture_side) as u32);
                 std::thread::spawn(move || {
-                    let _ = tx.send(rasterise(&svg, PREVIEW_SIDE));
+                    let _ = tx.send(rasterise(&svg, side));
                     ctx.request_repaint();
                 });
                 state.pending = Some((key, rx));
@@ -128,7 +133,10 @@ impl App {
             }
             ui.separator();
             match kind {
-                PrintKind::Engraving => engraving_options(ui, &mut self.print.engraving),
+                PrintKind::Engraving => {
+                    let hints = crate::kupferstich::automatic_titles(tree, root, &self.print.engraving);
+                    engraving_options(ui, &mut self.print, &hints);
+                }
                 PrintKind::OldMap => oldmap_options(ui, &mut self.print.oldmap),
             }
         });
@@ -241,10 +249,55 @@ impl App {
     }
 }
 
-fn engraving_options(ui: &mut egui::Ui, options: &mut crate::kupferstich::Options) {
-    use crate::kupferstich::Kind;
-    ui.selectable_value(&mut options.kind, Kind::Ancestors, "Vorfahren").on_hover_text("Die Person am Stamm, die Vorfahren in der Krone");
-    ui.selectable_value(&mut options.kind, Kind::Descendants, "Nachkommen").on_hover_text("Die Person mit ihren Partnern am Stamm, die Nachkommen in den Ästen");
+/// A text field whose content goes into `value` when it is left or Return is pressed, so
+/// the drawing is not made anew with every letter.
+fn committed_text(ui: &mut egui::Ui, label: &str, draft: &mut String, value: &mut String, hint: &str, width: f32, max_chars: usize) {
+    ui.label(label);
+    let response = ui.add(egui::TextEdit::singleline(draft).hint_text(hint).desired_width(width).char_limit(max_chars));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));
+    if response.lost_focus() && draft.trim() != value.as_str() {
+        *value = draft.trim().to_string();
+    }
+}
+
+fn choice<T: Copy + PartialEq>(ui: &mut egui::Ui, id: &str, name: &str, value: &mut T, all: &[T], label: impl Fn(T) -> String, width: f32) {
+    egui::ComboBox::from_id_salt(id)
+        .selected_text(label(*value))
+        .width(width)
+        .show_ui(ui, |ui| {
+            for option in all {
+                ui.selectable_value(value, *option, label(*option));
+            }
+        })
+        .response
+        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, name));
+}
+
+fn engraving_options(ui: &mut egui::Ui, state: &mut PrintState, hints: &(String, String)) {
+    use crate::kupferstich as k;
+    let options = &mut state.engraving;
+    for kind in k::Kind::ALL {
+        // "Ahnenbaum – die Person am Stamm …": the name on the button, the rest as a hint.
+        let (name, hint) = kind.label().split_once(" – ").unwrap_or((kind.label(), ""));
+        let button = ui.selectable_value(&mut options.kind, kind, name);
+        if !hint.is_empty() {
+            button.on_hover_text(hint);
+        }
+    }
+    ui.separator();
+    ui.label("Generationen").on_hover_text(k::GENERATIONS_HINT);
+    ui.add(egui::DragValue::new(&mut options.generations).range(k::MIN_GENERATIONS..=k::MAX_GENERATIONS)).on_hover_text(k::GENERATIONS_HINT);
+    choice(ui, "k-format", "Papierformat", &mut options.format, &k::Format::ALL, |f| f.name().to_string(), 60.0);
+    choice(ui, "k-orientation", "Ausrichtung", &mut options.orientation, &k::Orientation::ALL, |o| o.label().to_string(), 96.0);
+    choice(ui, "k-paper", "Papier", &mut options.paper, &k::Paper::ALL, |p| p.label().to_string(), 96.0);
+    ui.end_row();
+    committed_text(ui, "Titel", &mut state.title, &mut options.title, &hints.0, 260.0, k::MAX_TITLE_CHARS);
+    committed_text(ui, "Untertitel", &mut state.subtitle, &mut options.subtitle, &hints.1, 260.0, k::MAX_SUBTITLE_CHARS);
+    let mut year = options.year.unwrap_or(crate::date::today().1.0);
+    ui.label("Jahr im Stein").on_hover_text("Die Jahreszahl, die in den Feldstein am Fuß des Baums gemeißelt ist.");
+    if ui.add(egui::DragValue::new(&mut year).range(1000..=2999)).changed() {
+        options.year = Some(year);
+    }
 }
 
 fn oldmap_options(_ui: &mut egui::Ui, _options: &mut crate::oldmap::Options) {}

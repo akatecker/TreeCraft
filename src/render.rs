@@ -53,9 +53,11 @@ pub fn png(scene: &Scene, scale: f32) -> Result<Vec<u8>, String> {
     if longest > 16000.0 {
         scale *= 16000.0 / longest;
     }
-    let (w, h) = ((size.width() * scale).ceil() as u32, (size.height() * scale).ceil() as u32);
-    let mut pixmap = resvg::tiny_skia::Pixmap::new(w.max(1), h.max(1)).ok_or("Das Bild ist zu groß.")?;
-    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
+    // Whole pixels, with the drawing stretched to fill them: no empty line at the edge.
+    let (w, h) = (((size.width() * scale).round() as u32).max(1), ((size.height() * scale).round() as u32).max(1));
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(w, h).ok_or("Das Bild ist zu groß.")?;
+    pixmap.fill(resvg::tiny_skia::Color::WHITE);
+    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(w as f32 / size.width(), h as f32 / size.height()), &mut pixmap.as_mut());
     pixmap.encode_png().map_err(|e| format!("Das Bild konnte nicht geschrieben werden: {e}"))
 }
 
@@ -71,9 +73,11 @@ pub fn png_from_svg(svg: &str, max_side: u32) -> Result<Vec<u8>, String> {
     let tree = parse(svg)?;
     let size = tree.size();
     let scale = max_side as f32 / size.width().max(size.height());
-    let (w, h) = ((size.width() * scale).ceil() as u32, (size.height() * scale).ceil() as u32);
-    let mut pixmap = resvg::tiny_skia::Pixmap::new(w.max(1), h.max(1)).ok_or("Das Bild ist zu groß.")?;
-    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
+    // Whole pixels, with the drawing stretched to fill them: no empty line at the edge.
+    let (w, h) = (((size.width() * scale).round() as u32).max(1), ((size.height() * scale).round() as u32).max(1));
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(w, h).ok_or("Das Bild ist zu groß.")?;
+    pixmap.fill(resvg::tiny_skia::Color::WHITE);
+    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(w as f32 / size.width(), h as f32 / size.height()), &mut pixmap.as_mut());
     pixmap.encode_png().map_err(|e| format!("Das Bild konnte nicht geschrieben werden: {e}"))
 }
 
