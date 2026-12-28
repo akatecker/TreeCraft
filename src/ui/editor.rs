@@ -277,7 +277,7 @@ fn edit_line(ui: &mut egui::Ui, cx: &mut Cx<'_>, node: &mut Node, path: &mut Vec
         let font = if depth == 0 { style::semibold(13.5) } else { egui::FontId::proportional(13.0) };
         let color = if depth == 0 { ui.visuals().text_color() } else { ui.visuals().weak_text_color() };
         ui.painter().text(rect.left_center(), egui::Align2::LEFT_CENTER, widgets::shorten(&label, 24), font, color);
-        let buttons = 118.0;
+        let buttons = 150.0;
         let width = (ui.available_width() - buttons).max(120.0);
         ui.vertical(|ui| {
             ui.set_width(width);
@@ -446,8 +446,10 @@ impl App {
             ui.label(RichText::new(error).color(style::ERROR));
         }
         ui.add_space(4.0);
-        egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
-            let response = ui.add(egui::TextEdit::multiline(&mut raw.text).code_editor().desired_width(f32::INFINITY).desired_rows(24));
+        // Long lines wrap: a text field of unlimited width cannot be clicked into.
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            let width = ui.available_width();
+            let response = ui.add(egui::TextEdit::multiline(&mut raw.text).id(egui::Id::unique("gedcom-text")).code_editor().desired_width(width).desired_rows(24));
             if response.changed() {
                 raw.error = None;
             }

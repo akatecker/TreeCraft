@@ -11,6 +11,7 @@ mod places;
 mod record;
 mod reports;
 pub mod script;
+pub use charts::Format as ChartFormat;
 pub mod style;
 mod trees;
 mod widgets;
@@ -327,6 +328,11 @@ impl App {
         }
     }
 
+    /// The message in the status bar, if one is showing.
+    pub fn status_text(&self) -> Option<&str> {
+        self.status.as_ref().map(|s| s.text.as_str())
+    }
+
     pub fn title(&self) -> String {
         let tree = self.tree.as_ref();
         match &self.view {
@@ -359,9 +365,9 @@ impl App {
         if self.status.as_ref().is_some_and(|s| s.until < self.now) {
             self.status = None;
         }
-        if self.status.is_some() {
-            egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
-        }
+        // Always there: a bar that comes and goes would renumber every widget after it, and
+        // the field being typed in would lose the keyboard.
+        egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
         egui::CentralPanel::default_margins().show(ui, |ui| self.content(ui));
         self.dialogs(ui.ctx());
         self.run_actions(ui.ctx());
@@ -514,14 +520,25 @@ impl App {
     }
 
     fn status_bar(&mut self, ui: &mut egui::Ui) {
-        let Some(status) = &self.status else { return };
         let mut close = false;
         ui.horizontal(|ui| {
-            let color = if status.error { style::ERROR } else { ui.visuals().text_color() };
-            ui.label(RichText::new(&status.text).color(color));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                close = ui.small_button("×").clicked();
-            });
+            ui.set_min_height(22.0);
+            match &self.status {
+                Some(status) => {
+                    let color = if status.error { style::ERROR } else { ui.visuals().text_color() };
+                    ui.label(RichText::new(&status.text).color(color));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        close = ui.small_button("×").on_hover_text("Meldung schließen").clicked();
+                    });
+                }
+                None => {
+                    let text = match &self.tree {
+                        Some(tree) => format!("{}  ·  {} Datensätze", tree.info.title, tree.records.iter().filter(|r| !r.node.xref.is_empty()).count()),
+                        None => "Kein Stammbaum geöffnet".to_string(),
+                    };
+                    ui.label(RichText::new(text).small().weak());
+                }
+            }
         });
         if close {
             self.status = None;
@@ -1183,6 +1200,7 @@ impl App {
                         return;
                     }
                     "edit" => {
+                        self.actions.push(Action::Go(View::Record(arg.clone())));
                         self.actions.push(Action::Edit(arg));
                         return;
                     }

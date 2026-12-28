@@ -87,6 +87,19 @@ pub fn check(tree: &Tree) -> Vec<Finding> {
                 add(Severity::Error, "Verknüpfung", xref, format!("{} verweist auf @{target}@, das es nicht gibt.", crate::tags::label(&tag, "")));
             }
         }
+        // Values written like a link (`@Kirchenbuch Linz@`) that cannot be one: other programs
+        // read them as plain text, so the source or note they mean is lost.
+        let mut pseudo: Vec<(String, String)> = Vec::new();
+        record.node.walk(&mut |n| {
+            let v = n.value.trim();
+            if n.level > 0 && v.len() > 2 && v.starts_with('@') && v.ends_with('@') && !v.starts_with("@#") && crate::gedcom::pointer_of(v).is_none() && !v[1..v.len() - 1].contains('@') {
+                pseudo.push((n.tag.clone(), v.to_string()));
+            }
+        });
+        pseudo.dedup();
+        for (tag, value) in pseudo {
+            add(Severity::Warning, "Verknüpfung", xref, format!("{} „{value}“ ist wie ein Verweis geschrieben, aber kein gültiger; der Datensatz dazu fehlt.", crate::tags::label(&tag, "")));
+        }
         // Dates that are no GEDCOM dates.
         let mut bad_dates: Vec<String> = Vec::new();
         record.node.walk(&mut |n| {
@@ -279,9 +292,14 @@ pub fn duplicates(tree: &Tree) -> Vec<Duplicate> {
                 let mut score = 1;
                 let mut reasons = vec!["gleicher Name"];
                 let mut conflict = false;
+                // Two years of slack only when the given names agree: "Johann Georg" 1850 and
+                // "Johann Karl" 1852 are brothers, not one person entered twice.
+                let given = |p: &Person| -> Vec<String> { p.names.first().map(|n| fold(&n.given).split_whitespace().map(str::to_string).collect()).unwrap_or_default() };
+                let (ga, gb) = (given(pa), given(pb));
+                let slack = if ga.iter().all(|w| gb.contains(w)) || gb.iter().all(|w| ga.contains(w)) { 2 } else { 0 };
                 for death in [false, true] {
                     match (year_of(pa, death), year_of(pb, death)) {
-                        (Some(x), Some(y)) if (x - y).abs() <= 2 => {
+                        (Some(x), Some(y)) if (x - y).abs() <= slack => {
                             score += if x == y { 3 } else { 2 };
                             reasons.push(if death { "Sterbejahr passt" } else { "Geburtsjahr passt" });
                         }
@@ -355,7 +373,7 @@ mod tests {
     #[test]
     fn finds_broken_links_and_impossible_dates() {
         let t = tree(
-            "0 HEAD\n0 @I1@ INDI\n1 NAME Hans /Müller/\n1 SEX M\n1 BIRT\n2 DATE 1900\n1 DEAT\n2 DATE 1890\n1 FAMS @F1@\n1 FAMS @F9@\n1 OCCU x\n2 DATE irgendwann\n\
+            "0 HEAD\n0 @I1@ INDI\n1 NAME Hans /Müller/\n1 SEX M\n1 BIRT\n2 DATE 1900\n1 DEAT\n2 DATE 1890\n1 FAMS @F1@\n1 FAMS @F9@\n1 OCCU x\n2 DATE irgendwann\n2 SOUR @Kirchenbuch Linz@\n\
              0 @I2@ INDI\n1 NAME Eva /Müller/\n1 SEX F\n1 BIRT\n2 DATE 1 JAN 1950\n1 FAMC @F1@\n\
              0 @I3@ INDI\n1 NAME Ida /Müller/\n1 SEX F\n1 BIRT\n2 DATE 1 MAY 1950\n1 FAMC @F1@\n\
              0 @I4@ INDI\n1 NAME Ohne /Familie/\n\
@@ -365,6 +383,7 @@ mod tests {
         for expected in [
             "Die Kennung @I1@ kommt 2-mal vor.",
             "Eigene Familie verweist auf @F9@, das es nicht gibt.",
+            "Quelle „@Kirchenbuch Linz@“ ist wie ein Verweis geschrieben, aber kein gültiger; der Datensatz dazu fehlt.",
             "„irgendwann“ ist kein gültiges GEDCOM-Datum.",
             "Der Tod liegt vor der Geburt.",
             "Die Heirat liegt vor der Geburt von Hans Müller.",
@@ -392,11 +411,14 @@ mod tests {
              0 @I2@ INDI\n1 NAME Johann /Huber/\n1 SEX M\n1 BIRT\n2 DATE 1851\n2 PLAC Wien\n\
              0 @I3@ INDI\n1 NAME Johann /Huber/\n1 SEX M\n1 BIRT\n2 DATE 1880\n1 FAMC @F1@\n\
              0 @I4@ INDI\n1 NAME Johanna /Huber/\n1 SEX F\n1 BIRT\n2 DATE 1850\n\
+             0 @I5@ INDI\n1 NAME Johann Karl /Huber/\n1 SEX M\n1 BIRT\n2 DATE 1852\n2 PLAC Wien\n\
              0 @F1@ FAM\n1 HUSB @I1@\n1 CHIL @I3@\n0 TRLR\n",
         );
         let list = duplicates(&t);
-        assert_eq!(list.len(), 1, "{list:#?}");
-        assert_eq!((list[0].a.as_str(), list[0].b.as_str()), ("I1", "I2"));
-        assert!(list[0].reasons.contains(&"gleicher Geburtsort"));
+        // Johann (1851) may be Johann Georg (1850) or Johann Karl (1852); those two are brothers.
+        let mut pairs: Vec<(&str, &str)> = list.iter().map(|d| (d.a.as_str(), d.b.as_str())).collect();
+        pairs.sort();
+        assert_eq!(pairs, [("I1", "I2"), ("I2", "I5")], "{list:#?}");
+        assert!(list.iter().all(|d| d.reasons.contains(&"gleicher Geburtsort")));
     }
 }

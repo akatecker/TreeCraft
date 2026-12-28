@@ -11,7 +11,11 @@ use treecraft::ui::{App, DEMO_GEDCOM};
 type Ui<'a> = Harness<'a, Option<App>>;
 
 fn harness<'a>() -> Ui<'a> {
-    let mut store = Some(Store::open_in_memory().unwrap());
+    harness_with(Store::open_in_memory().unwrap())
+}
+
+fn harness_with<'a>(store: Store) -> Ui<'a> {
+    let mut store = Some(store);
     let mut harness = Harness::builder().with_size(egui::vec2(1320.0, 860.0)).with_max_steps(40).build_ui_state(
         move |ui, app: &mut Option<App>| {
             if app.is_none() {
@@ -166,4 +170,117 @@ fn every_view_draws_with_the_demo_tree() {
     assert_eq!(app(&harness).title(), "Suche");
     click(&mut harness, "Katharina Dvořák");
     assert_eq!(app(&harness).title(), "Katharina Dvořák");
+}
+
+#[test]
+fn charts_are_written_as_pdf_png_and_svg() {
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    let dir = std::env::temp_dir().join(format!("treecraft-ui-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for view in ["Ahnentafel", "Nachkommen", "Fächer", "Verwandtschaft"] {
+        harness.get_all_by_label(view).next().unwrap().click();
+        harness.run_steps(4);
+        let app = app(&harness);
+        for (format, name, magic) in [
+            (treecraft::ui::ChartFormat::Pdf, "a.pdf", &b"%PDF"[..]),
+            (treecraft::ui::ChartFormat::Png, "a.png", &b"\x89PNG"[..]),
+            (treecraft::ui::ChartFormat::Svg, "a.svg", &b"<svg"[..]),
+        ] {
+            let path = dir.join(name);
+            app.write_chart(format, &path).unwrap_or_else(|e| panic!("{view} {name}: {e}"));
+            let bytes = std::fs::read(&path).unwrap();
+            assert!(bytes.len() > 500 && bytes.windows(magic.len()).take(64).any(|w| w == magic), "{view} {name}: {} bytes", bytes.len());
+        }
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn delete_raw_text_and_merge_through_the_window() {
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    click(&mut harness, "Personen  ·  33");
+    click(&mut harness, "Baumgartner, Lena");
+
+    // The record as GEDCOM text: one more line, saved, and only that line is new.
+    click(&mut harness, "GEDCOM-Text");
+    shot(&mut harness, "30-gedcom-text");
+    let raw = harness.get_all_by_role(egui::accesskit::Role::MultilineTextInput).next().expect("the text of the record");
+    assert!(raw.value().unwrap().starts_with("0 @I31@ INDI"));
+    raw.focus();
+    harness.run_steps(2);
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.run_steps(2);
+    harness.key_press(egui::Key::ArrowRight);
+    harness.run_steps(2);
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(2);
+    harness.event(egui::Event::Text("1 NOTE Zeile aus dem Textfenster".into()));
+    harness.run_steps(3);
+    shot(&mut harness, "31-gedcom-text-geaendert");
+    click(&mut harness, "Sichern");
+    let text = String::from_utf8(exported(&harness)).unwrap();
+    assert!(text.contains("\n1 NOTE Zeile aus dem Textfenster\n"), "the new line is in the record");
+    click(&mut harness, "Rückgängig");
+    assert_eq!(exported(&harness), DEMO_GEDCOM);
+
+    // Deleting asks first, takes the person out of her family and can be undone.
+    click(&mut harness, "GEDCOM-Text");
+    click(&mut harness, "Löschen");
+    shot(&mut harness, "32-loeschen-frage");
+    harness.get_all_by_label("Löschen").last().unwrap().click();
+    harness.run_steps(4);
+    let tree = app(&harness).tree.as_ref().unwrap();
+    assert_eq!(tree.count(RecordType::Individual), 32);
+    assert!(!String::from_utf8(exported(&harness)).unwrap().contains("@I31@"), "no line points to the deleted person any more");
+    click(&mut harness, "Rückgängig");
+    assert_eq!(exported(&harness), DEMO_GEDCOM);
+}
+
+#[test]
+fn duplicates_are_merged_through_the_window() {
+    let store = Store::open_in_memory().unwrap();
+    let gedcom = "0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Johann /Huber/\n1 SEX M\n1 BIRT\n2 DATE 12 MAR 1850\n2 PLAC Wien\n1 FAMS @F1@\n\
+        0 @I2@ INDI\n1 NAME Johann /Huber/\n1 SEX M\n1 BIRT\n2 DATE 1850\n2 PLAC Wien\n1 OCCU Tischler\n1 FAMC @F2@\n\
+        0 @I3@ INDI\n1 NAME Anna /Huber/\n1 SEX F\n1 FAMC @F1@\n\
+        0 @I4@ INDI\n1 NAME Josef /Huber/\n1 SEX M\n1 FAMS @F2@\n\
+        0 @F1@ FAM\n1 HUSB @I1@\n1 CHIL @I3@\n0 @F2@ FAM\n1 HUSB @I4@\n1 CHIL @I2@\n0 TRLR\n";
+    store.import("huber", "Huber", gedcom.as_bytes(), "huber.ged").unwrap();
+    let mut harness = harness_with(store);
+    harness.get_all_by_label("Dubletten").next().unwrap().click();
+    harness.run_steps(4);
+    shot(&mut harness, "33-dubletten");
+    click(&mut harness, "I1 behalten");
+    click(&mut harness, "Zusammenführen");
+    let tree = app(&harness).tree.as_ref().unwrap();
+    assert_eq!(tree.count(RecordType::Individual), 3);
+    assert!(tree.get("I2").is_none());
+    // Johann keeps his child and gains the occupation and the parents of the other record.
+    assert_eq!(tree.children("I1"), ["I3"]);
+    assert_eq!(tree.father("I1").as_deref(), Some("I4"));
+    let text = String::from_utf8(exported(&harness)).unwrap();
+    assert!(text.contains("1 OCCU Tischler\n") && !text.contains("@I2@"));
+    click(&mut harness, "Rückgängig");
+    assert_eq!(String::from_utf8(exported(&harness)).unwrap(), gedcom);
+}
+
+#[test]
+fn a_field_keeps_the_keyboard_when_the_status_message_runs_out() {
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    click(&mut harness, "Personen  ·  33");
+    click(&mut harness, "Baumgartner, Karl");
+    click(&mut harness, "Bearbeiten");
+    let field = |h: &Ui<'_>, value: &str| h.get_all_by_role(egui::accesskit::Role::TextInput).any(|n| n.value().as_deref() == Some(value) && n.is_focused());
+    harness.get_all_by_role(egui::accesskit::Role::TextInput).find(|n| n.value().as_deref() == Some("Buchhalter")).unwrap().focus();
+    harness.run_steps(2);
+    assert!(field(&harness, "Buchhalter"));
+    // More than the six seconds a message stays.
+    harness.run_steps(40);
+    assert!(app(&harness).status_text().is_none(), "the message is gone");
+    assert!(field(&harness, "Buchhalter"), "the field still has the keyboard");
+    harness.event(egui::Event::Text("!".into()));
+    harness.run_steps(3);
+    assert!(harness.get_all_by_role(egui::accesskit::Role::TextInput).any(|n| n.value().is_some_and(|v| v.contains('!') && v.contains("Buchhalter"))));
 }
