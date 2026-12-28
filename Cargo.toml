@@ -1,0 +1,44 @@
+[package]
+name = "treecraft"
+version = "0.1.0"
+edition = "2024"
+description = "TreeCraft – lokale Familienforschung mit verlustfreiem GEDCOM-Import und -Export"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "treecraft"
+path = "src/lib.rs"
+
+[[bin]]
+name = "treecraft"
+path = "src/main.rs"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+dirs = "6"
+eframe = "0.38"
+egui = "0.38"
+egui_extras = { version = "0.38", features = ["image", "file"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "bmp", "webp", "tiff"] }
+rfd = "0.18"
+rusqlite = { version = "0.44", features = ["bundled"] }
+# Charts as PDF and PNG: the chart is written as SVG and converted.
+svg2pdf = "0.13"
+resvg = "0.45"
+unicode-normalization = "0.1"
+# Map tiles (only when the user switches the online map on).
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+
+[dev-dependencies]
+egui_kittest = { version = "0.38", features = ["wgpu", "snapshot"] }
+tempfile = "3"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

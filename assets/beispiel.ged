@@ -1,0 +1,783 @@
+0 HEAD
+1 SOUR TreeCraft
+2 NAME TreeCraft
+2 VERS 0.1.0
+1 DATE 1 DEC 2026
+2 TIME 10:15:00
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 FILE beispiel.ged
+1 SUBM @U1@
+1 NOTE Erfundene Familie Baumgartner als Beispiel für TreeCraft. Keine echten Personen.
+0 @U1@ SUBM
+1 NAME TreeCraft Beispiel
+0 @I1@ INDI
+1 NAME Johann /Baumgartner/
+2 GIVN Johann
+2 SURN Baumgartner
+1 SEX M
+1 BIRT
+2 DATE 12 MAR 1795
+2 PLAC Linz, Oberösterreich, Österreich
+2 SOUR @S1@
+3 PAGE Band IV, Seite 112
+3 QUAY 3
+1 DEAT
+2 DATE 3 NOV 1862
+2 PLAC Linz, Oberösterreich, Österreich
+1 OCCU Webermeister
+2 DATE FROM 1820 TO 1855
+2 PLAC Linz, Oberösterreich, Österreich
+1 RELI römisch-katholisch
+1 NOTE @N1@
+1 FAMS @F1@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I2@ INDI
+1 NAME Theresia /Winkler/
+2 GIVN Theresia
+2 SURN Winkler
+1 SEX F
+1 BIRT
+2 DATE ABT 1799
+2 PLAC Steyr, Oberösterreich, Österreich
+1 DEAT
+2 DATE 21 JAN 1871
+2 PLAC Linz, Oberösterreich, Österreich
+1 _XYZ Eigener Tag, den TreeCraft nicht kennt
+2 _SUB bleibt beim Export erhalten
+1 FAMS @F1@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I3@ INDI
+1 NAME Franz /Baumgartner/
+2 GIVN Franz
+2 SURN Baumgartner
+1 SEX M
+1 BIRT
+2 DATE 4 JUL 1822
+2 PLAC Linz, Oberösterreich, Österreich
+2 SOUR @S1@
+3 PAGE Band IV, Seite 112
+3 QUAY 3
+1 DEAT
+2 DATE 17 FEB 1890
+2 PLAC Wien, Österreich
+1 CHR
+2 DATE 5 JUL 1822
+2 PLAC Linz, Oberösterreich, Österreich
+1 OCCU Tischler
+1 RESI
+2 DATE 1850
+2 PLAC Wien, Österreich
+2 ADDR Lerchenfelder Straße 12
+3 CITY Wien
+1 NOTE Franz zog 1847 als Geselle nach Wien und übernahm dort eine Werkstatt.
+2 CONT Die Meisterprüfung legte er 1852 ab.
+2 CONC  Ein langer Absatz wird im GEDCOM mit CONC fortgesetzt, damit keine Zeile zu lang wird; beim Lesen entsteht daraus wieder ein Text ohne Bruch.
+1 FAMC @F1@
+1 FAMS @F2@
+1 FAMS @F12@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I4@ INDI
+1 NAME Maria /Baumgartner/
+2 GIVN Maria
+2 SURN Baumgartner
+1 SEX F
+1 BIRT
+2 DATE 30 SEP 1825
+2 PLAC Linz, Oberösterreich, Österreich
+1 DEAT
+2 DATE 8 MAY 1901
+2 PLAC Graz, Steiermark, Österreich
+1 NAME Maria /Steiner/
+2 TYPE married
+1 FAMC @F1@
+1 FAMS @F3@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I5@ INDI
+1 NAME Anton /Baumgartner/
+2 GIVN Anton
+2 SURN Baumgartner
+1 SEX M
+1 BIRT
+2 DATE 2 FEB 1828
+2 PLAC Linz, Oberösterreich, Österreich
+1 DEAT
+2 DATE 19 DEC 1831
+2 PLAC Linz, Oberösterreich, Österreich
+2 CAUS Scharlach
+2 AGE 3y
+1 FAMC @F1@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I6@ INDI
+1 NAME Katharina /Dvořák/
+2 GIVN Katharina
+2 SURN Dvořák
+1 SEX F
+1 BIRT
+2 DATE @#DGREGORIAN@ 14 APR 1826
+2 PLAC Brünn, Mähren, Tschechien
+1 DEAT
+2 DATE 2 OCT 1899
+2 PLAC Wien, Österreich
+1 NAME Kateřina /Dvořáková/
+2 TYPE birth
+1 BAPM
+2 DATE 15 APR 1826
+2 PLAC Brünn, Mähren, Tschechien
+1 FAMS @F2@
+1 FAMC @F4@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I7@ INDI
+1 NAME Josef /Steiner/
+2 GIVN Josef
+2 SURN Steiner
+1 SEX M
+1 BIRT
+2 DATE BET 1818 AND 1820
+2 PLAC Graz, Steiermark, Österreich
+1 DEAT
+2 DATE AFT 1880
+1 FAMS @F3@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I8@ INDI
+1 NAME Václav /Dvořák/
+2 GIVN Václav
+2 SURN Dvořák
+1 SEX M
+1 BIRT
+2 DATE 1798
+2 PLAC Třebíč, Mähren, Tschechien
+1 DEAT
+2 DATE BEF 1860
+2 PLAC Brünn, Mähren, Tschechien
+1 OCCU Müller
+1 FAMS @F4@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I9@ INDI
+1 NAME Barbora /Novotná/
+2 GIVN Barbora
+2 SURN Novotná
+1 SEX F
+1 BIRT
+2 DATE EST 1802
+1 DEAT
+2 DATE 1870
+2 PLAC Brünn, Mähren, Tschechien
+1 FAMS @F4@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I10@ INDI
+1 NAME Karl /Baumgartner/
+2 GIVN Karl
+2 SURN Baumgartner
+1 SEX M
+1 BIRT
+2 DATE 23 AUG 1850
+2 PLAC Wien, Österreich
+2 SOUR @S3@
+3 QUAY 1
+1 DEAT
+2 DATE 11 NOV 1921
+2 PLAC Wien, Österreich
+1 OCCU Buchhalter
+1 EDUC Handelsschule
+1 OBJE @M1@
+1 EVEN
+2 TYPE Auszeichnung
+2 DATE 1908
+2 NOTE Goldenes Verdienstkreuz
+1 _MILI Infanterieregiment Nr. 4
+2 DATE FROM 1870 TO 1873
+1 FAMC @F2@
+1 FAMS @F5@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I11@ INDI
+1 NAME Anna /Baumgartner/
+2 GIVN Anna
+2 SURN Baumgartner
+1 SEX F
+1 BIRT
+2 DATE 9 JAN 1853
+2 PLAC Wien, Österreich
+1 DEAT
+2 DATE 27 JUN 1925
+2 PLAC Wien, Österreich
+1 FAMC @F2@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I12@ INDI
+1 NAME Leopold /Baumgartner/
+2 GIVN Leopold
+2 SURN Baumgartner
+1 SEX M
+1 BIRT
+2 DATE 16 MAY 1857
+2 PLAC Wien, Österreich
+1 DEAT
+2 DATE 3 MAR 1915
+2 PLAC Salzburg, Österreich
+1 FAMC @F2@
+1 FAMS @F6@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I13@ INDI
+1 NAME Rosalia /Nagy/
+2 GIVN Rosalia
+2 SURN Nagy
+1 SEX F
+1 BIRT
+2 DATE 7 DEC 1855
+2 PLAC Pressburg, Slowakei
+1 DEAT
+2 DATE 20 APR 1930
+2 PLAC Wien, Österreich
+1 NAME Rozália /Nagy/
+2 TYPE birth
+1 FAMS @F5@
+1 FAMC @F7@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I14@ INDI
+1 NAME Emilie /Hofer/
+2 GIVN Emilie
+2 SURN Hofer
+1 SEX F
+1 BIRT
+2 DATE 1861
+2 PLAC Salzburg, Österreich
+1 DEAT
+2 DATE 1940
+2 PLAC Salzburg, Österreich
+1 FAMS @F6@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I15@ INDI
+1 NAME István /Nagy/
+2 GIVN István
+2 SURN Nagy
+1 SEX M
+1 BIRT
+2 DATE CAL 1825
+2 PLAC Győr, Ungarn
+1 DEAT
+2 DATE 1888
+2 PLAC Pressburg, Slowakei
+1 FAMS @F7@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I16@ INDI
+1 NAME Erzsébet /Kovács/
+2 GIVN Erzsébet
+2 SURN Kovács
+1 SEX F
+1 BIRT
+2 DATE 1830
+2 PLAC Győr, Ungarn
+1 DEAT
+2 DATE 1902
+2 PLAC Pressburg, Slowakei
+1 FAMS @F7@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I17@ INDI
+1 NAME Friedrich /Baumgartner/
+2 GIVN Friedrich
+2 SURN Baumgartner
+1 SEX M
+1 BIRT
+2 DATE 18 OCT 1878
+2 PLAC Wien, Österreich
+1 DEAT
+2 DATE 5 APR 1944
+2 PLAC Wien, Österreich
+1 OCCU Ingenieur
+1 GRAD Dipl.-Ing.
+2 DATE 1903
+2 AGNC Technische Hochschule Wien
+1 FAMC @F5@
+1 FAMS @F8@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I18@ INDI
+1 NAME Elisabeth /Baumgartner/
+2 GIVN Elisabeth
+2 SURN Baumgartner
+1 SEX F
+1 BIRT
+2 DATE 2 MAR 1881
+2 PLAC Wien, Österreich
+1 DEAT
+2 DATE 14 AUG 1968
+2 PLAC Wien, Österreich
+1 NICK Lisl
+1 FAMC @F5@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I19@ INDI
+1 NAME Ludwig /Baumgartner/
+2 GIVN Ludwig
+2 SURN Baumgartner
+1 SEX M
+1 BIRT
+2 DATE 29 JUL 1885
+2 PLAC Wien, Österreich
+1 DEAT
+2 DATE 24 OCT 1917
+2 PLAC Isonzo, Slowenien
+2 CAUS gefallen
+1 FAMC @F5@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I20@ INDI
+1 NAME Hermine /Kowalski/
+2 GIVN Hermine
+2 SURN Kowalski
+1 SEX F
+1 BIRT
+2 DATE 11 JUN 1882
+2 PLAC Krakau, Kleinpolen, Polen
+1 DEAT
+2 DATE 30 JAN 1960
+2 PLAC Wien, Österreich
+1 FAMS @F8@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I21@ INDI
+1 NAME Walter /Baumgartner/
+2 GIVN Walter
+2 SURN Baumgartner
+1 SEX M
+1 BIRT
+2 DATE 6 FEB 1907
+2 PLAC Wien, Österreich
+1 DEAT
+2 DATE 19 SEP 1985
+2 PLAC Linz, Oberösterreich, Österreich
+1 OCCU Arzt
+1 FAMC @F8@
+1 FAMS @F9@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I22@ INDI
+1 NAME Hilde /Baumgartner/
+2 GIVN Hilde
+2 SURN Baumgartner
+1 SEX F
+1 BIRT
+2 DATE 25 NOV 1910
+2 PLAC Wien, Österreich
+1 DEAT
+2 DATE 12 MAR 2001
+2 PLAC Wien, Österreich
+1 FAMC @F8@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I23@ INDI
+1 NAME Gertrude /Lang/
+2 GIVN Gertrude
+2 SURN Lang
+1 SEX F
+1 BIRT
+2 DATE 3 MAY 1911
+2 PLAC Linz, Oberösterreich, Österreich
+1 DEAT
+2 DATE 28 DEC 1999
+2 PLAC Linz, Oberösterreich, Österreich
+1 FAMS @F9@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I24@ INDI
+1 NAME Peter /Baumgartner/
+2 GIVN Peter
+2 SURN Baumgartner
+1 SEX M
+1 BIRT
+2 DATE 14 JUL 1938
+2 PLAC Linz, Oberösterreich, Österreich
+1 DEAT
+2 DATE 9 OCT 2015
+2 PLAC Linz, Oberösterreich, Österreich
+1 FAMC @F9@
+1 FAMS @F10@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I25@ INDI
+1 NAME Helga /Baumgartner/
+2 GIVN Helga
+2 SURN Baumgartner
+1 SEX F
+1 BIRT
+2 DATE 1 APR 1942
+2 PLAC Linz, Oberösterreich, Österreich
+1 FAMC @F9@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I26@ INDI
+1 NAME Ingrid /Moser/
+2 GIVN Ingrid
+2 SURN Moser
+1 SEX F
+1 BIRT
+2 DATE 22 AUG 1941
+2 PLAC Salzburg, Österreich
+1 FAMS @F10@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I27@ INDI
+1 NAME Thomas /Baumgartner/
+2 GIVN Thomas
+2 SURN Baumgartner
+1 SEX M
+1 BIRT
+2 DATE 10 JUN 1966
+2 PLAC Linz, Oberösterreich, Österreich
+1 FAMC @F10@
+1 FAMS @F11@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I28@ INDI
+1 NAME Susanne /Baumgartner/
+2 GIVN Susanne
+2 SURN Baumgartner
+1 SEX F
+1 BIRT
+2 DATE 15 FEB 1969
+2 PLAC Linz, Oberösterreich, Österreich
+1 FAMC @F10@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I29@ INDI
+1 NAME Claudia /Berger/
+2 GIVN Claudia
+2 SURN Berger
+1 SEX F
+1 BIRT
+2 DATE 4 SEP 1968
+2 PLAC Graz, Steiermark, Österreich
+1 FAMS @F11@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I30@ INDI
+1 NAME Lukas /Baumgartner/
+2 GIVN Lukas
+2 SURN Baumgartner
+1 SEX M
+1 BIRT
+2 DATE 21 MAR 1995
+2 PLAC Linz, Oberösterreich, Österreich
+1 FAMC @F11@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I31@ INDI
+1 NAME Lena /Baumgartner/
+2 GIVN Lena
+2 SURN Baumgartner
+1 SEX F
+1 BIRT
+2 DATE 8 NOV 1998
+2 PLAC Linz, Oberösterreich, Österreich
+1 FAMC @F11@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I32@ INDI
+1 NAME Magdalena /Huber/
+2 GIVN Magdalena
+2 SURN Huber
+1 SEX F
+1 BIRT
+2 DATE 1830
+2 PLAC Wien, Österreich
+1 DEAT
+2 DATE 12 JAN 1847
+2 PLAC Wien, Österreich
+1 FAMS @F12@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @I33@ INDI
+1 NAME Paul /Steiner/
+2 GIVN Paul
+2 SURN Steiner
+1 SEX M
+1 BIRT
+2 DATE 1852
+2 PLAC Graz, Steiermark, Österreich
+1 NOTE Von Maria und Josef Steiner an Kindes statt angenommen.
+1 FAMC @F3@
+2 PEDI adopted
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+1 CHIL @I4@
+1 CHIL @I5@
+1 MARR
+2 DATE 15 MAY 1820
+2 PLAC Linz, Oberösterreich, Österreich
+2 SOUR @S1@
+3 PAGE Band IV, Seite 112
+3 QUAY 3
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @F2@ FAM
+1 HUSB @I3@
+1 WIFE @I6@
+1 CHIL @I10@
+1 CHIL @I11@
+1 CHIL @I12@
+1 MARR
+2 DATE 8 OCT 1848
+2 PLAC Brünn, Mähren, Tschechien
+2 SOUR @S2@
+3 PAGE fol. 87
+3 QUAY 2
+3 DATA
+4 TEXT Franciscus Baumgartner, viduus, et Catharina Dworzak, virgo
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @F3@ FAM
+1 HUSB @I7@
+1 WIFE @I4@
+1 CHIL @I33@
+1 MARR
+2 DATE 1849
+2 PLAC Graz, Steiermark, Österreich
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @F4@ FAM
+1 HUSB @I8@
+1 WIFE @I9@
+1 CHIL @I6@
+1 MARR
+2 DATE ABT 1824
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @F5@ FAM
+1 HUSB @I10@
+1 WIFE @I13@
+1 CHIL @I17@
+1 CHIL @I18@
+1 CHIL @I19@
+1 MARR
+2 DATE 3 JUN 1876
+2 PLAC Wien, Österreich
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @F6@ FAM
+1 HUSB @I12@
+1 WIFE @I14@
+1 MARR
+2 DATE 1884
+2 PLAC Salzburg, Österreich
+1 DIV
+2 DATE 1890
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @F7@ FAM
+1 HUSB @I15@
+1 WIFE @I16@
+1 CHIL @I13@
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @F8@ FAM
+1 HUSB @I17@
+1 WIFE @I20@
+1 CHIL @I21@
+1 CHIL @I22@
+1 MARR
+2 DATE 17 SEP 1905
+2 PLAC Wien, Österreich
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @F9@ FAM
+1 HUSB @I21@
+1 WIFE @I23@
+1 CHIL @I24@
+1 CHIL @I25@
+1 MARR
+2 DATE 20 APR 1935
+2 PLAC Linz, Oberösterreich, Österreich
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @F10@ FAM
+1 HUSB @I24@
+1 WIFE @I26@
+1 CHIL @I27@
+1 CHIL @I28@
+1 MARR
+2 DATE 5 SEP 1964
+2 PLAC Salzburg, Österreich
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @F11@ FAM
+1 HUSB @I27@
+1 WIFE @I29@
+1 CHIL @I30@
+1 CHIL @I31@
+1 MARR
+2 DATE 12 AUG 1993
+2 PLAC Linz, Oberösterreich, Österreich
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @F12@ FAM
+1 HUSB @I3@
+1 WIFE @I32@
+1 MARR
+2 DATE 1845
+2 PLAC Wien, Österreich
+1 NOTE Erste Ehe; Magdalena starb im Kindbett.
+1 CHAN
+2 DATE 1 DEC 2026
+3 TIME 10:15:00
+2 _WT_USER beispiel
+0 @S1@ SOUR
+1 TITL Tauf-, Trauungs- und Sterbebuch Linz St. Josef 1790–1830
+1 ABBR Matriken Linz St. Josef
+1 AUTH Pfarre Linz St. Josef
+1 PUBL Handschrift, eingesehen als Digitalisat
+1 REPO @R1@
+2 CALN 101/04
+1 TEXT Die Bände sind nach Jahrgängen geordnet.
+2 CONT Register am Ende jedes Bandes.
+0 @S2@ SOUR
+1 TITL Trauungsbuch Brünn St. Jakob 1840–1855
+1 ABBR Trauungen Brünn St. Jakob
+1 REPO @R2@
+0 @S3@ SOUR
+1 TITL Familienbibel Baumgartner
+1 AUTH Franz Baumgartner
+1 NOTE Im Besitz der Familie; Einträge von 1848 bis 1921.
+1 OBJE @M2@
+0 @R1@ REPO
+1 NAME Diözesanarchiv Linz
+1 ADDR Harrachstraße 7
+2 CITY Linz
+2 CTRY Österreich
+1 WWW https://example.org/archiv-linz
+0 @R2@ REPO
+1 NAME Mährisches Landesarchiv Brünn
+1 ADDR Palachovo náměstí 1
+2 CITY Brno
+2 CTRY Tschechien
+0 @N1@ NOTE Die Familie Baumgartner ist in Linz seit dem 18. Jahrhundert als Webermeister nachweisbar.
+1 CONT Diese Notiz ist ein eigener Datensatz und kann bei mehreren Personen verwendet werden.
+1 CONT
+1 CONT Umlaute und Sonderzeichen: ä ö ü ß – „Anführung“ – ř š ž ő.
+0 @M1@ OBJE
+1 FILE fotos/karl-baumgartner.jpg
+2 FORM jpg
+3 TYPE photo
+2 TITL Karl Baumgartner um 1900
+0 @M2@ OBJE
+1 FILE dokumente/familienbibel-seite-1.png
+2 FORM png
+3 TYPE document
+2 TITL Familienbibel, erste Seite
+0 @L1@ _LOC
+1 NAME Linz
+2 DATE FROM 1500
+1 _POST 4020
+1 MAP
+2 LATI N48.30639
+2 LONG E14.28611
+0 TRLR

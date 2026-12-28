@@ -1,0 +1,503 @@
+//! GEDCOM dates: reading, comparing and showing them in German.
+//!
+//! A date value is never changed by TreeCraft; this module only interprets it. Text that is
+//! not a GEDCOM date is shown as it is.
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Calendar {
+    #[default]
+    Gregorian,
+    Julian,
+    Hebrew,
+    French,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct DatePart {
+    pub calendar: Calendar,
+    /// 0 = not given.
+    pub day: u32,
+    /// 1-based month of the calendar, 0 = not given.
+    pub month: u32,
+    /// Negative for years B.C.
+    pub year: i32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Kind {
+    #[default]
+    Exact,
+    About,
+    Calculated,
+    Estimated,
+    Before,
+    After,
+    Between,
+    From,
+    To,
+    FromTo,
+    Interpreted,
+    /// Free text only.
+    Phrase,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct GedDate {
+    pub kind: Kind,
+    pub first: Option<DatePart>,
+    pub second: Option<DatePart>,
+    pub phrase: String,
+    /// The value as written in the file.
+    pub raw: String,
+}
+
+const MONTHS: [&str; 12] = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const MONTHS_HEBREW: [&str; 13] = ["TSH", "CSH", "KSL", "TVT", "SHV", "ADR", "ADS", "NSN", "IYR", "SVN", "TMZ", "AAV", "ELL"];
+const MONTHS_FRENCH: [&str; 13] = ["VEND", "BRUM", "FRIM", "NIVO", "PLUV", "VENT", "GERM", "FLOR", "PRAI", "MESS", "THER", "FRUC", "COMP"];
+pub const MONTHS_DE: [&str; 12] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const MONTHS_HEBREW_DE: [&str; 13] = ["Tischri", "Cheschwan", "Kislew", "Tewet", "Schwat", "Adar", "Adar II", "Nisan", "Ijjar", "Siwan", "Tammus", "Aw", "Elul"];
+const MONTHS_FRENCH_DE: [&str; 13] =
+    ["Vendémiaire", "Brumaire", "Frimaire", "Nivôse", "Pluviôse", "Ventôse", "Germinal", "Floréal", "Prairial", "Messidor", "Thermidor", "Fructidor", "Ergänzungstage"];
+
+/// Julian day number of a Gregorian calendar date.
+pub fn gregorian_to_jd(year: i32, month: u32, day: u32) -> i32 {
+    // Astronomical year numbering: 1 B.C. is year 0.
+    let y = if year < 0 { year + 1 } else { year };
+    let a = (14 - month as i32) / 12;
+    let yy = y + 4800 - a;
+    let m = month as i32 + 12 * a - 3;
+    day as i32 + (153 * m + 2).div_euclid(5) + 365 * yy + yy.div_euclid(4) - yy.div_euclid(100) + yy.div_euclid(400) - 32045
+}
+
+/// Julian day number of a Julian calendar date.
+pub fn julian_to_jd(year: i32, month: u32, day: u32) -> i32 {
+    let y = if year < 0 { year + 1 } else { year };
+    let a = (14 - month as i32) / 12;
+    let yy = y + 4800 - a;
+    let m = month as i32 + 12 * a - 3;
+    day as i32 + (153 * m + 2).div_euclid(5) + 365 * yy + yy.div_euclid(4) - 32083
+}
+
+/// Gregorian date (year, month, day) of a Julian day number.
+pub fn jd_to_gregorian(jd: i32) -> (i32, u32, u32) {
+    let a = jd + 32044;
+    let b = (4 * a + 3).div_euclid(146097);
+    let c = a - (146097 * b).div_euclid(4);
+    let d = (4 * c + 3).div_euclid(1461);
+    let e = c - (1461 * d).div_euclid(4);
+    let m = (5 * e + 2).div_euclid(153);
+    let day = e - (153 * m + 2).div_euclid(5) + 1;
+    let month = m + 3 - 12 * m.div_euclid(10);
+    let year = 100 * b + d - 4800 + m.div_euclid(10);
+    (if year <= 0 { year - 1 } else { year }, month as u32, day as u32)
+}
+
+fn days_in_month(calendar: Calendar, year: i32, month: u32) -> u32 {
+    match calendar {
+        Calendar::Gregorian | Calendar::Julian => match month {
+            4 | 6 | 9 | 11 => 30,
+            2 => {
+                let y = if year < 0 { year + 1 } else { year };
+                let leap = if calendar == Calendar::Julian { y.rem_euclid(4) == 0 } else { (y.rem_euclid(4) == 0 && y.rem_euclid(100) != 0) || y.rem_euclid(400) == 0 };
+                if leap { 29 } else { 28 }
+            }
+            _ => 31,
+        },
+        _ => 30,
+    }
+}
+
+impl DatePart {
+    /// First and last Julian day this (possibly incomplete) date can mean.
+    pub fn jd_range(&self) -> (i32, i32) {
+        // Hebrew and French republican dates are only placed by their year.
+        let (calendar, year, month, day) = match self.calendar {
+            Calendar::Hebrew => (Calendar::Gregorian, self.year - 3760, 0, 0),
+            Calendar::French => (Calendar::Gregorian, self.year + 1791, 0, 0),
+            c => (c, self.year, self.month, self.day),
+        };
+        let to_jd = |m: u32, d: u32| if calendar == Calendar::Julian { julian_to_jd(year, m, d) } else { gregorian_to_jd(year, m, d) };
+        if month == 0 {
+            (to_jd(1, 1), to_jd(12, 31))
+        } else if day == 0 {
+            (to_jd(month, 1), to_jd(month, days_in_month(calendar, year, month)))
+        } else {
+            let jd = to_jd(month, day);
+            (jd, jd)
+        }
+    }
+
+    /// German text, e.g. "12. März 1850".
+    pub fn display(&self) -> String {
+        let mut out = String::new();
+        if self.day > 0 {
+            out.push_str(&format!("{}. ", self.day));
+        }
+        if self.month > 0 {
+            let name = match self.calendar {
+                Calendar::Hebrew => MONTHS_HEBREW_DE.get(self.month as usize - 1),
+                Calendar::French => MONTHS_FRENCH_DE.get(self.month as usize - 1),
+                _ => MONTHS_DE.get(self.month as usize - 1),
+            };
+            out.push_str(name.copied().unwrap_or("?"));
+            out.push(' ');
+        }
+        if self.year < 0 {
+            out.push_str(&format!("{} v. Chr.", -self.year));
+        } else {
+            out.push_str(&self.year.to_string());
+        }
+        match self.calendar {
+            Calendar::Julian => out.push_str(" (jul.)"),
+            Calendar::Hebrew => out.push_str(" (jüd.)"),
+            Calendar::French => out.push_str(" (frz. Rep.)"),
+            Calendar::Gregorian => {}
+        }
+        out
+    }
+
+    /// Gregorian day and month if the date is complete in the Gregorian or Julian calendar.
+    pub fn day_month(&self) -> Option<(u32, u32)> {
+        (self.day > 0 && self.month > 0 && matches!(self.calendar, Calendar::Gregorian | Calendar::Julian)).then_some((self.day, self.month))
+    }
+}
+
+/// Reads "[@#D…@] [day] [month] year[/yy] [B.C.]" from the front of the tokens.
+fn parse_part(tokens: &mut &[&str]) -> Option<DatePart> {
+    let mut t = *tokens;
+    let mut calendar = Calendar::Gregorian;
+    if let Some(first) = t.first() {
+        if let Some(esc) = first.strip_prefix("@#D") {
+            // "@#DFRENCH R@" is two tokens.
+            let mut name = esc.to_string();
+            t = &t[1..];
+            if !name.ends_with('@') {
+                if let Some(next) = t.first() {
+                    name.push(' ');
+                    name.push_str(next);
+                    t = &t[1..];
+                }
+            }
+            calendar = match name.trim_end_matches('@').to_uppercase().as_str() {
+                "GREGORIAN" => Calendar::Gregorian,
+                "JULIAN" => Calendar::Julian,
+                "HEBREW" => Calendar::Hebrew,
+                "FRENCH R" | "FRENCH" => Calendar::French,
+                _ => return None,
+            };
+        }
+    }
+    let month_of = |s: &str| -> Option<u32> {
+        let up = s.to_uppercase();
+        let list: &[&str] = match calendar {
+            Calendar::Hebrew => &MONTHS_HEBREW,
+            Calendar::French => &MONTHS_FRENCH,
+            _ => &MONTHS,
+        };
+        list.iter().position(|m| *m == up).map(|i| i as u32 + 1)
+    };
+    let number = |s: &str| -> Option<u32> { if !s.is_empty() && s.len() <= 4 && s.bytes().all(|b| b.is_ascii_digit()) { s.parse().ok() } else { None } };
+    let (mut day, mut month) = (0, 0);
+    // day month year | month year | year
+    if t.len() >= 3 && number(t[0]).is_some() && month_of(t[1]).is_some() {
+        day = number(t[0])?;
+        month = month_of(t[1])?;
+        t = &t[2..];
+    } else if t.len() >= 2 && month_of(t[0]).is_some() {
+        month = month_of(t[0])?;
+        t = &t[1..];
+    }
+    let year_token = t.first()?;
+    // "1699/00": the first year counts.
+    let year_text = year_token.split('/').next()?;
+    let mut year = number(year_text)? as i32;
+    t = &t[1..];
+    if let Some(next) = t.first() {
+        let up = next.to_uppercase();
+        if up == "B.C." || up == "BC" || up == "BCE" {
+            year = -year;
+            t = &t[1..];
+        }
+    }
+    if day > 31 || (day > 0 && month == 0) {
+        return None;
+    }
+    *tokens = t;
+    Some(DatePart { calendar, day, month, year })
+}
+
+impl GedDate {
+    pub fn parse(value: &str) -> GedDate {
+        let raw = value.to_string();
+        let mut text = value.trim();
+        let mut phrase = String::new();
+        // A phrase in parentheses at the end.
+        if text.ends_with(')') {
+            if let Some(open) = text.find('(') {
+                phrase = text[open + 1..text.len() - 1].trim().to_string();
+                text = text[..open].trim();
+            }
+        }
+        let invalid = |raw: String| GedDate { kind: Kind::Phrase, first: None, second: None, phrase: raw.trim().to_string(), raw };
+        if text.is_empty() {
+            return GedDate { kind: Kind::Phrase, first: None, second: None, phrase, raw };
+        }
+        let all: Vec<&str> = text.split_whitespace().collect();
+        let mut tokens: &[&str] = &all;
+        let keyword = tokens[0].to_uppercase();
+        let kind = match keyword.trim_end_matches('.') {
+            "ABT" | "ABOUT" | "CIRCA" | "CA" | "C" => Kind::About,
+            "CAL" => Kind::Calculated,
+            "EST" => Kind::Estimated,
+            "BEF" | "BEFORE" => Kind::Before,
+            "AFT" | "AFTER" => Kind::After,
+            "BET" | "BETWEEN" => Kind::Between,
+            "FROM" => Kind::From,
+            "TO" => Kind::To,
+            "INT" => Kind::Interpreted,
+            _ => Kind::Exact,
+        };
+        if kind != Kind::Exact {
+            tokens = &tokens[1..];
+        }
+        let Some(first) = parse_part(&mut tokens) else { return invalid(raw) };
+        let mut second = None;
+        let mut kind = kind;
+        match kind {
+            Kind::Between => {
+                if tokens.first().map(|t| t.to_uppercase()).as_deref() != Some("AND") {
+                    return invalid(raw);
+                }
+                tokens = &tokens[1..];
+                let Some(part) = parse_part(&mut tokens) else { return invalid(raw) };
+                second = Some(part);
+            }
+            Kind::From => {
+                if tokens.first().map(|t| t.to_uppercase()).as_deref() == Some("TO") {
+                    tokens = &tokens[1..];
+                    let Some(part) = parse_part(&mut tokens) else { return invalid(raw) };
+                    second = Some(part);
+                    kind = Kind::FromTo;
+                }
+            }
+            _ => {}
+        }
+        if !tokens.is_empty() {
+            return invalid(raw);
+        }
+        GedDate { kind, first: Some(first), second, phrase, raw }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.raw.trim().is_empty()
+    }
+
+    /// False for text that is not a GEDCOM date.
+    pub fn is_valid(&self) -> bool {
+        self.first.is_some() || self.is_empty() || (self.kind == Kind::Phrase && self.raw.trim().starts_with('('))
+    }
+
+    /// Earliest and latest Julian day of the date itself (BEF/AFT: the named date).
+    pub fn jd_range(&self) -> Option<(i32, i32)> {
+        let (a, b) = self.first?.jd_range();
+        match self.second {
+            Some(second) => Some((a, second.jd_range().1.max(a))),
+            None => Some((a, b)),
+        }
+    }
+
+    /// Value for sorting: the earliest day, dates without a day last.
+    pub fn sort_key(&self) -> i32 {
+        self.jd_range().map(|r| r.0).unwrap_or(i32::MAX)
+    }
+
+    pub fn year(&self) -> Option<i32> {
+        let part = self.first?;
+        Some(match part.calendar {
+            Calendar::Hebrew => part.year - 3760,
+            Calendar::French => part.year + 1791,
+            _ => part.year,
+        })
+    }
+
+    /// German text for the user.
+    pub fn display(&self) -> String {
+        let Some(first) = self.first else { return self.phrase.clone() };
+        let a = first.display();
+        let b = self.second.map(|p| p.display()).unwrap_or_default();
+        let mut out = match self.kind {
+            Kind::Exact | Kind::Interpreted | Kind::Phrase => a,
+            Kind::About => format!("um {a}"),
+            Kind::Calculated => format!("berechnet {a}"),
+            Kind::Estimated => format!("geschätzt {a}"),
+            Kind::Before => format!("vor {a}"),
+            Kind::After => format!("nach {a}"),
+            Kind::Between => format!("zwischen {a} und {b}"),
+            Kind::From => format!("ab {a}"),
+            Kind::To => format!("bis {a}"),
+            Kind::FromTo => format!("von {a} bis {b}"),
+        };
+        if !self.phrase.is_empty() {
+            out.push_str(&format!(" ({})", self.phrase));
+        }
+        out
+    }
+
+    /// Short form for lists and charts: the year with a mark for uncertain dates.
+    pub fn short(&self) -> String {
+        let Some(year) = self.year() else { return String::new() };
+        let y = if year < 0 { format!("{} v. Chr.", -year) } else { year.to_string() };
+        match self.kind {
+            Kind::About | Kind::Calculated | Kind::Estimated => format!("~{y}"),
+            Kind::Before | Kind::To => format!("<{y}"),
+            Kind::After | Kind::From => format!(">{y}"),
+            _ => y,
+        }
+    }
+}
+
+/// Whole years between two dates (by their earliest day). `None` if one is missing.
+pub fn years_between(from: &GedDate, to: &GedDate) -> Option<i32> {
+    let (a, b) = (from.jd_range()?.0, to.jd_range()?.0);
+    let (y1, m1, d1) = jd_to_gregorian(a);
+    let (y2, m2, d2) = jd_to_gregorian(b);
+    let mut years = y2 - y1;
+    if (m2, d2) < (m1, d1) {
+        years -= 1;
+    }
+    Some(years)
+}
+
+/// Today's date as a Julian day number and as (year, month, day).
+pub fn today() -> (i32, (i32, u32, u32)) {
+    use chrono::Datelike;
+    let now = chrono::Local::now().date_naive();
+    let ymd = (now.year(), now.month(), now.day());
+    (gregorian_to_jd(ymd.0, ymd.1, ymd.2), ymd)
+}
+
+/// GEDCOM form of a calendar day, e.g. "28 DEC 2026".
+pub fn gedcom_day(year: i32, month: u32, day: u32) -> String {
+    format!("{day} {} {year}", MONTHS[(month.clamp(1, 12) - 1) as usize])
+}
+
+/// Turns what a user types into a GEDCOM date where that is safe: "12.3.1850", "3.1850",
+/// "12. März 1850", "um 1850", "vor 1900", "1850-1860". Anything else is returned unchanged.
+pub fn normalise_input(input: &str) -> String {
+    let text = input.trim();
+    if text.is_empty() || GedDate::parse(text).first.is_some() {
+        return text.to_string();
+    }
+    let lower = text.to_lowercase();
+    for (prefix, keyword) in [("um ", "ABT"), ("ca. ", "ABT"), ("ca ", "ABT"), ("circa ", "ABT"), ("vor ", "BEF"), ("nach ", "AFT"), ("ab ", "FROM"), ("bis ", "TO"), ("geschätzt ", "EST"), ("berechnet ", "CAL")] {
+        if lower.starts_with(prefix) {
+            if let Some(part) = simple_date(text[prefix.len()..].trim()) {
+                return format!("{keyword} {part}");
+            }
+        }
+    }
+    for sep in [" - ", "-", " bis ", " und "] {
+        if let Some((a, b)) = lower.split_once(sep) {
+            let a = a.trim_start_matches("zwischen ").trim_start_matches("von ");
+            if let (Some(a), Some(b)) = (simple_date(a.trim()), simple_date(b.trim())) {
+                let range = lower.starts_with("von ") || sep == " bis ";
+                return if range { format!("FROM {a} TO {b}") } else { format!("BET {a} AND {b}") };
+            }
+        }
+    }
+    simple_date(text).unwrap_or_else(|| text.to_string())
+}
+
+/// "12.3.1850", "3.1850", "12. März 1850", "März 1850", "1850" as GEDCOM.
+fn simple_date(text: &str) -> Option<String> {
+    let lower = text.to_lowercase();
+    let cleaned = lower.replace(['.', '/'], " ");
+    let parts: Vec<&str> = cleaned.split_whitespace().collect();
+    let num = |s: &str| s.parse::<u32>().ok();
+    let month = |s: &str| -> Option<u32> {
+        if let Some(n) = num(s) {
+            return (1..=12).contains(&n).then_some(n);
+        }
+        MONTHS_DE.iter().position(|m| m.to_lowercase() == s || (s.len() >= 3 && m.to_lowercase().starts_with(s))).map(|i| i as u32 + 1).or_else(|| MONTHS.iter().position(|m| m.to_lowercase() == s).map(|i| i as u32 + 1))
+    };
+    let year = |s: &str| num(s).filter(|_| s.len() <= 4);
+    match parts.as_slice() {
+        [y] => Some(year(y)?.to_string()),
+        [m, y] => Some(format!("{} {}", MONTHS[month(m)? as usize - 1], year(y)?)),
+        [d, m, y] => {
+            let day = num(d).filter(|d| (1..=31).contains(d))?;
+            Some(format!("{day} {} {}", MONTHS[month(m)? as usize - 1], year(y)?))
+        }
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn julian_day_numbers() {
+        assert_eq!(gregorian_to_jd(2000, 1, 1), 2451545);
+        assert_eq!(gregorian_to_jd(1582, 10, 15), 2299161);
+        assert_eq!(julian_to_jd(1582, 10, 4), 2299160);
+        for jd in [1721426, 2299161, 2451545, 2461038, 1000000] {
+            let (y, m, d) = jd_to_gregorian(jd);
+            assert_eq!(gregorian_to_jd(y, m, d), jd);
+        }
+    }
+
+    #[test]
+    fn parses_gedcom_dates() {
+        let d = GedDate::parse("12 MAR 1850");
+        assert_eq!((d.kind, d.first), (Kind::Exact, Some(DatePart { calendar: Calendar::Gregorian, day: 12, month: 3, year: 1850 })));
+        assert_eq!(d.display(), "12. März 1850");
+        assert_eq!(GedDate::parse("ABT 1850").display(), "um 1850");
+        assert_eq!(GedDate::parse("BET 1850 AND MAY 1860").display(), "zwischen 1850 und Mai 1860");
+        assert_eq!(GedDate::parse("FROM 1 JAN 1900 TO 1910").display(), "von 1. Januar 1900 bis 1910");
+        assert_eq!(GedDate::parse("FROM 1900").display(), "ab 1900");
+        assert_eq!(GedDate::parse("@#DJULIAN@ 4 OCT 1582").display(), "4. Oktober 1582 (jul.)");
+        assert_eq!(GedDate::parse("@#DFRENCH R@ 1 VEND 3").year(), Some(1794));
+        assert_eq!(GedDate::parse("INT 1850 (Taufbuch)").display(), "1850 (Taufbuch)");
+        assert_eq!(GedDate::parse("(unbekannt)").display(), "unbekannt");
+        assert_eq!(GedDate::parse("44 B.C.").year(), Some(-44));
+        assert_eq!(GedDate::parse("1699/00").year(), Some(1699));
+        assert_eq!(GedDate::parse("bef 1900").short(), "<1900");
+    }
+
+    #[test]
+    fn text_that_is_no_date_is_kept() {
+        for text in ["irgendwann", "32 JAN 1900", "12 MAR", "1850 1851", "BET 1850", "ABT"] {
+            let d = GedDate::parse(text);
+            assert!(d.first.is_none(), "{text}");
+            assert!(!d.is_valid(), "{text}");
+            assert_eq!(d.display(), text);
+        }
+        assert!(GedDate::parse("").is_valid());
+    }
+
+    #[test]
+    fn ranges_and_ages() {
+        assert_eq!(GedDate::parse("1900").jd_range(), Some((gregorian_to_jd(1900, 1, 1), gregorian_to_jd(1900, 12, 31))));
+        assert_eq!(GedDate::parse("FEB 1900").jd_range().unwrap().1, gregorian_to_jd(1900, 2, 28));
+        assert_eq!(GedDate::parse("FEB 2000").jd_range().unwrap().1, gregorian_to_jd(2000, 2, 29));
+        let birth = GedDate::parse("15 JUN 1900");
+        assert_eq!(years_between(&birth, &GedDate::parse("14 JUN 1950")), Some(49));
+        assert_eq!(years_between(&birth, &GedDate::parse("15 JUN 1950")), Some(50));
+        assert!(GedDate::parse("1 JAN 1850").sort_key() < GedDate::parse("1850").sort_key() + 1);
+    }
+
+    #[test]
+    fn typed_dates_become_gedcom() {
+        assert_eq!(normalise_input("12.3.1850"), "12 MAR 1850");
+        assert_eq!(normalise_input("3.1850"), "MAR 1850");
+        assert_eq!(normalise_input("12. März 1850"), "12 MAR 1850");
+        assert_eq!(normalise_input("um 1850"), "ABT 1850");
+        assert_eq!(normalise_input("vor 1.1.1900"), "BEF 1 JAN 1900");
+        assert_eq!(normalise_input("1850-1860"), "BET 1850 AND 1860");
+        assert_eq!(normalise_input("von 1850 bis 1860"), "FROM 1850 TO 1860");
+        assert_eq!(normalise_input("ABT 1850"), "ABT 1850");
+        assert_eq!(normalise_input("Ostern 1850"), "Ostern 1850");
+        assert_eq!(gedcom_day(2026, 12, 28), "28 DEC 2026");
+    }
+}
