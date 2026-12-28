@@ -1,0 +1,1241 @@
+//! The window: navigation on the left, the current view in the middle.
+//!
+//! Views never change data themselves. They push an `Action`; all actions are carried out
+//! at the end of the frame, so nothing is borrowed while the tree changes.
+
+mod charts;
+mod editor;
+mod lists;
+mod map;
+mod places;
+mod record;
+mod reports;
+pub mod script;
+pub mod style;
+mod trees;
+mod widgets;
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use egui::{Align, Layout, RichText};
+
+use crate::edit::{self, NewPerson, Relation, Who};
+use crate::model::{RecordType, Sex, Tree, TreeInfo};
+use crate::store::Store;
+
+pub const DEMO_GEDCOM: &[u8] = include_bytes!("../../assets/beispiel.ged");
+pub const DEMO_PLACES: &str = include_str!("../../assets/beispiel-orte.csv");
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum ChartKind {
+    Ancestors,
+    Descendants,
+    Fan,
+}
+
+impl ChartKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            ChartKind::Ancestors => "Ahnentafel",
+            ChartKind::Descendants => "Nachkommen",
+            ChartKind::Fan => "Fächer",
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub enum View {
+    Home,
+    Trees,
+    List(RecordType),
+    Record(String),
+    Chart(ChartKind, String),
+    Relation,
+    Places,
+    Map,
+    Stats,
+    Calendar,
+    Checks,
+    Duplicates,
+    Changes,
+    Search,
+}
+
+/// What a new or chosen person is added as.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PersonTarget {
+    Standalone,
+    Relative { anchor: String, relation: Relation, family: Option<String> },
+    Family { fam: String, as_child: bool },
+}
+
+/// Where the record chosen in the picker goes.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PickTarget {
+    /// The value of the line at this path of the record being edited.
+    Editor(Vec<usize>),
+    RelationA,
+    RelationB,
+    ChartRoot,
+    Person(PersonTarget),
+}
+
+pub enum Action {
+    Go(View),
+    Back,
+    Forward,
+    OpenTree(i64),
+    ImportDialog,
+    Import(PathBuf),
+    LoadDemo,
+    NewTree,
+    ExportDialog { tree: i64, utf8: bool },
+    Export { tree: i64, utf8: bool, path: PathBuf },
+    RenameTree { id: i64, name: String, title: String },
+    MediaDirDialog(i64),
+    DeleteTree(i64),
+    Edit(String),
+    SaveEdit,
+    CancelEdit,
+    SaveRaw,
+    NewRecord(RecordType),
+    Delete(String),
+    PersonDialog(PersonTarget),
+    AddPerson { target: PersonTarget, new: Option<NewPerson>, existing: Option<String> },
+    Unlink { fam: String, person: String },
+    SortChildren(String),
+    Merge { keep: String, drop: String },
+    Undo,
+    Redo,
+    Pick { rtype: RecordType, target: PickTarget },
+    Picked { target: PickTarget, xref: String },
+    SetLocation { path: Vec<String>, coords: Option<(f64, f64)> },
+    ShowOnMap { lon: f64, lat: f64 },
+    ImportPlacesDialog,
+    ExportPlacesDialog,
+    ExportChart(charts::Format),
+    Confirm { title: String, text: String, button: String, then: Box<Action> },
+    Info(String),
+    Error(String),
+    Quit,
+}
+
+pub enum Dialog {
+    Confirm { title: String, text: String, button: String, then: Option<Box<Action>> },
+    /// The record being edited has changes; `then` is what the user wanted to do.
+    Unsaved { then: Option<Box<Action>> },
+    Person { target: PersonTarget, new: NewPerson },
+    Pick { rtype: RecordType, target: PickTarget, filter: String },
+    Rename { id: i64, name: String, title: String },
+}
+
+pub struct Status {
+    pub text: String,
+    pub error: bool,
+    pub until: f64,
+}
+
+#[derive(Default)]
+pub struct ListState {
+    pub filter: String,
+    pub sort: usize,
+    pub descending: bool,
+}
+
+/// Everything computed from the tree, thrown away when the tree changes.
+#[derive(Default)]
+pub struct Cache {
+    key: (u64, u64),
+    pub lists: HashMap<RecordType, Vec<lists::Row>>,
+    pub order: HashMap<RecordType, (String, usize, bool, Vec<usize>)>,
+    pub places: Option<Vec<crate::places::Place>>,
+    pub place_names: Option<Vec<String>>,
+    pub locations: Option<crate::places::Locations>,
+    pub stats: Option<crate::stats::Stats>,
+    pub findings: Option<Vec<crate::checks::Finding>>,
+    pub duplicates: Option<Vec<crate::checks::Duplicate>>,
+    pub search: Option<(String, Vec<(RecordType, Vec<String>)>)>,
+    pub scene: Option<(String, crate::chart::Scene)>,
+    pub log: Option<Vec<crate::store::LogEntry>>,
+    pub undo: Option<(Option<String>, Option<String>)>,
+}
+
+pub struct App {
+    pub store: Store,
+    pub trees: Vec<TreeInfo>,
+    pub tree: Option<Tree>,
+    epoch: u64,
+    pub view: View,
+    back: Vec<View>,
+    forward: Vec<View>,
+    pub actions: Vec<Action>,
+    status: Option<Status>,
+    dialog: Option<Dialog>,
+    cache: Cache,
+    /// The person charts start from when none is given.
+    focus: Option<String>,
+    search: String,
+    focus_search: bool,
+    lists: HashMap<RecordType, ListState>,
+    editor: Option<editor::Editor>,
+    raw: Option<editor::RawEdit>,
+    show_raw: bool,
+    chart: charts::ChartState,
+    relation: (Option<String>, Option<String>),
+    places: places::PlacesState,
+    map: map::MapState,
+    calendar: reports::CalendarState,
+    checks: reports::ChecksState,
+    changes_selected: Option<i64>,
+    now: f64,
+    script: Option<script::Script>,
+    script_requests: Vec<script::Request>,
+}
+
+impl App {
+    pub fn new(ctx: &egui::Context, store: Store) -> App {
+        style::install_fonts(ctx);
+        style::apply(ctx);
+        egui_extras::install_image_loaders(ctx);
+        let mut store = store;
+        store.update_chan = store.setting("update_chan").as_deref() != Some("0");
+        let (year, (_, month, _)) = { let t = crate::date::today(); (t.1.0, t.1) };
+        let mut app = App {
+            trees: Vec::new(),
+            tree: None,
+            epoch: 1,
+            view: View::Home,
+            back: Vec::new(),
+            forward: Vec::new(),
+            actions: Vec::new(),
+            status: None,
+            dialog: None,
+            cache: Cache::default(),
+            focus: None,
+            search: String::new(),
+            focus_search: false,
+            lists: HashMap::new(),
+            editor: None,
+            raw: None,
+            show_raw: false,
+            chart: charts::ChartState::default(),
+            relation: (None, None),
+            places: places::PlacesState::default(),
+            map: map::MapState::new(store.setting("online_map").as_deref() == Some("1")),
+            calendar: reports::CalendarState { year, month, living_only: false },
+            checks: reports::ChecksState::default(),
+            changes_selected: None,
+            now: 0.0,
+            script: script::Script::from_env(),
+            script_requests: Vec::new(),
+            store,
+        };
+        app.trees = app.store.trees().unwrap_or_default();
+        let last = app.store.setting("last_tree").and_then(|v| v.parse::<i64>().ok());
+        let open = last.filter(|id| app.trees.iter().any(|t| t.id == *id)).or_else(|| app.trees.first().map(|t| t.id));
+        if let Some(id) = open {
+            app.open_tree(id);
+        }
+        app
+    }
+
+    // ----- state -----
+
+    fn open_tree(&mut self, id: i64) {
+        match self.store.load(id) {
+            Ok(tree) => {
+                self.focus = self.store.setting(&format!("focus_{id}")).filter(|x| tree.person(x).is_some());
+                self.tree = Some(tree);
+                let _ = self.store.set_setting("last_tree", &id.to_string());
+            }
+            Err(e) => {
+                self.tree = None;
+                self.error(e.to_string());
+            }
+        }
+        self.epoch += 1;
+        self.editor = None;
+        self.raw = None;
+        self.back.clear();
+        self.forward.clear();
+        self.relation = (None, None);
+        self.changes_selected = None;
+        self.places = places::PlacesState::default();
+        self.trees = self.store.trees().unwrap_or_default();
+    }
+
+    /// Reads the tree again after undo or redo changed the database.
+    fn reload(&mut self) {
+        if let Some(id) = self.tree.as_ref().map(|t| t.info.id) {
+            match self.store.load(id) {
+                Ok(tree) => self.tree = Some(tree),
+                Err(e) => self.error(e.to_string()),
+            }
+            self.epoch += 1;
+        }
+    }
+
+    fn refresh_cache(&mut self) {
+        let key = (self.epoch, self.tree.as_ref().map(|t| t.generation).unwrap_or(0));
+        if self.cache.key != key {
+            self.cache = Cache { key, ..Cache::default() };
+        }
+    }
+
+    pub fn info(&mut self, text: impl Into<String>) {
+        self.status = Some(Status { text: text.into(), error: false, until: self.now + 6.0 });
+    }
+
+    pub fn error(&mut self, text: impl Into<String>) {
+        self.status = Some(Status { text: text.into(), error: true, until: f64::MAX });
+    }
+
+    /// The person charts and "new relative" start from: the one looked at last, else the
+    /// first person of the tree.
+    pub fn focus_person(&self) -> Option<String> {
+        let tree = self.tree.as_ref()?;
+        self.focus.clone().filter(|x| tree.person(x).is_some()).or_else(|| tree.of_type(RecordType::Individual).next().map(|r| r.xref().to_string()))
+    }
+
+    fn has_unsaved(&self) -> bool {
+        self.editor.as_ref().is_some_and(|e| e.dirty()) || self.raw.as_ref().is_some_and(|r| r.dirty())
+    }
+
+    fn set_view(&mut self, view: View) {
+        if view == self.view {
+            return;
+        }
+        let old = std::mem::replace(&mut self.view, view);
+        self.back.push(old);
+        if self.back.len() > 200 {
+            self.back.remove(0);
+        }
+        self.forward.clear();
+        self.entered_view();
+    }
+
+    fn entered_view(&mut self) {
+        self.editor = None;
+        self.raw = None;
+        self.show_raw = false;
+        if let (View::Record(xref) | View::Chart(_, xref), Some(tree)) = (&self.view, &self.tree) {
+            if tree.person(xref).is_some() {
+                self.focus = Some(xref.clone());
+                let _ = self.store.set_setting(&format!("focus_{}", tree.info.id), xref);
+            }
+        }
+    }
+
+    pub fn title(&self) -> String {
+        let tree = self.tree.as_ref();
+        match &self.view {
+            View::Home => "Übersicht".into(),
+            View::Trees => "Stammbäume".into(),
+            View::List(t) => t.plural().to_string(),
+            View::Record(x) => tree.map(|t| t.title(x)).unwrap_or_default(),
+            View::Chart(k, x) => format!("{} – {}", k.label(), tree.map(|t| t.person_name(x)).unwrap_or_default()),
+            View::Relation => "Verwandtschaft".into(),
+            View::Places => "Orte".into(),
+            View::Map => "Karte".into(),
+            View::Stats => "Statistik".into(),
+            View::Calendar => "Jahrestage".into(),
+            View::Checks => "Prüfung".into(),
+            View::Duplicates => "Dubletten".into(),
+            View::Changes => "Änderungen".into(),
+            View::Search => "Suche".into(),
+        }
+    }
+
+    // ----- frame -----
+
+    /// One frame of the whole window.
+    pub fn frame(&mut self, ui: &mut egui::Ui) {
+        self.now = ui.input(|i| i.time);
+        self.refresh_cache();
+        self.shortcuts(ui.ctx());
+        egui::Panel::left("nav").exact_size(196.0).resizable(false).show(ui, |ui| self.sidebar(ui));
+        egui::Panel::top("top").show(ui, |ui| self.topbar(ui));
+        if self.status.as_ref().is_some_and(|s| s.until < self.now) {
+            self.status = None;
+        }
+        if self.status.is_some() {
+            egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
+        }
+        egui::CentralPanel::default_margins().show(ui, |ui| self.content(ui));
+        self.dialogs(ui.ctx());
+        self.run_actions(ui.ctx());
+        let requests = std::mem::take(&mut self.script_requests);
+        for request in requests {
+            self.script_request(ui.ctx(), request);
+        }
+    }
+
+    fn shortcuts(&mut self, ctx: &egui::Context) {
+        use egui::{Key, KeyboardShortcut, Modifiers};
+        let typing = ctx.egui_wants_keyboard_input();
+        let hit = |ctx: &egui::Context, m: Modifiers, k: Key| ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(m, k)));
+        if hit(ctx, Modifiers::COMMAND, Key::F) {
+            self.focus_search = true;
+        }
+        if hit(ctx, Modifiers::COMMAND, Key::S) {
+            if self.show_raw && self.raw.is_some() {
+                self.actions.push(Action::SaveRaw);
+            } else if self.editor.is_some() {
+                self.actions.push(Action::SaveEdit);
+            }
+        }
+        if hit(ctx, Modifiers::COMMAND, Key::OpenBracket) {
+            self.actions.push(Action::Back);
+        }
+        if hit(ctx, Modifiers::COMMAND, Key::CloseBracket) {
+            self.actions.push(Action::Forward);
+        }
+        if !typing && self.dialog.is_none() {
+            if hit(ctx, Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) {
+                self.actions.push(Action::Redo);
+            } else if hit(ctx, Modifiers::COMMAND, Key::Z) {
+                self.actions.push(Action::Undo);
+            }
+        }
+    }
+
+    fn sidebar(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(8.0);
+        ui.label(RichText::new("TreeCraft").font(style::bold(18.0)));
+        ui.add_space(4.0);
+        let current = self.tree.as_ref().map(|t| t.info.id);
+        let name = self.tree.as_ref().map(|t| t.info.title.clone()).unwrap_or_else(|| "Kein Stammbaum".into());
+        egui::ComboBox::from_id_salt("tree").width(ui.available_width() - 8.0).selected_text(name).show_ui(ui, |ui| {
+            for info in &self.trees {
+                if ui.selectable_label(current == Some(info.id), &info.title).clicked() && current != Some(info.id) {
+                    self.actions.push(Action::OpenTree(info.id));
+                }
+            }
+            ui.separator();
+            if ui.selectable_label(false, "Stammbäume verwalten …").clicked() {
+                self.actions.push(Action::Go(View::Trees));
+            }
+        }).response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Stammbaum"));
+        ui.add_space(6.0);
+        let has_tree = self.tree.is_some();
+        let focus = self.focus_person();
+        let counts: HashMap<RecordType, usize> = match &self.tree {
+            Some(tree) => RecordType::MAIN.iter().map(|t| (*t, tree.count(*t))).collect(),
+            None => HashMap::new(),
+        };
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            ui.with_layout(Layout::top_down_justified(Align::LEFT), |ui| {
+                let item = |ui: &mut egui::Ui, this: &mut App, label: &str, count: Option<usize>, view: View, on: bool| {
+                    let text = match count {
+                        Some(n) => format!("{label}  ·  {n}"),
+                        None => label.to_string(),
+                    };
+                    if ui.add_enabled(has_tree || view == View::Trees || view == View::Home, egui::Button::selectable(on, text)).clicked() {
+                        this.actions.push(Action::Go(view));
+                    }
+                };
+                let group = |ui: &mut egui::Ui, text: &str| {
+                    ui.add_space(8.0);
+                    ui.label(RichText::new(text).small().weak());
+                };
+                let v = self.view.clone();
+                item(ui, self, "Übersicht", None, View::Home, v == View::Home);
+                group(ui, "DATEN");
+                for t in [RecordType::Individual, RecordType::Family, RecordType::Source, RecordType::Repository, RecordType::Note, RecordType::Media] {
+                    let on = v == View::List(t) || matches!((&v, &self.tree), (View::Record(x), Some(tree)) if tree.get(x).is_some_and(|r| r.rtype == t));
+                    item(ui, self, t.plural(), counts.get(&t).copied(), View::List(t), on);
+                }
+                group(ui, "DIAGRAMME");
+                for kind in [ChartKind::Ancestors, ChartKind::Descendants, ChartKind::Fan] {
+                    let on = matches!(&v, View::Chart(k, _) if *k == kind);
+                    item(ui, self, kind.label(), None, View::Chart(kind, focus.clone().unwrap_or_default()), on);
+                }
+                item(ui, self, "Verwandtschaft", None, View::Relation, v == View::Relation);
+                group(ui, "ORTE");
+                item(ui, self, "Orte", None, View::Places, v == View::Places);
+                item(ui, self, "Karte", None, View::Map, v == View::Map);
+                group(ui, "AUSWERTUNG");
+                item(ui, self, "Statistik", None, View::Stats, v == View::Stats);
+                item(ui, self, "Jahrestage", None, View::Calendar, v == View::Calendar);
+                item(ui, self, "Prüfung", None, View::Checks, v == View::Checks);
+                item(ui, self, "Dubletten", None, View::Duplicates, v == View::Duplicates);
+                item(ui, self, "Änderungen", None, View::Changes, v == View::Changes);
+                group(ui, "VERWALTUNG");
+                item(ui, self, "Stammbäume", None, View::Trees, v == View::Trees);
+                ui.add_space(12.0);
+                ui.label(RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION"))).small().weak());
+                ui.add_space(6.0);
+            });
+        });
+    }
+
+    fn topbar(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            if ui.add_enabled(!self.back.is_empty(), egui::Button::new("◀")).on_hover_text("Zurück (⌘[)").clicked() {
+                self.actions.push(Action::Back);
+            }
+            if ui.add_enabled(!self.forward.is_empty(), egui::Button::new("▶")).on_hover_text("Vorwärts (⌘])").clicked() {
+                self.actions.push(Action::Forward);
+            }
+            ui.add_space(4.0);
+            ui.label(RichText::new(widgets::shorten(&self.title(), 60)).font(style::semibold(15.0)));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if self.tree.is_some() {
+                    if self.cache.undo.is_none() {
+                        self.cache.undo = self.tree.as_ref().map(|t| self.store.undo_state(t.info.id));
+                    }
+                    let (undo, redo) = self.cache.undo.clone().unwrap_or((None, None));
+                    if ui.add_enabled(redo.is_some(), egui::Button::new("Wiederholen")).on_hover_text(redo.unwrap_or_default()).clicked() {
+                        self.actions.push(Action::Redo);
+                    }
+                    if ui.add_enabled(undo.is_some(), egui::Button::new("Rückgängig")).on_hover_text(undo.unwrap_or_default()).clicked() {
+                        self.actions.push(Action::Undo);
+                    }
+                    ui.add_space(4.0);
+                    if ui.button("+ Person").on_hover_text("Neue Person anlegen").clicked() {
+                        self.actions.push(Action::PersonDialog(PersonTarget::Standalone));
+                    }
+                    ui.add_space(4.0);
+                    let field = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Suchen (⌘F)").desired_width(220.0));
+                    if std::mem::take(&mut self.focus_search) {
+                        field.request_focus();
+                    }
+                    if field.changed() || (field.gained_focus() && !self.search.is_empty()) {
+                        if self.view != View::Search && !self.search.trim().is_empty() {
+                            self.actions.push(Action::Go(View::Search));
+                        }
+                    }
+                }
+            });
+        });
+        ui.add_space(2.0);
+    }
+
+    fn status_bar(&mut self, ui: &mut egui::Ui) {
+        let Some(status) = &self.status else { return };
+        let mut close = false;
+        ui.horizontal(|ui| {
+            let color = if status.error { style::ERROR } else { ui.visuals().text_color() };
+            ui.label(RichText::new(&status.text).color(color));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                close = ui.small_button("×").clicked();
+            });
+        });
+        if close {
+            self.status = None;
+        }
+    }
+
+    fn content(&mut self, ui: &mut egui::Ui) {
+        if self.tree.is_none() && !matches!(self.view, View::Trees) {
+            self.welcome(ui);
+            return;
+        }
+        match self.view.clone() {
+            View::Home => self.home(ui),
+            View::Trees => self.trees_view(ui),
+            View::List(t) => self.list_view(ui, t),
+            View::Record(x) => self.record_view(ui, &x),
+            View::Chart(kind, x) => self.chart_view(ui, kind, &x),
+            View::Relation => self.relation_view(ui),
+            View::Places => self.places_view(ui),
+            View::Map => self.map_view(ui),
+            View::Stats => self.stats_view(ui),
+            View::Calendar => self.calendar_view(ui),
+            View::Checks => self.checks_view(ui),
+            View::Duplicates => self.duplicates_view(ui),
+            View::Changes => self.changes_view(ui),
+            View::Search => self.search_view(ui),
+        }
+    }
+
+    // ----- dialogs -----
+
+    fn dialogs(&mut self, ctx: &egui::Context) {
+        let Some(mut dialog) = self.dialog.take() else { return };
+        let mut keep = true;
+        let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        let modal = egui::Modal::new(egui::Id::unique("dialog")).show(ctx, |ui| match &mut dialog {
+            Dialog::Confirm { title, text, button, then } => {
+                ui.set_width(420.0);
+                ui.label(RichText::new(title.as_str()).font(style::semibold(16.0)));
+                ui.add_space(6.0);
+                ui.label(text.as_str());
+                ui.add_space(10.0);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button(button.as_str()).clicked() {
+                        self.actions.extend(then.take().map(|a| *a));
+                        keep = false;
+                    }
+                    if ui.button("Abbrechen").clicked() {
+                        keep = false;
+                    }
+                });
+            }
+            Dialog::Unsaved { then } => {
+                ui.set_width(420.0);
+                ui.label(RichText::new("Änderungen sichern?").font(style::semibold(16.0)));
+                ui.add_space(6.0);
+                ui.label("Der Datensatz wurde geändert, aber noch nicht gesichert.");
+                ui.add_space(10.0);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("Sichern").clicked() {
+                        self.actions.push(if self.show_raw && self.raw.is_some() { Action::SaveRaw } else { Action::SaveEdit });
+                        self.actions.extend(then.take().map(|a| *a));
+                        keep = false;
+                    }
+                    if ui.button("Verwerfen").clicked() {
+                        self.actions.push(Action::CancelEdit);
+                        self.actions.extend(then.take().map(|a| *a));
+                        keep = false;
+                    }
+                    if ui.button("Abbrechen").clicked() {
+                        keep = false;
+                    }
+                });
+            }
+            Dialog::Person { target, new } => keep = self.person_dialog(ui, target, new),
+            Dialog::Pick { rtype, target, filter } => keep = self.pick_dialog(ui, *rtype, target, filter),
+            Dialog::Rename { id, name, title } => {
+                ui.set_width(420.0);
+                ui.label(RichText::new("Stammbaum umbenennen").font(style::semibold(16.0)));
+                ui.add_space(6.0);
+                egui::Grid::new("rename").num_columns(2).show(ui, |ui| {
+                    ui.label("Titel");
+                    ui.add(egui::TextEdit::singleline(title).desired_width(300.0));
+                    ui.end_row();
+                    ui.label("Kurzname");
+                    ui.add(egui::TextEdit::singleline(name).desired_width(300.0));
+                    ui.end_row();
+                });
+                ui.add_space(10.0);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.add_enabled(!name.trim().is_empty(), egui::Button::new("Umbenennen")).clicked() {
+                        self.actions.push(Action::RenameTree { id: *id, name: name.trim().to_string(), title: title.trim().to_string() });
+                        keep = false;
+                    }
+                    if ui.button("Abbrechen").clicked() {
+                        keep = false;
+                    }
+                });
+            }
+        });
+        if modal.should_close() || escape {
+            keep = false;
+        }
+        // A dialog may have opened the next one (the person dialog opens the picker).
+        if keep && self.dialog.is_none() {
+            self.dialog = Some(dialog);
+        }
+    }
+
+    /// Returns false when the dialog is done.
+    fn person_dialog(&mut self, ui: &mut egui::Ui, target: &mut PersonTarget, new: &mut NewPerson) -> bool {
+        let mut keep = true;
+        ui.set_width(460.0);
+        let Some(tree) = &self.tree else { return false };
+        let title = match target {
+            PersonTarget::Standalone => "Neue Person".to_string(),
+            PersonTarget::Relative { anchor, relation, .. } => format!("{} von {} hinzufügen", relation.label(), tree.person_name(anchor)),
+            PersonTarget::Family { fam, as_child } => format!("{} zur Familie {} hinzufügen", if *as_child { "Kind" } else { "Partner" }, tree.title(fam)),
+        };
+        ui.label(RichText::new(title).font(style::semibold(16.0)));
+        ui.add_space(6.0);
+        egui::Grid::new("person").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
+            ui.label("Vornamen");
+            let first = ui.add(egui::TextEdit::singleline(&mut new.given).desired_width(320.0));
+            if ui.memory(|m| m.focused().is_none()) {
+                first.request_focus();
+            }
+            ui.end_row();
+            ui.label("Nachname");
+            ui.add(egui::TextEdit::singleline(&mut new.surname).desired_width(320.0));
+            ui.end_row();
+            ui.label("Geschlecht");
+            ui.horizontal(|ui| {
+                for sex in [Sex::Male, Sex::Female, Sex::Other, Sex::Unknown] {
+                    ui.radio_value(&mut new.sex, sex, sex.label());
+                }
+            });
+            ui.end_row();
+            ui.label("Geburt");
+            ui.horizontal(|ui| {
+                widgets::date_field(ui, &mut new.birth_date, 120.0);
+                ui.add(egui::TextEdit::singleline(&mut new.birth_place).hint_text("Ort").desired_width(190.0));
+            });
+            ui.end_row();
+            ui.label("Tod");
+            ui.horizontal(|ui| {
+                widgets::date_field(ui, &mut new.death_date, 120.0);
+                ui.add(egui::TextEdit::singleline(&mut new.death_place).hint_text("Ort").desired_width(190.0));
+            });
+            ui.end_row();
+        });
+        ui.add_space(4.0);
+        ui.label(RichText::new("Datum z. B. 12.3.1850, um 1850, vor 1900 oder 1850–1860").small().weak());
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            if *target != PersonTarget::Standalone && ui.button("Vorhandene Person wählen …").clicked() {
+                self.dialog = Some(Dialog::Pick { rtype: RecordType::Individual, target: PickTarget::Person(target.clone()), filter: String::new() });
+                keep = false;
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if ui.button("Anlegen").clicked() || enter {
+                    self.actions.push(Action::AddPerson { target: target.clone(), new: Some(new.clone()), existing: None });
+                    keep = false;
+                }
+                if ui.button("Abbrechen").clicked() {
+                    keep = false;
+                }
+            });
+        });
+        keep
+    }
+
+    fn pick_dialog(&mut self, ui: &mut egui::Ui, rtype: RecordType, target: &mut PickTarget, filter: &mut String) -> bool {
+        let mut keep = true;
+        ui.set_width(520.0);
+        let Some(tree) = &self.tree else { return false };
+        ui.label(RichText::new(format!("{} wählen", rtype.label())).font(style::semibold(16.0)));
+        ui.add_space(6.0);
+        let field = ui.add(egui::TextEdit::singleline(filter).hint_text("Name oder Kennung").desired_width(f32::INFINITY));
+        if ui.memory(|m| m.focused().is_none()) {
+            field.request_focus();
+        }
+        let words: Vec<String> = crate::model::fold(filter).split_whitespace().map(str::to_string).collect();
+        let mut shown = 0;
+        let mut first: Option<String> = None;
+        ui.add_space(4.0);
+        egui::ScrollArea::vertical().max_height(360.0).auto_shrink([false, false]).show(ui, |ui| {
+            ui.with_layout(Layout::top_down_justified(Align::LEFT), |ui| {
+                for record in tree.of_type(rtype) {
+                    let xref = record.xref();
+                    let title = tree.title(xref);
+                    let hay = format!("{} {}", crate::model::fold(&title), xref.to_lowercase());
+                    if !words.iter().all(|w| hay.contains(w.as_str())) {
+                        continue;
+                    }
+                    shown += 1;
+                    if shown > 300 {
+                        break;
+                    }
+                    first.get_or_insert_with(|| xref.to_string());
+                    let extra = if rtype == RecordType::Individual { tree.lifespan(xref) } else { String::new() };
+                    if ui.add(egui::Button::selectable(false, format!("{title}   {extra}   ({xref})"))).clicked() {
+                        self.actions.push(Action::Picked { target: target.clone(), xref: xref.to_string() });
+                        keep = false;
+                    }
+                }
+                if shown == 0 {
+                    ui.weak("Nichts gefunden.");
+                } else if shown > 300 {
+                    ui.weak("Weitere Treffer – bitte genauer suchen.");
+                }
+            });
+        });
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if matches!(target, PickTarget::Editor(_)) && rtype != RecordType::Individual && rtype != RecordType::Family {
+                let label = format!("Neu anlegen: {}", if filter.trim().is_empty() { rtype.label() } else { filter.trim() });
+                if ui.button(widgets::shorten(&label, 48)).clicked() {
+                    match self.create_titled(rtype, filter.trim()) {
+                        Ok(xref) => self.actions.push(Action::Picked { target: target.clone(), xref }),
+                        Err(e) => self.actions.push(Action::Error(e)),
+                    }
+                    keep = false;
+                }
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui.button("Abbrechen").clicked() {
+                    keep = false;
+                }
+            });
+        });
+        if keep && field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            if let (Some(xref), 1) = (first, shown) {
+                self.actions.push(Action::Picked { target: target.clone(), xref });
+                keep = false;
+            }
+        }
+        keep
+    }
+
+    /// Creates a source, archive, note or media object with a title.
+    fn create_titled(&mut self, rtype: RecordType, title: &str) -> Result<String, String> {
+        let Some(tree) = &mut self.tree else { return Err("Kein Stammbaum geöffnet.".into()) };
+        let title = title.to_string();
+        edit::create_record(&self.store, tree, rtype, &format!("{} angelegt", rtype.label()), |node, eol| {
+            if title.is_empty() {
+                return;
+            }
+            match rtype {
+                RecordType::Source => {
+                    node.add("TITL", &title, eol);
+                }
+                RecordType::Repository | RecordType::Submitter => {
+                    node.add("NAME", &title, eol);
+                }
+                RecordType::Note => node.set_text(&title, eol),
+                RecordType::Media => {
+                    node.add("FILE", &title, eol);
+                }
+                _ => {}
+            }
+        })
+        .map_err(|e| e.to_string())
+    }
+
+    // ----- actions -----
+
+    fn run_actions(&mut self, ctx: &egui::Context) {
+        for _ in 0..8 {
+            if self.actions.is_empty() {
+                break;
+            }
+            let actions = std::mem::take(&mut self.actions);
+            for action in actions {
+                self.run(ctx, action);
+            }
+            ctx.request_repaint();
+        }
+    }
+
+    fn run(&mut self, ctx: &egui::Context, action: Action) {
+        // Leaving a record with unsaved changes asks first.
+        let leaves = matches!(action, Action::Go(_) | Action::Back | Action::Forward | Action::OpenTree(_) | Action::Undo | Action::Redo | Action::Quit | Action::Delete(_) | Action::LoadDemo | Action::NewTree | Action::Import(_));
+        if leaves && self.has_unsaved() {
+            if matches!(&action, Action::Go(v) if *v == self.view) {
+                return;
+            }
+            self.dialog = Some(Dialog::Unsaved { then: Some(Box::new(action)) });
+            return;
+        }
+        match action {
+            Action::Go(view) => {
+                let view = match view {
+                    View::Chart(kind, x) if x.is_empty() => match self.focus_person() {
+                        Some(x) => View::Chart(kind, x),
+                        None => {
+                            self.info("Der Stammbaum enthält noch keine Person.");
+                            return;
+                        }
+                    },
+                    v => v,
+                };
+                self.set_view(view);
+            }
+            Action::Back => {
+                if let Some(view) = self.back.pop() {
+                    let old = std::mem::replace(&mut self.view, view);
+                    self.forward.push(old);
+                    self.entered_view();
+                }
+            }
+            Action::Forward => {
+                if let Some(view) = self.forward.pop() {
+                    let old = std::mem::replace(&mut self.view, view);
+                    self.back.push(old);
+                    self.entered_view();
+                }
+            }
+            Action::OpenTree(id) => {
+                self.open_tree(id);
+                self.view = View::Home;
+            }
+            Action::ImportDialog => {
+                if let Some(path) = rfd::FileDialog::new().set_title("GEDCOM-Datei importieren").add_filter("GEDCOM", &["ged", "gedcom", "GED"]).add_filter("Alle Dateien", &["*"]).pick_file() {
+                    self.actions.push(Action::Import(path));
+                }
+            }
+            Action::Import(path) => self.import(&path),
+            Action::LoadDemo => self.load_demo(),
+            Action::NewTree => match self.store.create_tree("Neuer Stammbaum", "Neuer Stammbaum") {
+                Ok(id) => {
+                    self.open_tree(id);
+                    self.view = View::Home;
+                    self.info("Leerer Stammbaum angelegt.");
+                }
+                Err(e) => self.error(e.to_string()),
+            },
+            Action::ExportDialog { tree, utf8 } => {
+                let name = self.trees.iter().find(|t| t.id == tree).map(|t| t.name.clone()).unwrap_or_else(|| "stammbaum".into());
+                if let Some(path) = rfd::FileDialog::new().set_title("GEDCOM-Datei exportieren").set_file_name(format!("{name}.ged")).add_filter("GEDCOM", &["ged"]).save_file() {
+                    self.actions.push(Action::Export { tree, utf8, path });
+                }
+            }
+            Action::Export { tree, utf8, path } => self.export(tree, utf8, &path),
+            Action::RenameTree { id, name, title } => match self.store.rename_tree(id, &name, if title.is_empty() { &name } else { &title }) {
+                Ok(()) => {
+                    self.trees = self.store.trees().unwrap_or_default();
+                    if let Some(tree) = &mut self.tree {
+                        if let Some(info) = self.trees.iter().find(|t| t.id == tree.info.id) {
+                            tree.info = info.clone();
+                        }
+                    }
+                }
+                Err(e) => self.error(e.to_string()),
+            },
+            Action::MediaDirDialog(id) => {
+                if let Some(dir) = rfd::FileDialog::new().set_title("Ordner mit den Mediendateien").pick_folder() {
+                    match self.store.set_media_dir(id, &dir.to_string_lossy()) {
+                        Ok(()) => {
+                            self.trees = self.store.trees().unwrap_or_default();
+                            if let Some(tree) = &mut self.tree {
+                                if tree.info.id == id {
+                                    tree.info.media_dir = dir.to_string_lossy().into_owned();
+                                }
+                            }
+                            self.epoch += 1;
+                        }
+                        Err(e) => self.error(e.to_string()),
+                    }
+                }
+            }
+            Action::DeleteTree(id) => match self.store.delete_tree(id) {
+                Ok(()) => {
+                    self.trees = self.store.trees().unwrap_or_default();
+                    if self.tree.as_ref().is_some_and(|t| t.info.id == id) {
+                        self.tree = None;
+                        self.epoch += 1;
+                        if let Some(first) = self.trees.first().map(|t| t.id) {
+                            self.open_tree(first);
+                        }
+                        self.view = View::Trees;
+                    }
+                    self.info("Stammbaum gelöscht.");
+                }
+                Err(e) => self.error(e.to_string()),
+            },
+            Action::Edit(xref) => {
+                if let Some(record) = self.tree.as_ref().and_then(|t| t.get(&xref)) {
+                    self.editor = Some(editor::Editor::new(record));
+                    self.show_raw = false;
+                    self.raw = None;
+                }
+            }
+            Action::SaveEdit => self.save_editor(),
+            Action::CancelEdit => {
+                self.editor = None;
+                self.raw = None;
+            }
+            Action::SaveRaw => self.save_raw(),
+            Action::NewRecord(rtype) => {
+                if rtype == RecordType::Individual {
+                    self.actions.push(Action::PersonDialog(PersonTarget::Standalone));
+                } else {
+                    match self.create_titled(rtype, "") {
+                        Ok(xref) => {
+                            self.set_view(View::Record(xref.clone()));
+                            self.actions.push(Action::Edit(xref));
+                        }
+                        Err(e) => self.error(e),
+                    }
+                }
+            }
+            Action::Delete(xref) => {
+                let Some(tree) = &mut self.tree else { return };
+                let title = tree.title(&xref);
+                let rtype = tree.get(&xref).map(|r| r.rtype);
+                let result = edit::delete_record(&self.store, tree, &xref);
+                let gone = |v: &View, tree: &Tree| matches!(v, View::Record(x) | View::Chart(_, x) if tree.get(x).is_none());
+                match result {
+                    Ok(_) => {
+                        if gone(&self.view, tree) {
+                            self.view = rtype.map(View::List).unwrap_or(View::Home);
+                        }
+                        self.back.retain(|v| !gone(v, tree));
+                        self.forward.clear();
+                        self.info(format!("{title} gelöscht. Mit „Rückgängig“ lässt sich das zurücknehmen."));
+                    }
+                    Err(e) => self.error(e.to_string()),
+                }
+            }
+            Action::PersonDialog(target) => {
+                let mut new = NewPerson::default();
+                if let (Some(tree), PersonTarget::Relative { anchor, relation, family }) = (&self.tree, &target) {
+                    let surname_of = |x: &str| tree.person(x).and_then(|p| p.names.first()).map(|n| n.surname.clone()).unwrap_or_default();
+                    match relation {
+                        Relation::Father => {
+                            new.sex = Sex::Male;
+                            new.surname = surname_of(anchor);
+                        }
+                        Relation::Mother => new.sex = Sex::Female,
+                        Relation::Sibling => new.surname = surname_of(anchor),
+                        Relation::Child => {
+                            let father = family.as_ref().and_then(|f| tree.family(f)).and_then(|f| f.husband.clone());
+                            new.surname = surname_of(father.as_deref().unwrap_or(anchor));
+                        }
+                        Relation::Partner => {
+                            new.sex = match tree.person(anchor).map(|p| p.sex) {
+                                Some(Sex::Male) => Sex::Female,
+                                Some(Sex::Female) => Sex::Male,
+                                _ => Sex::Unknown,
+                            }
+                        }
+                    }
+                }
+                if let (Some(tree), PersonTarget::Family { fam, as_child: true }) = (&self.tree, &target) {
+                    if let Some(father) = tree.family(fam).and_then(|f| f.husband.clone()) {
+                        new.surname = tree.person(&father).and_then(|p| p.names.first()).map(|n| n.surname.clone()).unwrap_or_default();
+                    }
+                }
+                self.dialog = Some(Dialog::Person { target, new });
+            }
+            Action::AddPerson { target, new, existing } => self.add_person(target, new, existing),
+            Action::Unlink { fam, person } => {
+                let Some(tree) = &mut self.tree else { return };
+                let name = tree.person_name(&person);
+                match edit::unlink_from_family(&self.store, tree, &fam, &person) {
+                    Ok(_) => {
+                        if matches!(&self.view, View::Record(x) if tree.get(x).is_none()) {
+                            self.view = View::Record(person);
+                        }
+                        self.info(format!("{name} aus der Familie gelöst."));
+                    }
+                    Err(e) => self.error(e.to_string()),
+                }
+            }
+            Action::SortChildren(fam) => {
+                let Some(tree) = &mut self.tree else { return };
+                match edit::sort_children(&self.store, tree, &fam) {
+                    Ok(true) => self.info("Kinder nach Geburtsdatum sortiert."),
+                    Ok(false) => self.info("Die Kinder stehen schon in der Reihenfolge ihrer Geburt."),
+                    Err(e) => self.error(e.to_string()),
+                }
+            }
+            Action::Merge { keep, drop } => {
+                let Some(tree) = &mut self.tree else { return };
+                match edit::merge_records(&self.store, tree, &keep, &drop) {
+                    Ok(_) => {
+                        self.back.retain(|v| !matches!(v, View::Record(x) | View::Chart(_, x) if *x == drop));
+                        self.forward.clear();
+                        self.info("Datensätze zusammengeführt.");
+                    }
+                    Err(e) => self.error(e.to_string()),
+                }
+            }
+            Action::Undo | Action::Redo => {
+                let Some(id) = self.tree.as_ref().map(|t| t.info.id) else { return };
+                let undo = matches!(action, Action::Undo);
+                let result = if undo { self.store.undo(id) } else { self.store.redo(id) };
+                match result {
+                    Ok(Some(label)) => {
+                        self.reload();
+                        if let (Some(tree), View::Record(x) | View::Chart(_, x)) = (&self.tree, &self.view) {
+                            if tree.get(x).is_none() {
+                                self.view = View::Home;
+                            }
+                        }
+                        self.info(format!("{}: {label}", if undo { "Rückgängig gemacht" } else { "Wiederholt" }));
+                    }
+                    Ok(None) => {}
+                    Err(e) => self.error(e.to_string()),
+                }
+            }
+            Action::Pick { rtype, target } => self.dialog = Some(Dialog::Pick { rtype, target, filter: String::new() }),
+            Action::Picked { target, xref } => match target {
+                PickTarget::Editor(path) => {
+                    if let Some(editor) = &mut self.editor {
+                        editor.set_pointer(&path, &xref);
+                    }
+                }
+                PickTarget::RelationA => self.relation.0 = Some(xref),
+                PickTarget::RelationB => self.relation.1 = Some(xref),
+                PickTarget::ChartRoot => {
+                    if let View::Chart(kind, _) = self.view {
+                        self.set_view(View::Chart(kind, xref));
+                    }
+                }
+                PickTarget::Person(target) => self.add_person(target, None, Some(xref)),
+            },
+            Action::SetLocation { path, coords } => match self.store.set_location(&path, coords) {
+                Ok(_) => {
+                    self.epoch += 1;
+                    self.info(if coords.is_some() { "Koordinaten gesichert." } else { "Koordinaten entfernt." });
+                }
+                Err(e) => self.error(e.to_string()),
+            },
+            Action::ShowOnMap { lon, lat } => {
+                self.map.show(lon, lat);
+                self.set_view(View::Map);
+            }
+            Action::ImportPlacesDialog => {
+                if let Some(path) = rfd::FileDialog::new().set_title("Ortsliste importieren").add_filter("CSV", &["csv"]).pick_file() {
+                    match std::fs::read(&path) {
+                        Ok(bytes) => self.import_places(&crate::encoding::decode(&bytes).text),
+                        Err(e) => self.error(format!("Die Datei konnte nicht gelesen werden: {e}")),
+                    }
+                }
+            }
+            Action::ExportPlacesDialog => {
+                if let Some(path) = rfd::FileDialog::new().set_title("Ortsliste exportieren").set_file_name("orte.csv").add_filter("CSV", &["csv"]).save_file() {
+                    let result = self.store.locations().map_err(|e| e.to_string()).and_then(|rows| std::fs::write(&path, crate::places::to_csv(&rows)).map_err(|e| e.to_string()));
+                    match result {
+                        Ok(()) => self.info(format!("Ortsliste gesichert: {}", path.display())),
+                        Err(e) => self.error(e),
+                    }
+                }
+            }
+            Action::ExportChart(format) => self.export_chart(format),
+            Action::Confirm { title, text, button, then } => self.dialog = Some(Dialog::Confirm { title, text, button, then: Some(then) }),
+            Action::Info(text) => self.info(text),
+            Action::Error(text) => self.error(text),
+            Action::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+        }
+    }
+
+    fn add_person(&mut self, target: PersonTarget, new: Option<NewPerson>, existing: Option<String>) {
+        let Some(tree) = &mut self.tree else { return };
+        let store = &self.store;
+        let result: Result<(String, bool), String> = (|| match &target {
+            PersonTarget::Standalone => {
+                let new = new.as_ref().ok_or("Keine Angaben.")?;
+                edit::create_person(store, tree, new).map(|x| (x, true)).map_err(|e| e.to_string())
+            }
+            PersonTarget::Relative { anchor, relation, family } => {
+                let who = match (&new, &existing) {
+                    (_, Some(x)) => Who::Existing(x),
+                    (Some(n), None) => Who::New(n),
+                    _ => return Err("Keine Angaben.".into()),
+                };
+                edit::add_relative(store, tree, anchor, *relation, who, family.as_deref()).map(|x| (x, false)).map_err(|e| e.to_string())
+            }
+            PersonTarget::Family { fam, as_child } => {
+                let person = match (&new, &existing) {
+                    (_, Some(x)) => x.clone(),
+                    (Some(n), None) => edit::create_person(store, tree, n).map_err(|e| e.to_string())?,
+                    _ => return Err("Keine Angaben.".into()),
+                };
+                edit::join_family(store, tree, fam, &person, *as_child).map_err(|e| e.to_string())?;
+                Ok((person, false))
+            }
+        })();
+        match result {
+            Ok((xref, open)) => {
+                let name = self.tree.as_ref().map(|t| t.person_name(&xref)).unwrap_or_default();
+                self.info(format!("{name} {}.", if existing.is_some() { "verknüpft" } else { "angelegt" }));
+                if open {
+                    self.set_view(View::Record(xref));
+                }
+            }
+            Err(e) => self.error(e),
+        }
+    }
+
+    fn script_request(&mut self, ctx: &egui::Context, request: script::Request) {
+        use script::Request;
+        match request {
+            Request::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Request::Shot(path) => ctx.request_screenshot(move |img| script::save_png(&path, &img)),
+            Request::Tree(name) => {
+                if let Some(id) = self.trees.iter().find(|t| t.name == name || t.title == name).map(|t| t.id) {
+                    self.actions.push(Action::OpenTree(id));
+                }
+            }
+            Request::Go(view) => {
+                let (name, arg) = view.split_once(':').unwrap_or((view.as_str(), ""));
+                let arg = arg.to_string();
+                let view = match name {
+                    "home" => View::Home,
+                    "trees" => View::Trees,
+                    "persons" => View::List(RecordType::Individual),
+                    "families" => View::List(RecordType::Family),
+                    "sources" => View::List(RecordType::Source),
+                    "repos" => View::List(RecordType::Repository),
+                    "notes" => View::List(RecordType::Note),
+                    "media" => View::List(RecordType::Media),
+                    "places" => View::Places,
+                    "map" => View::Map,
+                    "stats" => View::Stats,
+                    "calendar" => View::Calendar,
+                    "checks" => View::Checks,
+                    "duplicates" => View::Duplicates,
+                    "changes" => View::Changes,
+                    "record" => View::Record(arg),
+                    "ancestors" => View::Chart(ChartKind::Ancestors, arg),
+                    "descendants" => View::Chart(ChartKind::Descendants, arg),
+                    "fan" => View::Chart(ChartKind::Fan, arg),
+                    "relation" => {
+                        if let Some((a, b)) = arg.split_once(':') {
+                            self.relation = (Some(a.to_string()), Some(b.to_string()));
+                        }
+                        View::Relation
+                    }
+                    "search" => {
+                        self.search = arg;
+                        View::Search
+                    }
+                    "import" => {
+                        self.actions.push(Action::Import(PathBuf::from(arg)));
+                        return;
+                    }
+                    "export" => {
+                        if let Some(id) = self.tree.as_ref().map(|t| t.info.id) {
+                            self.actions.push(Action::Export { tree: id, utf8: false, path: PathBuf::from(arg) });
+                        }
+                        return;
+                    }
+                    "demo" => {
+                        self.actions.push(Action::LoadDemo);
+                        return;
+                    }
+                    "edit" => {
+                        self.actions.push(Action::Edit(arg));
+                        return;
+                    }
+                    "undo" => {
+                        self.actions.push(Action::Undo);
+                        return;
+                    }
+                    "onlinemap" => {
+                        self.map.set_online(&self.store, arg == "1");
+                        return;
+                    }
+                    _ => return,
+                };
+                self.actions.push(Action::Go(view));
+            }
+        }
+    }
+}
+
+impl eframe::App for App {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // A test script runs even while the window is covered by others.
+        if self.script.is_some() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaintWhileHidden);
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.frame(ui);
+    }
+
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        if let Some(script) = &mut self.script {
+            if let Some(request) = script.tick(ctx, raw_input) {
+                self.script_requests.push(request);
+            }
+        }
+    }
+}
+
+/// Opens the database and shows the window.
+pub fn run() -> Result<(), String> {
+    let path = crate::store::database_path();
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("Der Datenordner {} konnte nicht angelegt werden: {e}", dir.display()))?;
+    }
+    let store = Store::open(&path).map_err(|e| format!("Die Datenbank {} konnte nicht geöffnet werden: {e}", path.display()))?;
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../assets/icon.png")).ok();
+    let mut viewport = egui::ViewportBuilder::default().with_title("TreeCraft").with_inner_size([1320.0, 860.0]).with_min_inner_size([980.0, 600.0]);
+    if let Some(icon) = icon {
+        viewport = viewport.with_icon(icon);
+    }
+    let options = eframe::NativeOptions { viewport, ..Default::default() };
+    eframe::run_native("TreeCraft", options, Box::new(move |cc| Ok(Box::new(App::new(&cc.egui_ctx, store))))).map_err(|e| e.to_string())
+}
