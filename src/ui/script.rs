@@ -4,7 +4,8 @@
 //! - `wait:N`        wait N × 100 ms
 //! - `go:VIEW`       show a view: home, trees, persons, families, sources, repos, notes, media,
 //!                   places, map, stats, calendar, checks, duplicates, changes,
-//!                   record:XREF, ancestors:XREF, descendants:XREF, fan:XREF, relation:A:B,
+//!                   work:XREF (the workspace around a person), record:XREF (its page),
+//!                   ancestors:XREF, descendants:XREF, fan:XREF, relation:A:B,
 //!                   search:TEXT
 //! - `tree:NAME`     open the tree with this name
 //! - `key:[mods+]K`  press a key (mods: cmd, shift, alt, ctrl; K = egui key name)

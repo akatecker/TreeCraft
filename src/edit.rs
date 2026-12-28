@@ -4,7 +4,8 @@
 //! Links between persons and families are always written on both sides.
 
 use crate::gedcom::{self, Eol, Node};
-use crate::model::{RecordType, Sex, Tree};
+use crate::model::{RecordType, Sex, Tree, fold};
+use crate::tags;
 use crate::store::{Change, Error, Result, Store};
 
 /// Records being changed in one step.
@@ -98,6 +99,8 @@ pub struct NewPerson {
     pub birth_place: String,
     pub death_date: String,
     pub death_place: String,
+    /// A source to cite for what is entered (the "source for new entries" of the entry form).
+    pub source: Option<String>,
 }
 
 impl NewPerson {
@@ -118,13 +121,8 @@ fn build_person(work: &mut Work<'_>, new: &NewPerson) -> String {
     if !surname.is_empty() {
         name.add("SURN", surname, eol);
     }
-    let sex = match new.sex {
-        Sex::Male => "M",
-        Sex::Female => "F",
-        Sex::Other => "X",
-        Sex::Unknown => "U",
-    };
-    node.add("SEX", sex, eol);
+    node.add("SEX", sex_value(new.sex), eol);
+    let mut cited = false;
     for (tag, date, place) in [("BIRT", &new.birth_date, &new.birth_place), ("DEAT", &new.death_date, &new.death_place)] {
         let date = crate::date::normalise_input(date);
         if date.is_empty() && place.trim().is_empty() {
@@ -137,8 +135,25 @@ fn build_person(work: &mut Work<'_>, new: &NewPerson) -> String {
         if !place.trim().is_empty() {
             event.add("PLAC", place.trim(), eol);
         }
+        if let Some(source) = &new.source {
+            event.add("SOUR", &pointer_value(source), eol);
+            cited = true;
+        }
+    }
+    // Without a birth or death to hang it on, the source stands for the person as a whole.
+    if let (Some(source), false) = (&new.source, cited) {
+        node.add("SOUR", &pointer_value(source), eol);
     }
     node.xref.clone()
+}
+
+fn sex_value(sex: Sex) -> &'static str {
+    match sex {
+        Sex::Male => "M",
+        Sex::Female => "F",
+        Sex::Other => "X",
+        Sex::Unknown => "U",
+    }
 }
 
 /// Creates a family record and links its members on both sides.
@@ -219,12 +234,171 @@ fn join_as_child(work: &mut Work<'_>, fam: &str, child: &str) -> Result<()> {
     Ok(())
 }
 
+// ----- single fields of a record (the entry form) -----
+//
+// These change one line and leave every other line of the record as it is.
+
+/// Which part of a fact a field of the entry form stands for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Part {
+    Value,
+    Date,
+    Place,
+}
+
+/// Position of the `nth` line with this tag directly below a record.
+pub fn fact_position(record: &Node, tag: &str, nth: usize) -> Option<usize> {
+    record.children.iter().enumerate().filter(|(_, c)| c.tag == tag).nth(nth).map(|(i, _)| i)
+}
+
+/// Where a new line with this tag belongs: birth and baptism after name and sex, a marriage
+/// after the partners, notes at the end, everything else after the facts that are there.
+fn new_fact_position(record: &Node, tag: &str) -> usize {
+    let after_last = |wanted: &dyn Fn(&str) -> bool| record.children.iter().rposition(|c| wanted(&c.tag)).map(|p| p + 1);
+    let head = after_last(&|t| matches!(t, "NAME" | "SEX")).unwrap_or(0);
+    match tag {
+        "BIRT" | "CHR" | "BAPM" => after_last(&|t| matches!(t, "NAME" | "SEX" | "BIRT" | "CHR" | "BAPM")).unwrap_or(0),
+        "MARR" => after_last(&|t| matches!(t, "HUSB" | "WIFE" | "MARR")).unwrap_or(0),
+        "NOTE" | "SOUR" | "OBJE" => record.children.iter().position(|c| c.tag == "CHAN").unwrap_or(record.children.len()),
+        _ => after_last(&|t| tags::is_event(t)).unwrap_or(head).max(head),
+    }
+}
+
+/// Adds an empty line with this tag where such a line belongs and returns its position.
+pub fn insert_fact(record: &mut Node, tag: &str, eol: Eol) -> usize {
+    let pos = new_fact_position(record, tag);
+    record.children.insert(pos, Node::new(record.level + 1, tag, "").with_eol(eol));
+    pos
+}
+
+/// Sets a line below a fact; a new line goes where a reader expects it (date, then place,
+/// then the rest), an emptied line is removed.
+fn set_sub(fact: &mut Node, tag: &str, text: &str, eol: Eol) {
+    if fact.child(tag).is_some() || text.is_empty() {
+        fact.set_child_text(tag, text, eol);
+        return;
+    }
+    const ORDER: [&str; 3] = ["TYPE", "DATE", "PLAC"];
+    let rank = |t: &str| ORDER.iter().position(|o| *o == t);
+    let mine = rank(tag).unwrap_or(ORDER.len());
+    let pos = fact.children.iter().rposition(|c| matches!(c.tag.as_str(), "CONT" | "CONC") || rank(&c.tag).is_some_and(|r| r < mine)).map(|p| p + 1).unwrap_or(0);
+    let mut line = Node::new(fact.level + 1, tag, "").with_eol(eol);
+    line.set_text(text, eol);
+    fact.children.insert(pos, line);
+}
+
+/// Sets the value, date or place of a fact. A typed date ("12.3.1850") becomes a GEDCOM date.
+pub fn set_part(fact: &mut Node, part: Part, text: &str, eol: Eol) {
+    match part {
+        Part::Value => fact.set_text(text.trim(), eol),
+        Part::Date => set_sub(fact, "DATE", &crate::date::normalise_input(text), eol),
+        Part::Place => set_sub(fact, "PLAC", text.trim(), eol),
+    }
+}
+
+/// True if the line says nothing: no value and nothing below it.
+pub fn is_empty_fact(fact: &Node) -> bool {
+    fact.value.is_empty() && fact.children.is_empty()
+}
+
+/// Cites a source below a fact unless it is cited there already.
+pub fn cite(fact: &mut Node, source: &str, eol: Eol) -> bool {
+    if fact.children.iter().any(|c| c.tag == "SOUR" && c.pointer() == Some(source)) {
+        return false;
+    }
+    fact.add("SOUR", &pointer_value(source), eol);
+    true
+}
+
+/// Removes the citation of a source below a fact (with page and quality).
+pub fn uncite(fact: &mut Node, source: &str) -> bool {
+    let before = fact.children.len();
+    fact.children.retain(|c| !(c.tag == "SOUR" && c.pointer() == Some(source)));
+    before != fact.children.len()
+}
+
+/// Sets given names and surname of the first name of a person. What stands after the surname
+/// ("jun.") and all other lines of the name stay.
+pub fn set_name(record: &mut Node, given: &str, surname: &str, eol: Eol) {
+    let (given, surname) = (given.split_whitespace().collect::<Vec<_>>().join(" "), surname.split_whitespace().collect::<Vec<_>>().join(" "));
+    let (pos, is_new) = match record.children.iter().position(|c| c.tag == "NAME") {
+        Some(pos) => (pos, false),
+        None => {
+            record.children.insert(0, Node::new(record.level + 1, "NAME", "").with_eol(eol));
+            (0, true)
+        }
+    };
+    let name = &mut record.children[pos];
+    let old = name.value.clone();
+    let suffix = match (old.find('/'), old.rfind('/')) {
+        (Some(a), Some(b)) if a < b => old[b + 1..].trim().to_string(),
+        _ => String::new(),
+    };
+    let value = if surname.is_empty() && !old.contains('/') && !is_new { given.clone() } else { format!("{given} /{surname}/ {suffix}").trim().to_string() };
+    name.set_text(&value, eol);
+    for (tag, text) in [("GIVN", &given), ("SURN", &surname)] {
+        if is_new || name.child(tag).is_some() {
+            name.set_child_text(tag, text, eol);
+        }
+    }
+}
+
+pub fn set_sex(record: &mut Node, sex: Sex, eol: Eol) {
+    match record.child_mut("SEX") {
+        Some(line) => line.set_text(sex_value(sex), eol),
+        None => {
+            let pos = record.children.iter().rposition(|c| c.tag == "NAME").map(|p| p + 1).unwrap_or(0);
+            record.children.insert(pos, Node::new(record.level + 1, "SEX", sex_value(sex)).with_eol(eol));
+        }
+    }
+}
+
+/// The sex nearly everybody with this first given name has in the tree; unknown for a name
+/// that is new or used both ways.
+pub fn guess_sex(tree: &Tree, given: &str) -> Sex {
+    let first = |text: &str| fold(text.split_whitespace().next().unwrap_or(""));
+    let wanted = first(given);
+    if wanted.chars().count() < 2 {
+        return Sex::Unknown;
+    }
+    let (mut male, mut female) = (0usize, 0usize);
+    for record in tree.of_type(RecordType::Individual) {
+        let Some(person) = tree.person(record.xref()) else { continue };
+        if person.names.first().is_some_and(|n| first(&n.given) == wanted) {
+            match person.sex {
+                Sex::Male => male += 1,
+                Sex::Female => female += 1,
+                _ => {}
+            }
+        }
+    }
+    if male > female * 3 {
+        Sex::Male
+    } else if female > male * 3 {
+        Sex::Female
+    } else {
+        Sex::Unknown
+    }
+}
+
 // ----- public operations -----
 
 /// Saves an edited record (found by its database id, so the cross reference may change).
 pub fn save_record(store: &Store, tree: &mut Tree, id: i64, node: Node, label: &str) -> Result<bool> {
     if let Some(other) = tree.records.iter().find(|r| r.id != id && !node.xref.is_empty() && r.node.xref == node.xref) {
         return Err(Error(format!("Die Kennung @{}@ gehört schon zu „{}“.", node.xref, tree.title(other.xref()))));
+    }
+    store.commit(tree, label, vec![Change::Update { id, node }])
+}
+
+/// Changes one record in place; `change` gets a copy of its lines. Returns false if the
+/// record is the same afterwards.
+pub fn update_record(store: &Store, tree: &mut Tree, xref: &str, label: &str, change: impl FnOnce(&mut Node, Eol)) -> Result<bool> {
+    let record = tree.get(xref).ok_or_else(|| Error(format!("Der Datensatz {xref} existiert nicht.")))?;
+    let (id, mut node) = (record.id, record.node.clone());
+    change(&mut node, tree.info.eol);
+    if node == record.node {
+        return Ok(false);
     }
     store.commit(tree, label, vec![Change::Update { id, node }])
 }
@@ -651,5 +825,95 @@ mod tests {
         node.xref = "I1".into();
         let id = tree.get("I2").unwrap().id;
         assert!(save_record(&store, &mut tree, id, node, "x").is_err());
+    }
+
+    #[test]
+    fn single_fields_change_only_their_own_lines() {
+        let source = "0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Hans Peter /Müller/ jun.\n2 GIVN Hans Peter\n2 SURN Müller\n2 _MARNM Hans /Huber/\n1 SEX M\n1 _XYZ bleibt\n1 DEAT Y\n1 OCCU Schmied\n2 SOUR @S1@\n3 PAGE 12\n1 FAMS @F9@\n1 NOTE Text\n1 CHAN\n2 DATE 1 JAN 2020\n0 @S1@ SOUR\n1 TITL Buch\n0 TRLR\n";
+        let (store, mut tree) = setup(source);
+        // Nothing changed: nothing written.
+        assert!(!update_record(&store, &mut tree, "I1", "nichts", |_, _| {}).unwrap());
+        assert!(update_record(&store, &mut tree, "I1", "Felder", |node, eol| {
+            set_name(node, " Hans  Paul ", "Maier", eol);
+            set_sex(node, Sex::Other, eol);
+            // A birth that was not there: after name and sex, date before place.
+            let birth = insert_fact(node, "BIRT", eol);
+            set_part(&mut node.children[birth], Part::Place, " Wien ", eol);
+            set_part(&mut node.children[birth], Part::Date, "12.3.1850", eol);
+            assert!(cite(&mut node.children[birth], "S1", eol));
+            assert!(!cite(&mut node.children[birth], "S1", eol));
+            // The death gets a date; what was there stays.
+            let death = fact_position(node, "DEAT", 0).unwrap();
+            set_part(&mut node.children[death], Part::Date, "um 1920", eol);
+            // A burial goes after the last fact, a second note to the end before the change date.
+            let burial = insert_fact(node, "BURI", eol);
+            set_part(&mut node.children[burial], Part::Place, "Linz", eol);
+            let note = insert_fact(node, "NOTE", eol);
+            set_part(&mut node.children[note], Part::Value, "Zweite Notiz", eol);
+            let job = fact_position(node, "OCCU", 0).unwrap();
+            set_part(&mut node.children[job], Part::Value, "Hufschmied", eol);
+        })
+        .unwrap());
+        assert_eq!(
+            text(&tree, "I1"),
+            "0 @I1@ INDI\n1 NAME Hans Paul /Maier/ jun.\n2 GIVN Hans Paul\n2 SURN Maier\n2 _MARNM Hans /Huber/\n1 SEX X\n1 BIRT\n2 DATE 12 MAR 1850\n2 PLAC Wien\n2 SOUR @S1@\n1 _XYZ bleibt\n1 DEAT Y\n2 DATE ABT 1920\n1 OCCU Hufschmied\n2 SOUR @S1@\n3 PAGE 12\n1 BURI\n2 PLAC Linz\n1 FAMS @F9@\n1 NOTE Text\n1 NOTE Zweite Notiz\n1 CHAN\n2 DATE 1 JAN 2020\n"
+        );
+        // Emptying date and place leaves an empty line that can be dropped; a citation goes with its page.
+        update_record(&store, &mut tree, "I1", "leeren", |node, eol| {
+            let burial = fact_position(node, "BURI", 0).unwrap();
+            set_part(&mut node.children[burial], Part::Place, "", eol);
+            assert!(is_empty_fact(&node.children[burial]));
+            node.children.remove(burial);
+            let job = fact_position(node, "OCCU", 0).unwrap();
+            assert!(uncite(&mut node.children[job], "S1"));
+            assert!(!is_empty_fact(&node.children[job]));
+        })
+        .unwrap();
+        assert!(!text(&tree, "I1").contains("BURI") && text(&tree, "I1").contains("1 OCCU Hufschmied\n1 FAMS"));
+        // One step back per change.
+        store.undo(tree.info.id).unwrap();
+        store.undo(tree.info.id).unwrap();
+        assert_eq!(export(&store, &tree), source);
+    }
+
+    #[test]
+    fn names_without_slashes_and_missing_lines() {
+        let (store, mut tree) = setup("0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Anna Maria\n0 @I2@ INDI\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I2@\n1 CHIL @I1@\n0 TRLR\n");
+        update_record(&store, &mut tree, "I1", "Name", |node, eol| set_name(node, "Anna", "", eol)).unwrap();
+        assert_eq!(text(&tree, "I1"), "0 @I1@ INDI\n1 NAME Anna\n");
+        update_record(&store, &mut tree, "I1", "Name", |node, eol| set_name(node, "Anna", "Huber", eol)).unwrap();
+        assert_eq!(text(&tree, "I1"), "0 @I1@ INDI\n1 NAME Anna /Huber/\n");
+        update_record(&store, &mut tree, "I2", "Name", |node, eol| {
+            set_sex(node, Sex::Male, eol);
+            set_name(node, "Josef", "Huber", eol);
+        })
+        .unwrap();
+        assert_eq!(text(&tree, "I2"), "0 @I2@ INDI\n1 NAME Josef /Huber/\n2 GIVN Josef\n2 SURN Huber\n1 SEX M\n1 FAMS @F1@\n");
+        update_record(&store, &mut tree, "F1", "Heirat", |node, eol| {
+            let marriage = insert_fact(node, "MARR", eol);
+            set_part(&mut node.children[marriage], Part::Date, "3.6.1876", eol);
+        })
+        .unwrap();
+        assert_eq!(text(&tree, "F1"), "0 @F1@ FAM\n1 HUSB @I2@\n1 MARR\n2 DATE 3 JUN 1876\n1 CHIL @I1@\n");
+    }
+
+    #[test]
+    fn a_new_person_cites_the_source_for_new_entries() {
+        let (store, mut tree) = setup(BASE);
+        let with_birth = create_person(&store, &mut tree, &NewPerson { given: "Eva".into(), birth_date: "1900".into(), death_place: "Graz".into(), source: Some("S1".into()), ..Default::default() }).unwrap();
+        assert_eq!(text(&tree, &with_birth), "0 @I3@ INDI\n1 NAME Eva //\n2 GIVN Eva\n1 SEX U\n1 BIRT\n2 DATE 1900\n2 SOUR @S1@\n1 DEAT\n2 PLAC Graz\n2 SOUR @S1@\n");
+        let bare = create_person(&store, &mut tree, &NewPerson { given: "Ida".into(), source: Some("S1".into()), ..Default::default() }).unwrap();
+        assert!(text(&tree, &bare).ends_with("1 SEX U\n1 SOUR @S1@\n"));
+        assert_eq!(tree.backlinks("S1").len(), 2);
+    }
+
+    #[test]
+    fn the_sex_is_guessed_from_names_in_the_tree() {
+        let (_, tree) = setup("0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Hans Peter /Müller/\n1 SEX M\n0 @I2@ INDI\n1 NAME Anna /Huber/\n1 SEX F\n0 @I3@ INDI\n1 NAME Kim /A/\n1 SEX F\n0 @I4@ INDI\n1 NAME Kim /B/\n1 SEX M\n0 TRLR\n");
+        assert_eq!(guess_sex(&tree, "hans"), Sex::Male);
+        assert_eq!(guess_sex(&tree, "Anna Maria"), Sex::Female);
+        assert_eq!(guess_sex(&tree, "Kim"), Sex::Unknown);
+        assert_eq!(guess_sex(&tree, "Peter"), Sex::Unknown);
+        assert_eq!(guess_sex(&tree, ""), Sex::Unknown);
     }
 }

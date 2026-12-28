@@ -36,6 +36,137 @@ pub fn date_field(ui: &mut egui::Ui, value: &mut String, width: f32) -> egui::Re
     }
 }
 
+/// A field for a date the way a person writes it ("12.3.1850", "um 1850"). When the field
+/// is left, what was typed is shown in that short form; a date that is not understood stays
+/// as typed and is marked.
+pub fn typed_date_field(ui: &mut egui::Ui, id: egui::Id, name: &str, value: &mut String, width: f32) -> egui::Response {
+    let gedcom = crate::date::normalise_input(value);
+    let date = GedDate::parse(&gedcom);
+    let empty = value.trim().is_empty();
+    let mut field = egui::TextEdit::singleline(value).id(id).hint_text("Datum").desired_width(width);
+    if !empty && !date.is_valid() {
+        field = field.text_color(style::WARNING);
+    }
+    let response = ui.add(field);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
+    if response.lost_focus() {
+        let shown = crate::date::for_input(&crate::date::normalise_input(value));
+        if shown != *value {
+            *value = shown;
+        }
+    }
+    if empty {
+        response
+    } else if date.is_valid() {
+        response.on_hover_text(date.display())
+    } else {
+        response.on_hover_text("Dieses Datum wird nicht als GEDCOM-Datum erkannt und als freier Text behalten.")
+    }
+}
+
+/// Places of the tree that fit what is typed: those that start with it first.
+pub fn place_matches(typed: &str, names: &[String]) -> Vec<String> {
+    let typed = crate::model::fold(typed.trim());
+    if typed.is_empty() {
+        return Vec::new();
+    }
+    let (mut starts, mut contains) = (Vec::new(), Vec::new());
+    for name in names {
+        let folded = crate::model::fold(name);
+        if folded == typed {
+            continue;
+        }
+        if folded.starts_with(&typed) {
+            starts.push(name.clone());
+        } else if folded.contains(&typed) {
+            contains.push(name.clone());
+        }
+    }
+    starts.into_iter().chain(contains).take(7).collect()
+}
+
+/// A field for a place. While typing, the places already used in the tree are offered
+/// below it: arrow down and Enter (or Tab) or a click takes one. Returns the field and
+/// whether a place was taken from the list in this frame.
+pub fn place_field(ui: &mut egui::Ui, id: egui::Id, name: &str, value: &mut String, names: &[String], width: f32) -> (egui::Response, bool) {
+    use egui::{Key, Modifiers};
+    let list_id = id.with("places");
+    // The list only opens after something was typed, not when the keyboard just passes by.
+    let typed_id = id.with("typed");
+    let mut typed: bool = ui.data(|d| d.get_temp(typed_id)).unwrap_or(false);
+    let mut marked: Option<usize> = ui.data(|d| d.get_temp(list_id));
+    let focused = ui.memory(|m| m.has_focus(id));
+    let matches = if typed { place_matches(value, names) } else { Vec::new() };
+    let mut taken: Option<String> = None;
+    let mut by_pointer = false;
+    if focused && !matches.is_empty() {
+        // These keys belong to the list; the field must not see them.
+        let (down, up) = ui.input_mut(|i| (i.consume_key(Modifiers::NONE, Key::ArrowDown), i.consume_key(Modifiers::NONE, Key::ArrowUp)));
+        if down {
+            marked = Some(marked.map_or(0, |m| (m + 1).min(matches.len() - 1)));
+        }
+        if up {
+            marked = marked.and_then(|m| m.checked_sub(1));
+        }
+        if let Some(name) = marked.and_then(|m| matches.get(m)) {
+            if ui.input(|i| i.key_pressed(Key::Tab)) || ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter)) {
+                taken = Some(name.clone());
+            }
+        }
+    }
+    let response = ui.add(egui::TextEdit::singleline(value).id(id).hint_text("Ort").desired_width(width));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
+    if response.changed() {
+        typed = true;
+        marked = None;
+    }
+    if (response.has_focus() || response.lost_focus()) && !matches.is_empty() {
+        egui::Area::new(list_id).order(egui::Order::Foreground).fixed_pos(response.rect.left_bottom() + egui::vec2(0.0, 2.0)).show(ui.ctx(), |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.set_min_width(response.rect.width().max(230.0));
+                ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), |ui| {
+                    for (i, name) in matches.iter().enumerate() {
+                        let item = ui.add(egui::Button::selectable(marked == Some(i), shorten(name, 48)));
+                        // Taken on the press: by the release the field has lost the keyboard and the list is gone.
+                        if item.is_pointer_button_down_on() || item.clicked() {
+                            taken = Some(name.clone());
+                            by_pointer = true;
+                        }
+                    }
+                });
+            });
+        });
+    }
+    let picked = taken.is_some();
+    if let Some(name) = taken {
+        *value = name;
+        typed = false;
+        marked = None;
+        if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), id) {
+            let end = egui::text::CCursor::new(value.chars().count());
+            state.cursor.set_char_range(Some(egui::text::CCursorRange::one(end)));
+            state.store(ui.ctx(), id);
+        }
+        if by_pointer {
+            ui.memory_mut(|m| m.request_focus(id));
+        }
+    }
+    if !response.has_focus() && !picked {
+        typed = false;
+        marked = None;
+    }
+    ui.data_mut(|d| {
+        d.insert_temp(typed_id, typed);
+        match marked {
+            Some(m) => {
+                d.insert_temp(list_id, m);
+            }
+            None => d.remove::<usize>(list_id),
+        }
+    });
+    (response, picked)
+}
+
 /// A link to a record with its title.
 pub fn record_link(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec<Action>) -> egui::Response {
     let title = shorten(&tree.title(xref), 70);

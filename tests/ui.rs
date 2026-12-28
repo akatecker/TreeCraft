@@ -70,7 +70,10 @@ fn load_edit_save_undo_and_export_through_the_window() {
     // To the list of persons and from there to Karl.
     click(&mut harness, "Personen  ·  33");
     shot(&mut harness, "03-personen");
+    // A person opens in the tree; the page with every line is one click further.
     click(&mut harness, "Baumgartner, Karl");
+    assert_eq!(app(&harness).shown_person(), Some("I10"));
+    click(&mut harness, "Alle Angaben");
     assert_eq!(app(&harness).title(), "Karl Baumgartner");
     shot(&mut harness, "04-person");
 
@@ -173,7 +176,9 @@ fn every_view_draws_with_the_demo_tree() {
     shot(&mut harness, "25-suche");
     assert_eq!(app(&harness).title(), "Suche");
     click(&mut harness, "Katharina Dvořák");
-    assert_eq!(app(&harness).title(), "Katharina Dvořák");
+    assert_eq!(app(&harness).title(), "Stammbaum");
+    let shown = app(&harness).shown_person().unwrap().to_string();
+    assert_eq!(app(&harness).tree.as_ref().unwrap().person_name(&shown), "Katharina Dvořák");
 }
 
 #[test]
@@ -206,6 +211,7 @@ fn delete_raw_text_and_merge_through_the_window() {
     click(&mut harness, "Beispielbaum laden");
     click(&mut harness, "Personen  ·  33");
     click(&mut harness, "Baumgartner, Lena");
+    click(&mut harness, "Alle Angaben");
 
     // The record as GEDCOM text: one more line, saved, and only that line is new.
     click(&mut harness, "GEDCOM-Text");
@@ -275,6 +281,7 @@ fn a_field_keeps_the_keyboard_when_the_status_message_runs_out() {
     click(&mut harness, "Beispielbaum laden");
     click(&mut harness, "Personen  ·  33");
     click(&mut harness, "Baumgartner, Karl");
+    click(&mut harness, "Alle Angaben");
     click(&mut harness, "Bearbeiten");
     let field = |h: &Ui<'_>, value: &str| h.get_all_by_role(egui::accesskit::Role::TextInput).any(|n| n.value().as_deref() == Some(value) && n.is_focused());
     harness.get_all_by_role(egui::accesskit::Role::TextInput).find(|n| n.value().as_deref() == Some("Buchhalter")).unwrap().focus();
@@ -296,10 +303,191 @@ fn the_light_theme_draws_too() {
     shot(&mut harness, "40-hell-uebersicht");
     click(&mut harness, "Personen  ·  33");
     click(&mut harness, "Baumgartner, Karl");
+    shot(&mut harness, "41-hell-stammbaum");
+    click(&mut harness, "+ Kind von Karl Baumgartner");
+    shot(&mut harness, "41-hell-neues-kind");
+    click(&mut harness, "Abbrechen");
+    click(&mut harness, "Alle Angaben");
     shot(&mut harness, "41-hell-person");
     click(&mut harness, "Bearbeiten");
     shot(&mut harness, "42-hell-bearbeiten");
     harness.get_all_by_label("Statistik").next().unwrap().click();
     harness.run_steps(4);
     shot(&mut harness, "43-hell-statistik");
+}
+
+// ----- the workspace: the tree with the entry form -----
+
+const INPUT: egui::accesskit::Role = egui::accesskit::Role::TextInput;
+
+/// Gives the keyboard to the field with this name and types into it.
+fn type_into(harness: &mut Ui<'_>, name: &str, text: &str) {
+    harness.get_by_role_and_label(INPUT, name).focus();
+    harness.run_steps(2);
+    harness.event(egui::Event::Text(text.into()));
+    harness.run_steps(3);
+}
+
+fn press(harness: &mut Ui<'_>, key: egui::Key) {
+    harness.key_press(key);
+    harness.run_steps(4);
+}
+
+fn export_text(harness: &Ui<'_>) -> String {
+    String::from_utf8(exported(harness)).unwrap()
+}
+
+#[test]
+fn a_family_is_entered_in_the_tree() {
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    harness.get_by_role_and_label(egui::accesskit::Role::Button, "Stammbaum").click();
+    harness.run_steps(4);
+    assert_eq!(app(&harness).title(), "Stammbaum");
+    assert_eq!(app(&harness).shown_person(), Some("I1"), "the tree starts with the first person");
+    shot(&mut harness, "50-stammbaum");
+
+    // Johann has no parents yet: the empty box above him starts the father.
+    click(&mut harness, "+ Vater von Johann Baumgartner");
+    shot(&mut harness, "51-neuer-vater");
+    assert!(harness.get_by_role_and_label(INPUT, "Vornamen").is_focused(), "the first field has the keyboard");
+    assert_eq!(harness.get_by_role_and_label(INPUT, "Nachname").value().as_deref(), Some("Baumgartner"), "the surname is taken from the child");
+    harness.event(egui::Event::Text("Matthias".into()));
+    harness.run_steps(3);
+    type_into(&mut harness, "Geburt: Datum", "um 1760");
+    // The place: two letters, then one of the places of the tree from the list.
+    type_into(&mut harness, "Geburt: Ort", "Li");
+    shot(&mut harness, "52-ortsvorschlag");
+    press(&mut harness, egui::Key::ArrowDown);
+    press(&mut harness, egui::Key::Enter);
+    let place = harness.get_by_role_and_label(INPUT, "Geburt: Ort").value().unwrap();
+    assert!(place.starts_with("Linz"), "{place}");
+    assert_eq!(app(&harness).tree.as_ref().unwrap().count(RecordType::Individual), 33, "taking a place does not create the person yet");
+    press(&mut harness, egui::Key::Enter);
+    let father = {
+        let tree = app(&harness).tree.as_ref().unwrap();
+        assert_eq!(tree.count(RecordType::Individual), 34);
+        let father = tree.father("I1").expect("Johann has a father now");
+        assert_eq!(tree.person_name(&father), "Matthias Baumgartner");
+        let node = tree.node(&father).unwrap();
+        assert_eq!(node.text_at(&["BIRT", "DATE"]), "ABT 1760");
+        assert_eq!(node.text_at(&["BIRT", "PLAC"]), place);
+        assert_eq!(node.child_text("SEX"), "M");
+        father
+    };
+    assert_eq!(app(&harness).shown_person(), Some(father.as_str()), "the form goes on with the new person");
+    shot(&mut harness, "53-vater-angelegt");
+
+    // A field is saved when it is left; one step back takes exactly that away.
+    type_into(&mut harness, "Beruf", "Leineweber");
+    assert!(!export_text(&harness).contains("1 OCCU Leineweber"), "not while the field has the keyboard");
+    harness.get_by_role_and_label(INPUT, "Vornamen").focus();
+    harness.run_steps(4);
+    assert!(export_text(&harness).contains("1 OCCU Leineweber\n"));
+    click(&mut harness, "Rückgängig");
+    assert!(!export_text(&harness).contains("1 OCCU Leineweber"));
+    // Going to another program saves as well.
+    type_into(&mut harness, "Beruf", "Leineweber");
+    harness.input_mut().focused = false;
+    harness.run_steps(4);
+    assert!(export_text(&harness).contains("1 OCCU Leineweber\n"));
+    harness.input_mut().focused = true;
+    harness.run_steps(2);
+    click(&mut harness, "Rückgängig");
+    assert!(!export_text(&harness).contains("1 OCCU Leineweber"));
+    assert_eq!(app(&harness).tree.as_ref().unwrap().count(RecordType::Individual), 34);
+
+    // A source for new entries: chosen once, cited for everything entered after that.
+    click(&mut harness, "Quelle wählen …");
+    harness.get_all_by_label_contains("(S1)").next().expect("the first source in the list").click();
+    harness.run_steps(4);
+    type_into(&mut harness, "Tod: Datum", "3.4.1820");
+    harness.get_by_role_and_label(INPUT, "Vornamen").focus();
+    harness.run_steps(4);
+    assert!(export_text(&harness).contains("1 DEAT\n2 DATE 3 APR 1820\n2 SOUR @S1@\n"), "the death cites the source");
+    assert_eq!(harness.get_by_role_and_label(INPUT, "Tod: Datum").value().as_deref(), Some("3.4.1820"));
+    shot(&mut harness, "54-quelle-fuer-neue-angaben");
+
+    // Two more children, one Enter each; the keyboard stays in the row.
+    type_into(&mut harness, "Neues Kind: Vornamen", "Josef");
+    type_into(&mut harness, "Neues Kind: Geburtsdatum", "1790");
+    press(&mut harness, egui::Key::Enter);
+    assert!(harness.get_by_role_and_label(INPUT, "Neues Kind: Vornamen").is_focused(), "ready for the next child");
+    harness.event(egui::Event::Text("Maria Anna".into()));
+    harness.run_steps(3);
+    press(&mut harness, egui::Key::Enter);
+    shot(&mut harness, "55-kinder");
+    {
+        let tree = app(&harness).tree.as_ref().unwrap();
+        let children = tree.children(&father);
+        let names: Vec<String> = children.iter().map(|c| tree.person_name(c)).collect();
+        assert_eq!(names, ["Johann Baumgartner", "Josef Baumgartner", "Maria Anna Baumgartner"]);
+        assert_eq!(tree.node(&children[1]).unwrap().text_at(&["BIRT", "DATE"]), "1790");
+        assert_eq!(tree.node(&children[1]).unwrap().text_at(&["BIRT", "SOUR"]), "@S1@");
+        assert_eq!(tree.person(&children[2]).unwrap().sex, treecraft::model::Sex::Female, "Maria is known as a woman's name in this tree");
+        assert_eq!(app(&harness).shown_person(), Some(father.as_str()), "the father stays selected");
+    }
+
+    // Father, death and two children: four steps back give the file as it was.
+    for _ in 0..4 {
+        click(&mut harness, "Rückgängig");
+    }
+    assert_eq!(exported(&harness), DEMO_GEDCOM);
+}
+
+#[test]
+fn the_tree_selects_centres_and_opens_the_page() {
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    click(&mut harness, "Personen  ·  33");
+    click(&mut harness, "Baumgartner, Karl");
+    assert_eq!(app(&harness).shown_person(), Some("I10"));
+    let wife = app(&harness).tree.as_ref().unwrap().partner_families("I10")[0].1.clone().unwrap();
+
+    // A click on a box shows that person's fields; the tree stays where it is.
+    harness.get_by_role_and_label(egui::accesskit::Role::Button, "Rosalia Nagy 1855–1930").click();
+    harness.run_steps(4);
+    assert_eq!(app(&harness).shown_person(), Some(wife.as_str()));
+    assert_eq!(harness.get_by_role_and_label(INPUT, "Vornamen").value().as_deref(), Some("Rosalia"));
+    assert!(harness.query_by_role_and_label(egui::accesskit::Role::Button, "Karl Baumgartner 1850–1921").is_some(), "Karl is still in the tree");
+    shot(&mut harness, "56-partnerin-gewaehlt");
+
+    // The marriage is a row of its own and is written into the family.
+    type_into(&mut harness, "Heirat: Ort", " ");
+    harness.get_by_role_and_label(INPUT, "Vornamen").focus();
+    harness.run_steps(4);
+    assert_eq!(exported(&harness), DEMO_GEDCOM, "a blank after the place changes nothing");
+
+    click(&mut harness, "In die Mitte");
+    assert_eq!(app(&harness).shown_person(), Some(wife.as_str()));
+    assert!(harness.query_by_label("+ Vater von Rosalia Nagy").is_some() || app(&harness).tree.as_ref().unwrap().father(&wife).is_some());
+    click(&mut harness, "Alle Angaben");
+    assert_eq!(app(&harness).title(), "Rosalia Nagy");
+    // Back to the tree from her page.
+    click(&mut harness, "Im Stammbaum");
+    assert_eq!(app(&harness).shown_person(), Some(wife.as_str()));
+    assert_eq!(exported(&harness), DEMO_GEDCOM);
+}
+
+#[test]
+fn an_empty_tree_starts_with_a_first_person() {
+    let store = Store::open_in_memory().unwrap();
+    store.create_tree("Neu", "Neu").unwrap();
+    let mut harness = harness_with(store);
+    harness.get_by_role_and_label(egui::accesskit::Role::Button, "Stammbaum").click();
+    harness.run_steps(4);
+    shot(&mut harness, "57-leerer-baum");
+    click(&mut harness, "+ Erste Person");
+    harness.event(egui::Event::Text("Eva".into()));
+    harness.run_steps(3);
+    type_into(&mut harness, "Nachname", "Muster");
+    press(&mut harness, egui::Key::Enter);
+    let tree = app(&harness).tree.as_ref().unwrap();
+    assert_eq!(tree.count(RecordType::Individual), 1);
+    let eva = tree.of_type(RecordType::Individual).next().unwrap().xref().to_string();
+    assert_eq!(tree.person_name(&eva), "Eva Muster");
+    assert_eq!(app(&harness).shown_person(), Some(eva.as_str()));
+    // Around her: boxes for parents, partner, child.
+    assert!(harness.query_by_label("+ Mutter von Eva Muster").is_some());
+    shot(&mut harness, "58-erste-person");
 }

@@ -408,6 +408,45 @@ pub fn normalise_input(input: &str) -> String {
     simple_date(text).unwrap_or_else(|| text.to_string())
 }
 
+/// A GEDCOM date the way a person types it ("12.3.1850", "um 1850", "1850 - 1860"), as long
+/// as typing exactly that gives the same GEDCOM date again; otherwise the GEDCOM text itself.
+pub fn for_input(value: &str) -> String {
+    let value = value.trim();
+    match typed_form(value) {
+        Some(text) if normalise_input(&text) == value => text,
+        _ => value.to_string(),
+    }
+}
+
+fn typed_form(value: &str) -> Option<String> {
+    let simple = |text: &str| -> Option<String> {
+        let parts: Vec<&str> = text.split_whitespace().collect();
+        let month = |m: &str| MONTHS.iter().position(|x| *x == m).map(|i| i + 1);
+        let number = |n: &str| (!n.is_empty() && n.len() <= 4 && n.chars().all(|c| c.is_ascii_digit())).then(|| n.to_string());
+        match parts.as_slice() {
+            [y] => number(y),
+            [m, y] => Some(format!("{}.{}", month(m)?, number(y)?)),
+            [d, m, y] => Some(format!("{}.{}.{}", number(d)?, month(m)?, number(y)?)),
+            _ => None,
+        }
+    };
+    if let Some(rest) = value.strip_prefix("BET ") {
+        let (a, b) = rest.split_once(" AND ")?;
+        return Some(format!("{} - {}", simple(a)?, simple(b)?));
+    }
+    if let Some(rest) = value.strip_prefix("FROM ") {
+        if let Some((a, b)) = rest.split_once(" TO ") {
+            return Some(format!("von {} bis {}", simple(a)?, simple(b)?));
+        }
+    }
+    for (keyword, word) in [("ABT ", "um "), ("BEF ", "vor "), ("AFT ", "nach "), ("FROM ", "ab "), ("TO ", "bis "), ("EST ", "geschätzt "), ("CAL ", "berechnet ")] {
+        if let Some(rest) = value.strip_prefix(keyword) {
+            return Some(format!("{word}{}", simple(rest)?));
+        }
+    }
+    simple(value)
+}
+
 /// "12.3.1850", "3.1850", "12. März 1850", "März 1850", "1850" as GEDCOM.
 fn simple_date(text: &str) -> Option<String> {
     let lower = text.to_lowercase();
@@ -434,6 +473,31 @@ fn simple_date(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn dates_are_shown_the_way_they_are_typed() {
+        for (gedcom, typed) in [
+            ("12 MAR 1850", "12.3.1850"),
+            ("MAR 1850", "3.1850"),
+            ("1850", "1850"),
+            ("ABT 1850", "um 1850"),
+            ("BEF 3 NOV 1900", "vor 3.11.1900"),
+            ("AFT 1900", "nach 1900"),
+            ("BET 1850 AND 1860", "1850 - 1860"),
+            ("FROM 1820 TO 1855", "von 1820 bis 1855"),
+            ("FROM 1820", "ab 1820"),
+            ("TO 1855", "bis 1855"),
+            ("EST 1700", "geschätzt 1700"),
+            ("", ""),
+        ] {
+            assert_eq!(for_input(gedcom), typed);
+            assert_eq!(normalise_input(typed), gedcom, "typing {typed}");
+        }
+        // What cannot be typed back the same way stays as it is.
+        for gedcom in ["05 MAR 1850", "@#DJULIAN@ 12 MAR 1650", "BETETEN 1940 AND 1945", "INT 1850 (geschätzt)", "12 MAR 1850/51"] {
+            assert_eq!(for_input(gedcom), gedcom);
+        }
+    }
     use super::*;
 
     #[test]

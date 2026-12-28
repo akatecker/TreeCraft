@@ -1,5 +1,8 @@
 //! The window: navigation on the left, the current view in the middle.
 //!
+//! The place to work is the workspace (`workspace`): the family tree around one person with
+//! the fields of the selected person next to it. Everything else is lists, charts and reports.
+//!
 //! Views never change data themselves. They push an `Action`; all actions are carried out
 //! at the end of the frame, so nothing is borrowed while the tree changes.
 
@@ -15,6 +18,7 @@ pub use charts::Format as ChartFormat;
 pub mod style;
 mod trees;
 mod widgets;
+mod workspace;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -47,6 +51,8 @@ impl ChartKind {
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum View {
+    /// The tree around this person with the entry form ("" in a tree without persons).
+    Workspace(String),
     Home,
     Trees,
     List(RecordType),
@@ -80,10 +86,24 @@ pub enum PickTarget {
     RelationB,
     ChartRoot,
     Person(PersonTarget),
+    /// The source for new entries of the workspace.
+    Sticky,
+    /// A source for the `nth` line with this tag of a record.
+    Cite { record: String, tag: String, nth: usize },
 }
 
 pub enum Action {
+    /// Show a view. A person's record opens in the workspace; `Page` shows the record itself.
     Go(View),
+    Page(String),
+    /// Select a person in the workspace.
+    Select(String),
+    /// Save what was typed into the entry form (done before every action anyway).
+    Flush,
+    SetSticky(Option<String>),
+    Cite { record: String, tag: String, nth: usize, source: String, add: bool },
+    RemoveFact { record: String, tag: String, nth: usize },
+    AddChild { anchor: String, family: Option<String> },
     Back,
     Forward,
     OpenTree(i64),
@@ -152,6 +172,8 @@ pub struct Cache {
     pub order: HashMap<RecordType, (String, usize, bool, Vec<usize>)>,
     pub places: Option<Vec<crate::places::Place>>,
     pub place_names: Option<Vec<String>>,
+    /// Places with the most used first (suggestions while typing).
+    pub place_ranked: Option<Vec<String>>,
     pub locations: Option<crate::places::Locations>,
     pub stats: Option<crate::stats::Stats>,
     pub findings: Option<Vec<crate::checks::Finding>>,
@@ -183,6 +205,7 @@ pub struct App {
     raw: Option<editor::RawEdit>,
     show_raw: bool,
     chart: charts::ChartState,
+    ws: workspace::Workspace,
     relation: (Option<String>, Option<String>),
     places: places::PlacesState,
     map: map::MapState,
@@ -221,6 +244,7 @@ impl App {
             raw: None,
             show_raw: false,
             chart: charts::ChartState::default(),
+            ws: workspace::Workspace::default(),
             relation: (None, None),
             places: places::PlacesState::default(),
             map: map::MapState::new(store.setting("online_map").as_deref() == Some("1")),
@@ -237,6 +261,11 @@ impl App {
         let open = last.filter(|id| app.trees.iter().any(|t| t.id == *id)).or_else(|| app.trees.first().map(|t| t.id));
         if let Some(id) = open {
             app.open_tree(id);
+            // Straight to where one works: the tree around the person looked at last.
+            if let Some(person) = app.focus_person() {
+                app.view = View::Workspace(person.clone());
+                app.ws.selected = Some(person);
+            }
         }
         app
     }
@@ -247,6 +276,8 @@ impl App {
         match self.store.load(id) {
             Ok(tree) => {
                 self.focus = self.store.setting(&format!("focus_{id}")).filter(|x| tree.person(x).is_some());
+                self.ws = workspace::Workspace::default();
+                self.ws.sticky = self.store.setting(&format!("sticky_{id}")).filter(|x| tree.get(x).is_some());
                 self.tree = Some(tree);
                 let _ = self.store.set_setting("last_tree", &id.to_string());
             }
@@ -320,9 +351,20 @@ impl App {
         self.editor = None;
         self.raw = None;
         self.show_raw = false;
-        if let (View::Record(xref) | View::Chart(_, xref), Some(tree)) = (&self.view, &self.tree) {
+        self.ws.reset();
+        if let View::Workspace(xref) = &self.view {
+            self.ws.selected = Some(xref.clone());
+        }
+        if let View::Record(xref) | View::Chart(_, xref) | View::Workspace(xref) = self.view.clone() {
+            self.remember_person(&xref);
+        }
+    }
+
+    /// The person looked at last: charts and the workspace start from it.
+    fn remember_person(&mut self, xref: &str) {
+        if let Some(tree) = &self.tree {
             if tree.person(xref).is_some() {
-                self.focus = Some(xref.clone());
+                self.focus = Some(xref.to_string());
                 let _ = self.store.set_setting(&format!("focus_{}", tree.info.id), xref);
             }
         }
@@ -336,6 +378,7 @@ impl App {
     pub fn title(&self) -> String {
         let tree = self.tree.as_ref();
         match &self.view {
+            View::Workspace(_) => "Stammbaum".into(),
             View::Home => "Übersicht".into(),
             View::Trees => "Stammbäume".into(),
             View::List(t) => t.plural().to_string(),
@@ -358,6 +401,7 @@ impl App {
     /// One frame of the whole window.
     pub fn frame(&mut self, ui: &mut egui::Ui) {
         self.now = ui.input(|i| i.time);
+        self.flush_when_window_is_left(ui.ctx());
         self.refresh_cache();
         self.shortcuts(ui.ctx());
         egui::Panel::left("nav").exact_size(196.0).resizable(false).show(ui, |ui| self.sidebar(ui));
@@ -422,7 +466,7 @@ impl App {
             if ui.selectable_label(false, "Stammbäume verwalten …").clicked() {
                 self.actions.push(Action::Go(View::Trees));
             }
-        }).response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Stammbaum"));
+        }).response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Stammbaum wählen"));
         ui.add_space(6.0);
         let has_tree = self.tree.is_some();
         let focus = self.focus_person();
@@ -446,6 +490,7 @@ impl App {
                     ui.label(RichText::new(text).small().weak());
                 };
                 let v = self.view.clone();
+                item(ui, self, "Stammbaum", None, View::Workspace(focus.clone().unwrap_or_default()), matches!(v, View::Workspace(_)));
                 item(ui, self, "Übersicht", None, View::Home, v == View::Home);
                 group(ui, "DATEN");
                 for t in [RecordType::Individual, RecordType::Family, RecordType::Source, RecordType::Repository, RecordType::Note, RecordType::Media] {
@@ -551,6 +596,7 @@ impl App {
             return;
         }
         match self.view.clone() {
+            View::Workspace(x) => self.workspace_view(ui, &x),
             View::Home => self.home(ui),
             View::Trees => self.trees_view(ui),
             View::List(t) => self.list_view(ui, t),
@@ -755,7 +801,7 @@ impl App {
         });
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            if matches!(target, PickTarget::Editor(_)) && rtype != RecordType::Individual && rtype != RecordType::Family {
+            if matches!(target, PickTarget::Editor(_) | PickTarget::Sticky | PickTarget::Cite { .. }) && rtype != RecordType::Individual && rtype != RecordType::Family {
                 let label = format!("Neu anlegen: {}", if filter.trim().is_empty() { rtype.label() } else { filter.trim() });
                 if ui.button(widgets::shorten(&label, 48)).clicked() {
                     match self.create_titled(rtype, filter.trim()) {
@@ -813,6 +859,8 @@ impl App {
                 break;
             }
             let actions = std::mem::take(&mut self.actions);
+            // What was typed into the entry form is saved before anything else happens.
+            self.flush_form();
             for action in actions {
                 self.run(ctx, action);
             }
@@ -833,6 +881,9 @@ impl App {
         match action {
             Action::Go(view) => {
                 let view = match view {
+                    // Persons live in the workspace; their own page is one click further.
+                    View::Record(x) if self.tree.as_ref().is_some_and(|t| t.person(&x).is_some()) => View::Workspace(x),
+                    View::Workspace(x) if self.tree.as_ref().is_none_or(|t| t.person(&x).is_none()) => View::Workspace(self.focus_person().unwrap_or_default()),
                     View::Chart(kind, x) if x.is_empty() => match self.focus_person() {
                         Some(x) => View::Chart(kind, x),
                         None => {
@@ -844,6 +895,26 @@ impl App {
                 };
                 self.set_view(view);
             }
+            Action::Page(xref) => self.set_view(View::Record(xref)),
+            Action::Select(xref) => {
+                if matches!(self.view, View::Workspace(_)) && self.ws.shows(&xref) {
+                    self.ws.reset();
+                    self.ws.selected = Some(xref.clone());
+                    self.remember_person(&xref);
+                } else {
+                    self.set_view(View::Workspace(xref));
+                }
+            }
+            Action::Flush => {}
+            Action::SetSticky(source) => {
+                if let Some(tree) = &self.tree {
+                    let _ = self.store.set_setting(&format!("sticky_{}", tree.info.id), source.as_deref().unwrap_or(""));
+                }
+                self.ws.sticky = source;
+            }
+            Action::Cite { record, tag, nth, source, add } => self.cite(&record, &tag, nth, &source, add),
+            Action::RemoveFact { record, tag, nth } => self.remove_fact(&record, &tag, nth),
+            Action::AddChild { anchor, family } => self.add_child(&anchor, family),
             Action::Back => {
                 if let Some(view) = self.back.pop() {
                     let old = std::mem::replace(&mut self.view, view);
@@ -957,7 +1028,7 @@ impl App {
                 let title = tree.title(&xref);
                 let rtype = tree.get(&xref).map(|r| r.rtype);
                 let result = edit::delete_record(&self.store, tree, &xref);
-                let gone = |v: &View, tree: &Tree| matches!(v, View::Record(x) | View::Chart(_, x) if tree.get(x).is_none());
+                let gone = |v: &View, tree: &Tree| matches!(v, View::Record(x) | View::Chart(_, x) | View::Workspace(x) if tree.get(x).is_none());
                 match result {
                     Ok(_) => {
                         if gone(&self.view, tree) {
@@ -970,37 +1041,7 @@ impl App {
                     Err(e) => self.error(e.to_string()),
                 }
             }
-            Action::PersonDialog(target) => {
-                let mut new = NewPerson::default();
-                if let (Some(tree), PersonTarget::Relative { anchor, relation, family }) = (&self.tree, &target) {
-                    let surname_of = |x: &str| tree.person(x).and_then(|p| p.names.first()).map(|n| n.surname.clone()).unwrap_or_default();
-                    match relation {
-                        Relation::Father => {
-                            new.sex = Sex::Male;
-                            new.surname = surname_of(anchor);
-                        }
-                        Relation::Mother => new.sex = Sex::Female,
-                        Relation::Sibling => new.surname = surname_of(anchor),
-                        Relation::Child => {
-                            let father = family.as_ref().and_then(|f| tree.family(f)).and_then(|f| f.husband.clone());
-                            new.surname = surname_of(father.as_deref().unwrap_or(anchor));
-                        }
-                        Relation::Partner => {
-                            new.sex = match tree.person(anchor).map(|p| p.sex) {
-                                Some(Sex::Male) => Sex::Female,
-                                Some(Sex::Female) => Sex::Male,
-                                _ => Sex::Unknown,
-                            }
-                        }
-                    }
-                }
-                if let (Some(tree), PersonTarget::Family { fam, as_child: true }) = (&self.tree, &target) {
-                    if let Some(father) = tree.family(fam).and_then(|f| f.husband.clone()) {
-                        new.surname = tree.person(&father).and_then(|p| p.names.first()).map(|n| n.surname.clone()).unwrap_or_default();
-                    }
-                }
-                self.dialog = Some(Dialog::Person { target, new });
-            }
+            Action::PersonDialog(target) => self.start_person(target),
             Action::AddPerson { target, new, existing } => self.add_person(target, new, existing),
             Action::Unlink { fam, person } => {
                 let Some(tree) = &mut self.tree else { return };
@@ -1027,7 +1068,10 @@ impl App {
                 let Some(tree) = &mut self.tree else { return };
                 match edit::merge_records(&self.store, tree, &keep, &drop) {
                     Ok(_) => {
-                        self.back.retain(|v| !matches!(v, View::Record(x) | View::Chart(_, x) if *x == drop));
+                        self.back.retain(|v| !matches!(v, View::Record(x) | View::Chart(_, x) | View::Workspace(x) if *x == drop));
+                        if matches!(&self.view, View::Workspace(x) if *x == drop) {
+                            self.view = View::Workspace(keep);
+                        }
                         self.forward.clear();
                         self.info("Datensätze zusammengeführt.");
                     }
@@ -1041,9 +1085,10 @@ impl App {
                 match result {
                     Ok(Some(label)) => {
                         self.reload();
-                        if let (Some(tree), View::Record(x) | View::Chart(_, x)) = (&self.tree, &self.view) {
+                        self.ws.reset();
+                        if let (Some(tree), View::Record(x) | View::Chart(_, x) | View::Workspace(x)) = (&self.tree, &self.view) {
                             if tree.get(x).is_none() {
-                                self.view = View::Home;
+                                self.view = if matches!(self.view, View::Workspace(_)) { View::Workspace(self.focus_person().unwrap_or_default()) } else { View::Home };
                             }
                         }
                         self.info(format!("{}: {label}", if undo { "Rückgängig gemacht" } else { "Wiederholt" }));
@@ -1067,6 +1112,8 @@ impl App {
                     }
                 }
                 PickTarget::Person(target) => self.add_person(target, None, Some(xref)),
+                PickTarget::Sticky => self.actions.push(Action::SetSticky(Some(xref))),
+                PickTarget::Cite { record, tag, nth } => self.actions.push(Action::Cite { record, tag, nth, source: xref, add: true }),
             },
             Action::SetLocation { path, coords } => match self.store.set_location(&path, coords) {
                 Ok(_) => {
@@ -1105,6 +1152,8 @@ impl App {
     }
 
     fn add_person(&mut self, target: PersonTarget, new: Option<NewPerson>, existing: Option<String>) {
+        let source = self.sticky_source();
+        let new = new.map(|n| NewPerson { source, ..n });
         let Some(tree) = &mut self.tree else { return };
         let store = &self.store;
         let result: Result<(String, bool), String> = (|| match &target {
@@ -1134,8 +1183,17 @@ impl App {
             Ok((xref, open)) => {
                 let name = self.tree.as_ref().map(|t| t.person_name(&xref)).unwrap_or_default();
                 self.info(format!("{name} {}.", if existing.is_some() { "verknüpft" } else { "angelegt" }));
-                if open {
-                    self.set_view(View::Record(xref));
+                if matches!(self.view, View::Workspace(_)) {
+                    // Go on with the new person: its fields next to the tree.
+                    self.ws.reset();
+                    if open {
+                        self.set_view(View::Workspace(xref));
+                    } else {
+                        self.ws.selected = Some(xref.clone());
+                        self.remember_person(&xref);
+                    }
+                } else if open {
+                    self.set_view(View::Workspace(xref));
                 }
             }
             Err(e) => self.error(e),
@@ -1171,7 +1229,11 @@ impl App {
                     "checks" => View::Checks,
                     "duplicates" => View::Duplicates,
                     "changes" => View::Changes,
-                    "record" => View::Record(arg),
+                    "work" => View::Workspace(arg),
+                    "record" => {
+                        self.actions.push(Action::Page(arg));
+                        return;
+                    }
                     "ancestors" => View::Chart(ChartKind::Ancestors, arg),
                     "descendants" => View::Chart(ChartKind::Descendants, arg),
                     "fan" => View::Chart(ChartKind::Fan, arg),
@@ -1200,7 +1262,7 @@ impl App {
                         return;
                     }
                     "edit" => {
-                        self.actions.push(Action::Go(View::Record(arg.clone())));
+                        self.actions.push(Action::Page(arg.clone()));
                         self.actions.push(Action::Edit(arg));
                         return;
                     }
@@ -1231,6 +1293,11 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.frame(ui);
+    }
+
+    fn on_exit(&mut self) {
+        // What is still in a field of the entry form is not lost when the app is closed.
+        self.flush_form();
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {

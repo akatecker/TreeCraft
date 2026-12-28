@@ -4,7 +4,7 @@ Familienforschung am eigenen Rechner: Stammbäume ansehen, bearbeiten und auswer
 ohne Server, ohne Anmeldung, ohne Internet. TreeCraft liest und schreibt GEDCOM-Dateien
 und übernimmt die wesentlichen Funktionen von [webtrees](https://webtrees.net).
 
-Version 0.1.0 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-or-later
+Version 0.2.0 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-or-later
 
 ## Was es kann
 
@@ -14,8 +14,14 @@ Version 0.1.0 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-o
   und BOM bleiben erhalten. Wird ein Datensatz bearbeitet, ändern sich nur seine geänderten
   Zeilen (und, wenn eingeschaltet, sein Änderungsdatum).
 - **Mehrere Stammbäume** nebeneinander.
+- **Eingabe im Stammbaum:** Der Baum um eine Person (Ahnen, Geschwister, Partner, Kinder)
+  steht neben ihren Angaben. Ein Klick auf ein leeres Kästchen („+ Vater", „+ Kind" …) legt
+  die Person an der richtigen Stelle an. Datum tippen wie geschrieben (`12.3.1850`,
+  `um 1850`), Orte werden vorgeschlagen, jede Zeile wird beim Verlassen gesichert. Eine
+  einmal gewählte „Quelle für neue Angaben" wird an alles Weitere gehängt.
 - **Personen, Familien, Quellen, Archive, Notizen, Medien**: sortierbare Listen mit Filter,
-  Datensatzansicht mit Familie, Bearbeiten in Feldern oder direkt als GEDCOM-Text.
+  Datensatzansicht mit Familie („Alle Angaben"), Bearbeiten in Feldern oder direkt als
+  GEDCOM-Text.
 - **Verwandte hinzufügen** (Eltern, Geschwister, Partner, Kinder), vorhandene Personen
   verknüpfen, Verknüpfungen lösen, Kinder nach Geburt ordnen, Datensätze löschen.
 - **Rückgängig und Wiederholen** für jeden Schritt, auch nach einem Neustart; die Ansicht
@@ -87,8 +93,13 @@ cargo test
   sonst wird dieser Teil übersprungen. Echte Daten stehen nie im Repository.
 - `tests/ui.rs`: bedient das Fenster ohne Bildschirm (Klicks, Tippen): laden, bearbeiten,
   sichern, rückgängig, Kind anlegen, GEDCOM-Text, löschen, zusammenführen, alle Ansichten,
-  Diagramme als PDF/PNG/SVG. Mit `TREECRAFT_TEST_OUT=/ordner` entsteht je Schritt ein Bild.
-- Die Tests in `src/` prüfen Datumsangaben, Kodierungen, Prüfregeln, Verwandtschaft, Orte.
+  Diagramme als PDF/PNG/SVG; im Stammbaum: Vater über das leere Kästchen anlegen, Ort aus
+  den Vorschlägen, Feld verlassen sichert, Quelle für neue Angaben, Kinderzeile, erste
+  Person in einem leeren Baum. Mit `TREECRAFT_TEST_OUT=/ordner` entsteht je Schritt ein Bild.
+- Die Tests in `src/` prüfen Datumsangaben, Kodierungen, Prüfregeln, Verwandtschaft, Orte
+  und das Eingabeformular: Es zeigt jede Person der echten Dateien, ohne eine Zeile zu
+  ändern, und ein getipptes Feld ändert nur seine eigenen Zeilen (übersprungen, wenn die
+  Dateien fehlen).
 
 Die laufende App lässt sich für Tests fernsteuern, ohne Rechte für Bildschirmaufnahmen:
 
@@ -111,7 +122,7 @@ Die Schritte stehen am Anfang von `src/ui/script.rs`.
 | `src/tags.rs` | Deutsche Bezeichnungen und erlaubte Unterzeilen (aus webtrees) |
 | `src/checks.rs`, `stats.rs`, `relation.rs`, `places.rs` | Auswertungen |
 | `src/chart.rs`, `render.rs` | Diagramme zeichnen, als SVG/PDF/PNG ausgeben |
-| `src/ui/` | Oberfläche |
+| `src/ui/` | Oberfläche; `workspace.rs` ist der Stammbaum mit dem Eingabeformular |
 
 ## Bekannte Grenzen
 

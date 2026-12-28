@@ -393,6 +393,9 @@ impl App {
                 }
                 if rtype == RecordType::Individual {
                     ui.separator();
+                    if ui.button("Im Stammbaum").on_hover_text("Diese Person im Stammbaum zeigen und dort weiter eingeben").clicked() {
+                        self.actions.push(Action::Go(View::Workspace(xref.to_string())));
+                    }
                     for kind in [ChartKind::Ancestors, ChartKind::Descendants, ChartKind::Fan] {
                         if ui.button(kind.label()).clicked() {
                             self.actions.push(Action::Go(View::Chart(kind, xref.to_string())));
