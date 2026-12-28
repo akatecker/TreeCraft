@@ -232,6 +232,8 @@ pub fn file_stem(tree: &Tree, root: &str, options: &Options) -> String {
 /// The finished drawing with what the tests look at.
 struct Drawing {
     svg: String,
+    /// The layout and the painted area, read by the tests only.
+    #[cfg_attr(not(test), allow(dead_code))]
     engraver: Engraver,
 }
 
