@@ -744,4 +744,80 @@ mod tests {
         assert_eq!((f.bubbles[0].members.len(), f.dots.len(), f.routes.len()), (7, 2, 1));
         assert_eq!(f.routes[0].b, (100.0, 100.0));
     }
+    /// The real files (read from their place, skipped if they are missing): the map and the
+    /// new charts work with them. Only technical properties are checked; nothing of the
+    /// data is printed or written anywhere.
+    #[test]
+    fn real_trees_are_played_back() {
+        let files = [
+            "/pfad/zu/eigener.ged",
+            "/pfad/zu/eigener.ged",
+            "/pfad/zu/eigener.ged",
+        ];
+        for (number, file) in files.iter().enumerate() {
+            let Ok(bytes) = std::fs::read(file) else {
+                eprintln!("skipped, not there: file {number}");
+                continue;
+            };
+            let store = Store::open_in_memory().unwrap();
+            let id = store.import("t", "T", &bytes, "").unwrap().tree_id;
+            let tree = store.load(id).unwrap();
+            // The files carry no coordinates (webtrees keeps them in a table of its own), so
+            // every second place gets invented ones – enough to exercise moves and gaps.
+            assert_eq!(build(&tree, &Locations::default(), Who::All).persons.len(), 0, "file {number}: coordinates in the file");
+            for (i, place) in crate::places::places(&tree).iter().enumerate().filter(|(i, _)| i % 2 == 0) {
+                store.set_location(&place.path, Some((45.0 + (i % 37) as f64 * 0.11, 9.0 + (i % 53) as f64 * 0.17))).unwrap();
+            }
+            let locations = Locations::new(&store.locations().unwrap());
+            let xrefs: Vec<String> = tree.of_type(crate::model::RecordType::Individual).map(|r| r.xref().to_string()).collect();
+            let all = build(&tree, &locations, Who::All);
+            assert_eq!(all.persons.len() + all.without, xrefs.len(), "file {number}");
+            eprintln!("file {number}: {} persons, {} on the map, {} places, {}–{}", xrefs.len(), all.persons.len(), all.places.len(), all.start, all.end);
+            let check = |journey: &Journey| {
+                for p in &journey.persons {
+                    assert!(p.stops.iter().any(|s| s.at.is_some()));
+                    assert!(p.stops.windows(2).all(|w| w[0].year <= w[1].year));
+                    assert!(p.born.is_finite() && p.died.is_none_or(|d| d.is_finite()));
+                }
+                // Places on an invented screen; every tenth year is worked out.
+                let points: Vec<(f32, f32)> = journey.places.iter().map(|p| ((p.lon * 40.0) as f32, (p.lat * -60.0) as f32)).collect();
+                let of = clusters(&journey.places, &points);
+                assert!(of.iter().enumerate().all(|(i, a)| of[*a] == *a && (journey.places[i].region == (*a == i) || !journey.places[i].region)));
+                let mut most = 0;
+                for year in (journey.start..=journey.end).step_by(10) {
+                    for rate in [1.0, 50.0] {
+                        let f = frame(journey, year as f64 + 0.3, rate, &points, &of);
+                        let shown = f.dots.len() + f.moving.len() + f.bubbles.iter().map(|b| b.members.len()).sum::<usize>();
+                        assert!(shown <= journey.persons.len() && f.living <= journey.persons.len());
+                        assert!(f.bubbles.iter().all(|b| b.region || b.members.len() >= BUBBLE_FROM));
+                        assert!(f.routes.iter().all(|r| r.persons >= 1 && r.width() <= 6.0));
+                        most = most.max(f.living);
+                    }
+                }
+                assert!(journey.persons.is_empty() || most > 0);
+            };
+            check(&all);
+            for xref in xrefs.iter().step_by(40) {
+                let some = build(&tree, &locations, Who::Ancestors(xref, 10));
+                assert!(some.persons.len() <= all.persons.len());
+                check(&some);
+                // The new charts of the same persons.
+                let fan = crate::chart::time_fan_persons(&tree, xref, 10);
+                assert_eq!(fan[0].xref, *xref);
+                for p in fan.iter().filter(|p| p.generation > 0) {
+                    let child = fan.iter().find(|c| c.generation == p.generation - 1 && c.slot == p.slot / 2).unwrap();
+                    assert!(p.year <= child.year - 12.0 + 1e-6);
+                }
+                for degree in [180.0, 360.0] {
+                    let scene = crate::chart::time_fan(&tree, xref, 10, degree, true);
+                    assert!(scene.width.is_finite() && scene.height.is_finite() && scene.width > 0.0);
+                    assert_eq!(scene.items.iter().filter(|i| matches!(i, crate::chart::Item::Wedge { .. })).count(), fan.len());
+                }
+                let compact = crate::chart::compact(&tree, xref);
+                let boxes = compact.items.iter().filter(|i| matches!(i, crate::chart::Item::Rect { .. })).count();
+                assert_eq!(boxes, crate::chart::time_fan_persons(&tree, xref, 5).len());
+            }
+        }
+    }
+
 }
