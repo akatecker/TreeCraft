@@ -618,7 +618,7 @@ fn the_engraved_tree_is_shown_and_written() {
     harness.run_steps(4);
     harness.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Papierformat").click();
     harness.run_steps(3);
-    click(&mut harness, "A3");
+    click(&mut harness, "A3 (297 × 420 mm)");
     type_into(&mut harness, "Titel", "Die Baumgartner aus Linz");
     harness.get_by_role_and_label(INPUT, "Untertitel").focus();
     harness.run_steps(3);
@@ -626,6 +626,41 @@ fn the_engraved_tree_is_shown_and_written() {
     shot(&mut harness, "64-kupferstich-nachkommen");
     let other = String::from_utf8(written(&harness, "b.svg", treecraft::ui::ChartFormat::Svg)).unwrap();
     assert!(other.contains("width=\"420mm\"") && other.contains("Die Baumgartner aus Linz") && other != svg);
+    assert_eq!(exported(&harness), DEMO_GEDCOM, "a report changes nothing");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn the_old_map_is_shown_and_written_for_a_plotter_roll() {
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    click(&mut harness, "Alte Landkarte");
+    assert_eq!(app(&harness).title(), "Alte Landkarte – Johann Baumgartner");
+    wait_for_print(&mut harness).unwrap();
+    let dir = std::env::temp_dir().join(format!("treecraft-map-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let written = |harness: &Ui<'_>, name: &str, format| {
+        let path = dir.join(name);
+        app(harness).write_print(format, &path).unwrap();
+        std::fs::read(&path).unwrap()
+    };
+    let svg = String::from_utf8(written(&harness, "a.svg", treecraft::ui::ChartFormat::Svg)).unwrap();
+    assert!(svg.contains("Landkarte der Vorfahren") && (svg.contains("width=\"594mm\"") || svg.contains("width=\"420mm\"")), "A2: {}", &svg[..160]);
+    // The sheet that uses a roll of 914 mm up to the margins of the plotter, lying.
+    for (name, option) in [("Papierformat", "Plotterrolle 914 mm (908 × 1284 mm)"), ("Ausrichtung", "Querformat")] {
+        harness.get_by_role_and_label(egui::accesskit::Role::ComboBox, name).click();
+        harness.run_steps(3);
+        click(&mut harness, option);
+    }
+    wait_for_print(&mut harness).unwrap();
+    shot(&mut harness, "65-alte-landkarte");
+    let roll = String::from_utf8(written(&harness, "b.svg", treecraft::ui::ChartFormat::Svg)).unwrap();
+    assert!(roll.contains("width=\"1284mm\"") && roll.contains("height=\"908mm\""), "{}", &roll[..160]);
+    let pdf = written(&harness, "b.pdf", treecraft::ui::ChartFormat::Pdf);
+    assert!(pdf.starts_with(b"%PDF") && pdf.len() > 50_000, "{} bytes", pdf.len());
+    // 1284 × 908 mm in points of 1/72 inch.
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(text.contains("3639.6") || text.contains("3639.7") || text.contains("3640"), "the page of the PDF has the size of the sheet");
     assert_eq!(exported(&harness), DEMO_GEDCOM, "a report changes nothing");
     std::fs::remove_dir_all(&dir).ok();
 }

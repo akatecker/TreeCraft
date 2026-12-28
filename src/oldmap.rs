@@ -68,11 +68,15 @@ pub enum Format {
     #[default]
     A2,
     A1,
+    /// Not offered by the module: the most a plotter roll of 610 mm takes (see `paper`).
+    Roll610,
     A0,
+    /// The same for a roll of 914 mm.
+    Roll914,
 }
 
 impl Format {
-    pub const ALL: [Format; 5] = [Format::A4, Format::A3, Format::A2, Format::A1, Format::A0];
+    pub const ALL: [Format; 7] = [Format::A4, Format::A3, Format::A2, Format::A1, Format::Roll610, Format::A0, Format::Roll914];
 
     /// Short and long side in mm.
     pub fn size(self) -> (f64, f64) {
@@ -82,6 +86,8 @@ impl Format {
             Format::A2 => (420.0, 594.0),
             Format::A1 => (594.0, 841.0),
             Format::A0 => (841.0, 1189.0),
+            Format::Roll610 => crate::paper::roll_sheet(crate::paper::ROLL_NARROW_MM),
+            Format::Roll914 => crate::paper::roll_sheet(crate::paper::ROLL_WIDE_MM),
         }
     }
 
@@ -92,6 +98,8 @@ impl Format {
             Format::A2 => "A2",
             Format::A1 => "A1",
             Format::A0 => "A0",
+            Format::Roll610 => "Rolle 610",
+            Format::Roll914 => "Rolle 914",
         }
     }
 
@@ -102,6 +110,8 @@ impl Format {
             Format::A2 => "A2 (420 × 594 mm)",
             Format::A1 => "A1 (594 × 841 mm)",
             Format::A0 => "A0 (841 × 1189 mm)",
+            Format::Roll610 => "Plotterrolle 610 mm (604 × 854 mm)",
+            Format::Roll914 => "Plotterrolle 914 mm (908 × 1284 mm)",
         }
     }
 }

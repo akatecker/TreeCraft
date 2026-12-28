@@ -52,6 +52,8 @@ pub struct PrintState {
     /// Title and subtitle as typed; they go into the drawing when the field is left.
     title: String,
     subtitle: String,
+    map_title: String,
+    map_subtitle: String,
 }
 
 /// The paper size of a drawing in mm, from its `width` and `height`.
@@ -137,7 +139,7 @@ impl App {
                     let hints = crate::kupferstich::automatic_titles(tree, root, &self.print.engraving);
                     engraving_options(ui, &mut self.print, &hints);
                 }
-                PrintKind::OldMap => oldmap_options(ui, &mut self.print.oldmap),
+                PrintKind::OldMap => oldmap_options(ui, &mut self.print),
             }
         });
         self.ensure_print(kind, root, ui.ctx());
@@ -216,7 +218,11 @@ impl App {
             Format::Png => ("png", "PNG-Bild"),
             Format::Svg => ("svg", "SVG-Zeichnung"),
         };
-        let name: String = format!("{} {}", kind.label(), tree.person_name(root)).chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' { c } else { '_' }).collect();
+        let paper = match kind {
+            PrintKind::Engraving => self.print.engraving.format.name(),
+            PrintKind::OldMap => self.print.oldmap.format.name(),
+        };
+        let name: String = format!("{} {} {paper}", kind.label(), tree.person_name(root)).chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' { c } else { '_' }).collect();
         let Some(path) = rfd::FileDialog::new().set_title("Bericht sichern").set_file_name(format!("{name}.{extension}")).add_filter(filter, &[extension]).save_file() else { return };
         match self.write_print(format, &path) {
             Ok(()) => self.info(format!("Bericht gesichert: {}", path.display())),
@@ -260,9 +266,11 @@ fn committed_text(ui: &mut egui::Ui, label: &str, draft: &mut String, value: &mu
     }
 }
 
-fn choice<T: Copy + PartialEq>(ui: &mut egui::Ui, id: &str, name: &str, value: &mut T, all: &[T], label: impl Fn(T) -> String, width: f32) {
+/// A choice from a list; `label` is the text in the list, `short` the text on the button.
+#[allow(clippy::too_many_arguments)]
+fn choice<T: Copy + PartialEq>(ui: &mut egui::Ui, id: &str, name: &str, value: &mut T, all: &[T], label: impl Fn(T) -> String, width: f32, short: impl Fn(T) -> String) {
     egui::ComboBox::from_id_salt(id)
-        .selected_text(label(*value))
+        .selected_text(short(*value))
         .width(width)
         .show_ui(ui, |ui| {
             for option in all {
@@ -287,9 +295,9 @@ fn engraving_options(ui: &mut egui::Ui, state: &mut PrintState, hints: &(String,
     ui.separator();
     ui.label("Generationen").on_hover_text(k::GENERATIONS_HINT);
     ui.add(egui::DragValue::new(&mut options.generations).range(k::MIN_GENERATIONS..=k::MAX_GENERATIONS)).on_hover_text(k::GENERATIONS_HINT);
-    choice(ui, "k-format", "Papierformat", &mut options.format, &k::Format::ALL, |f| f.name().to_string(), 60.0);
-    choice(ui, "k-orientation", "Ausrichtung", &mut options.orientation, &k::Orientation::ALL, |o| o.label().to_string(), 96.0);
-    choice(ui, "k-paper", "Papier", &mut options.paper, &k::Paper::ALL, |p| p.label().to_string(), 96.0);
+    choice(ui, "k-format", "Papierformat", &mut options.format, &k::Format::ALL, |f| f.label().to_string(), 86.0, |f| f.name().to_string());
+    choice(ui, "k-orientation", "Ausrichtung", &mut options.orientation, &k::Orientation::ALL, |o| o.label().to_string(), 96.0, |o| o.label().to_string());
+    choice(ui, "k-paper", "Papier", &mut options.paper, &k::Paper::ALL, |p| p.label().to_string(), 96.0, |p| p.label().to_string());
     ui.end_row();
     committed_text(ui, "Titel", &mut state.title, &mut options.title, &hints.0, 260.0, k::MAX_TITLE_CHARS);
     committed_text(ui, "Untertitel", &mut state.subtitle, &mut options.subtitle, &hints.1, 260.0, k::MAX_SUBTITLE_CHARS);
@@ -300,4 +308,21 @@ fn engraving_options(ui: &mut egui::Ui, state: &mut PrintState, hints: &(String,
     }
 }
 
-fn oldmap_options(_ui: &mut egui::Ui, _options: &mut crate::oldmap::Options) {}
+/// The first words of a label: "weiß (zum Druck …)" becomes "weiß".
+fn before_bracket(label: &str) -> String {
+    label.split(" (").next().unwrap_or(label).to_string()
+}
+
+fn oldmap_options(ui: &mut egui::Ui, state: &mut PrintState) {
+    use crate::oldmap as m;
+    let options = &mut state.oldmap;
+    ui.label("Generationen").on_hover_text(m::GENERATIONS_HINT);
+    ui.add(egui::DragValue::new(&mut options.generations).range(m::GENERATIONS_MIN..=m::GENERATIONS_MAX)).on_hover_text(m::GENERATIONS_HINT);
+    choice(ui, "m-format", "Papierformat", &mut options.format, &m::Format::ALL, |f| f.label().to_string(), 86.0, |f| f.name().to_string());
+    choice(ui, "m-orientation", "Ausrichtung", &mut options.orientation, &m::Orientation::ALL, |o| o.label().to_string(), 96.0, |o| before_bracket(o.label()));
+    choice(ui, "m-paper", "Papier", &mut options.paper, &m::Paper::ALL, |p| p.label().to_string(), 96.0, |p| before_bracket(p.label()));
+    ui.checkbox(&mut options.towns, "Kleinere Städte").on_hover_text(m::TOWNS_LABEL);
+    ui.end_row();
+    committed_text(ui, "Titel", &mut state.map_title, &mut options.title, m::TITLE_PLACEHOLDER, 260.0, m::TITLE_MAX);
+    committed_text(ui, "Untertitel", &mut state.map_subtitle, &mut options.subtitle, m::SUBTITLE_PLACEHOLDER, 260.0, m::SUBTITLE_MAX);
+}

@@ -43,7 +43,11 @@ impl Kind {
 /// The paper size.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Format {
+    /// Not offered by the original: the most a plotter roll of 914 mm takes (see `paper`).
+    Roll914,
     A0,
+    /// The same for a roll of 610 mm.
+    Roll610,
     #[default]
     A1,
     A2,
@@ -56,11 +60,13 @@ pub enum Format {
 
 impl Format {
     /// From the largest to the smallest.
-    pub const ALL: [Format; 5] = [Format::A0, Format::A1, Format::A2, Format::A3, Format::A4];
+    pub const ALL: [Format; 7] = [Format::Roll914, Format::A0, Format::Roll610, Format::A1, Format::A2, Format::A3, Format::A4];
 
     /// Short and long side in mm.
     pub fn size_mm(self) -> (f64, f64) {
         match self {
+            Format::Roll914 => crate::paper::roll_sheet(crate::paper::ROLL_WIDE_MM),
+            Format::Roll610 => crate::paper::roll_sheet(crate::paper::ROLL_NARROW_MM),
             Format::A0 => (841.0, 1189.0),
             Format::A1 => (594.0, 841.0),
             Format::A2 => (420.0, 594.0),
@@ -71,6 +77,8 @@ impl Format {
 
     pub fn name(self) -> &'static str {
         match self {
+            Format::Roll914 => "Rolle 914",
+            Format::Roll610 => "Rolle 610",
             Format::A0 => "A0",
             Format::A1 => "A1",
             Format::A2 => "A2",
@@ -82,6 +90,8 @@ impl Format {
     /// The text of the choice in a form.
     pub fn label(self) -> &'static str {
         match self {
+            Format::Roll914 => "Plotterrolle 914 mm (908 × 1284 mm)",
+            Format::Roll610 => "Plotterrolle 610 mm (604 × 854 mm)",
             Format::A0 => "A0 (841 × 1189 mm)",
             Format::A1 => "A1 (594 × 841 mm)",
             Format::A2 => "A2 (420 × 594 mm)",
@@ -226,7 +236,7 @@ pub fn file_stem(tree: &Tree, root: &str, options: &Options) -> String {
         }
     }
     let name = name.trim_matches('-');
-    format!("{}-{}", if name.is_empty() { "stammbaum" } else { name }, options.format.name())
+    format!("{}-{}", if name.is_empty() { "stammbaum" } else { name }, options.format.name().replace(' ', ""))
 }
 
 /// The finished drawing with what the tests look at.

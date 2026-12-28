@@ -13,6 +13,7 @@ pub mod kupferstich;
 pub mod lebenswelt;
 pub mod model;
 pub mod oldmap;
+pub mod paper;
 pub mod places;
 pub mod platform;
 pub mod relation;
