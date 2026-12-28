@@ -445,6 +445,65 @@ mod tests {
         }
     }
 
+    /// A made-up family in which every ancestor is known.
+    fn full_tree(generations: u32) -> Tree {
+        let given_m = ["Johann", "Franz Xaver", "Karl", "Leopold", "Anton", "Josef", "Matthias", "Georg", "Wenzel", "Ignaz"];
+        let given_f = ["Maria Anna", "Theresia", "Katharina", "Elisabeth", "Barbara", "Rosalia", "Magdalena", "Juliana", "Franziska", "Aloisia"];
+        let surnames = ["Baumgartner", "Winkler", "Dvořák", "Hofer", "Steiner", "Moser", "Kowalski", "Lang", "Huber", "Nagy", "Schwarzenberger", "Pichler"];
+        let places = ["Linz, Oberösterreich", "Wien", "Steyr", "Brünn, Mähren", "Sankt Georgen an der Gusen", "Graz", "Salzburg", "Krakau"];
+        let mut ged = String::from("0 HEAD\n1 CHAR UTF-8\n");
+        let count = (1u32 << generations) - 1;
+        for n in 1..=count {
+            let generation = 32 - n.leading_zeros();
+            let male = n == 1 || n % 2 == 0;
+            let given = if male { given_m[(n as usize * 7) % 10] } else { given_f[(n as usize * 3) % 10] };
+            let surname = surnames[(if male { n } else { n * 5 + 1 }) as usize % 12];
+            let year = 1990 - 28 * generation as i32 - (n % 5) as i32;
+            ged.push_str(&format!("0 @I{n}@ INDI\n1 NAME {given} /{surname}/\n1 SEX {}\n1 BIRT\n2 DATE {} {} {year}\n2 PLAC {}\n", if male { "M" } else { "F" }, n % 27 + 1, ["JAN", "MAR", "MAY", "SEP", "NOV"][n as usize % 5], places[n as usize % 8]));
+            if generation > 3 || n % 3 == 0 {
+                ged.push_str(&format!("1 DEAT\n2 DATE {} {} {}\n2 PLAC {}\n", n % 26 + 2, ["FEB", "APR", "JUN", "OCT", "DEC"][n as usize % 5], year + 61 + (n % 23) as i32, places[(n as usize + 3) % 8]));
+            }
+            if n > 1 {
+                ged.push_str(&format!("1 FAMS @F{}@\n", n / 2));
+            }
+            if 2 * n + 1 <= count {
+                ged.push_str(&format!("1 FAMC @F{n}@\n"));
+            }
+        }
+        for n in 1..=count / 2 {
+            let generation = 32 - n.leading_zeros();
+            ged.push_str(&format!("0 @F{n}@ FAM\n1 HUSB @I{}@\n1 WIFE @I{}@\n1 CHIL @I{n}@\n", 2 * n, 2 * n + 1));
+            if n % 7 != 3 {
+                ged.push_str(&format!("1 MARR\n2 DATE {} {} {}\n2 PLAC {}\n", n % 25 + 3, ["FEB", "MAY", "JUL", "OCT"][n as usize % 4], 1990 - 28 * generation as i32 - 3, places[(n as usize + 5) % 8]));
+            }
+        }
+        ged.push_str("0 TRLR\n");
+        tree_from(&ged)
+    }
+
+    /// A crown that is full to the last twig: every ancestor known, long names and places.
+    #[test]
+    fn a_full_tree_of_ancestors_is_drawn() {
+        for (generations, format, orientation) in [
+            (3, Format::A2, Orientation::Landscape),
+            (4, Format::A3, Orientation::Portrait),
+            (4, Format::A4, Orientation::Landscape),
+            (5, Format::A1, Orientation::Landscape),
+            (6, Format::A1, Orientation::Portrait),
+            (7, Format::A0, Orientation::Landscape),
+        ] {
+            let tree = full_tree(generations);
+            let options = options(Kind::Ancestors, generations, format, orientation);
+            let what = format!("full tree, {generations} generations, {} {:?}", format.name(), orientation);
+            let drawing = draw(&tree, "I1", &options).unwrap();
+            check(&drawing, &options, &what);
+            assert_eq!(drawing.engraver.nodes.len(), (1usize << generations) - 1, "{what}");
+            // Every couple has its medallion or, without a marriage, none.
+            let medallions = drawing.engraver.nodes.iter().filter(|node| node.med.is_some()).count();
+            assert!(medallions > 0 && medallions <= (1usize << (generations - 1)) - 1, "{what}: {medallions} medallions");
+        }
+    }
+
     #[test]
     fn both_kinds_draw_the_demo_family() {
         let tree = demo();
