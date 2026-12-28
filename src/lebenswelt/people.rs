@@ -670,7 +670,10 @@ impl<'a> Ctx<'a> {
             }
             i += 2;
         }
-        relation::describe(tree, &Path { start: start.clone(), steps })
+        // Where TreeCraft has no word, it lists the way ("Vater → Tochter → Ehemann"):
+        // then the short word says more.
+        let name = relation::describe(tree, &Path { start: start.clone(), steps });
+        if name.contains('→') { String::new() } else { name }
     }
 
     /// The life situation of a person at the point in time.
@@ -764,6 +767,10 @@ impl<'a> Ctx<'a> {
             node.named_after_name = data::given_name(tree, other);
         }
         (node.rel, node.possessive) = self.short_relation(&node);
+        // Before the wedding nobody is a wife or a father-in-law yet.
+        if (node.pending || !node.married) && (node.role == Role::Spouse || Rel::has_pending(node.role)) {
+            node.relation.clear();
+        }
 
         let death = data::death(tree, xref);
         let Some(birth) = data::birth_or_estimate(tree, xref) else {

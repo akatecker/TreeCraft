@@ -134,6 +134,37 @@ fn karl_at_thirty() {
 }
 
 #[test]
+fn partner_appears_a_year_before_the_wedding() {
+    let tree = demo();
+    // The wedding is on 3 June 1876. On Karl's 24th birthday (23 August 1874) Rosalia is
+    // a stranger, on his 25th she is his fiancee and brings her parents along.
+    let v = view(&tree, "I10", When::Age(24));
+    assert!(!shown(&v).contains(&"I13") && !shown(&v).contains(&"I15"));
+    assert_eq!(who(&v, "I10").marital, "ledig");
+    assert!(paragraphs(&v)[0].ends_with("Von Beruf bin ich Buchhalter. Ich bin ledig."));
+
+    let v = view(&tree, "I10", When::Age(25));
+    let rosalia = who(&v, "I13");
+    assert_eq!((rosalia.role, rosalia.relation.as_str(), rosalia.relation_long.as_str(), rosalia.by_marriage), (Role::Spouse, "Verlobte", "", true));
+    assert_eq!(rosalia.marital, "verlobt mit Karl Baumgartner, Hochzeit 1876");
+    assert_eq!((who(&v, "I15").relation.as_str(), who(&v, "I16").relation.as_str()), ("Rosalias Vater", "Rosalias Mutter"));
+    assert!(paragraphs(&v)[0].ends_with("Ich bin mit Rosalia (19) verlobt, 1876 wollen wir heiraten."));
+    // The wedding is not known yet: no year at the line, no event.
+    let texts: Vec<&str> = v.scene.items.iter().filter_map(|i| if let Item::Text { text, .. } = i { Some(text.as_str()) } else { None }).collect();
+    assert!(!texts.iter().any(|t| t.contains("1876")));
+    assert!(v.timeline.events.iter().all(|e| e.xref.as_deref() != Some("F5")));
+
+    let v = view(&tree, "I10", When::Age(26));
+    assert_eq!((who(&v, "I13").relation.as_str(), who(&v, "I15").relation.as_str()), ("Ehefrau", "Schwiegervater"));
+    assert_eq!(who(&v, "I13").this_year, ["Heirat in Wien, Österreich – 3. Juni 1876"]);
+
+    // The long kinship name only where it says more than the short word.
+    let v = view(&tree, "I10", When::Age(30));
+    assert_eq!((who(&v, "I1").relation_long.as_str(), who(&v, "I33").relation_long.as_str(), who(&v, "I3").relation_long.as_str(), who(&v, "I7").relation_long.as_str()), ("Großvater", "Cousin 1. Grades", "", ""));
+    assert_eq!(who(&v, "I1").tip(), "Johann Baumgartner – Großvater – † 1862 vor 18 Jahren mit 67 gestorben");
+}
+
+#[test]
 fn karl_in_1900() {
     let tree = demo();
     let v = view(&tree, "I10", When::Year(1900));
