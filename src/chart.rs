@@ -3,7 +3,7 @@
 //! A chart is laid out once into a `Scene`. The same scene is painted on screen and written
 //! as SVG (and from there as PDF or PNG), so what is printed is what is shown.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::model::{Sex, Tree};
 use crate::relation::{Path, Step};
@@ -446,6 +446,266 @@ pub fn fan(tree: &Tree, root: &str, generations: usize, spread: f32) -> Scene {
     finish(format!("Fächer der Ahnen von {}", tree.person_name(root)), items)
 }
 
+// ----- compact ancestors -----
+
+/// Five generations of ancestors on one sheet, folded around the person in the middle (the
+/// compact tree of webtrees): the parents left and right, the grandparents above and below
+/// them, their parents left and right of them, and the last generation above and below.
+pub fn compact(tree: &Tree, root: &str) -> Scene {
+    // Where each ancestor stands in a grid of 11 columns and 13 rows (number: 1 is the
+    // person, 2n the father and 2n+1 the mother of n).
+    const PLACES: [(u64, usize, usize); 31] = [
+        (16, 0, 0), (18, 0, 4), (24, 0, 6), (26, 0, 10),
+        (8, 2, 0), (4, 2, 2), (9, 2, 4), (12, 2, 6), (6, 2, 8), (13, 2, 10),
+        (17, 4, 0), (19, 4, 4), (25, 4, 6), (27, 4, 10),
+        (2, 6, 2), (1, 6, 5), (3, 6, 8),
+        (20, 8, 0), (22, 8, 4), (28, 8, 6), (30, 8, 10),
+        (10, 10, 0), (5, 10, 2), (11, 10, 4), (14, 10, 6), (7, 10, 8), (15, 10, 10),
+        (21, 12, 0), (23, 12, 4), (29, 12, 6), (31, 12, 10),
+    ];
+    let gap = 34.0;
+    // Columns with persons are as wide as a box, the columns between them hold the lines.
+    let column = |c: usize| (c / 2) as f32 * (BOX_W + gap) + if c % 2 == 1 { BOX_W + (gap - BOX_W) / 2.0 } else { 0.0 };
+    // Rows: persons, short rows for the lines, two narrow rows around the middle.
+    let row = |r: usize| -> f32 { (0..r).map(|i| if i % 2 == 0 { BOX_H } else if i == 5 || i == 7 { 18.0 } else { 30.0 }).sum() };
+    let mut persons: HashMap<u64, String> = HashMap::new();
+    if tree.person(root).is_some() {
+        persons.insert(1, root.to_string());
+        for number in 1..16u64 {
+            if let Some(child) = persons.get(&number).cloned() {
+                if let Some(father) = tree.father(&child) {
+                    persons.insert(number * 2, father);
+                }
+                if let Some(mother) = tree.mother(&child) {
+                    persons.insert(number * 2 + 1, mother);
+                }
+            }
+        }
+    }
+    let corner = |number: u64| PLACES.iter().find(|p| p.0 == number).map(|&(_, r, c)| (column(c), row(r)));
+    let mut items = Vec::new();
+    for (number, _) in persons.iter().filter(|(n, _)| **n > 1) {
+        let (Some((x, y)), Some((cx, cy))) = (corner(*number), corner(number / 2)) else { continue };
+        // A line from the child to the parent, with a small arrow head at the parent.
+        let (from, to) = if (y - cy).abs() < 1.0 {
+            let mid = y + BOX_H / 2.0;
+            if x < cx { ((cx, mid), (x + BOX_W, mid)) } else { ((cx + BOX_W, mid), (x, mid)) }
+        } else {
+            let mid = x + BOX_W / 2.0;
+            if y < cy { ((mid, cy), (mid, y + BOX_H)) } else { ((mid, cy + BOX_H), (mid, y)) }
+        };
+        items.push(Item::Line { points: vec![from, to], color: LINE, width: 1.2 });
+        let length = (to.0 - from.0).hypot(to.1 - from.1).max(1.0);
+        let (dx, dy) = ((to.0 - from.0) / length, (to.1 - from.1) / length);
+        let back = (to.0 - dx * 7.0, to.1 - dy * 7.0);
+        items.push(Item::Line { points: vec![(back.0 - dy * 4.0, back.1 - dx * 4.0), to, (back.0 + dy * 4.0, back.1 + dx * 4.0)], color: LINE, width: 1.2 });
+    }
+    for (number, xref) in &persons {
+        if let Some((x, y)) = corner(*number) {
+            // More ancestors than fit on the sheet: a mark at the last generation.
+            let more = *number >= 16 && (tree.father(xref).is_some() || tree.mother(xref).is_some());
+            person_box(tree, xref, x, y, &if more { format!("{number} ▲") } else { number.to_string() }, &mut items);
+        }
+    }
+    finish(format!("Kompakte Ahnentafel von {}", tree.person_name(root)), items)
+}
+
+// ----- time fan -----
+
+/// How well the birth of a person in the time fan is known.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BirthQuality {
+    Exact,
+    /// Only a year, "about", a range.
+    Approximate,
+    /// No date: placed a generation before the child.
+    Estimated,
+    /// Born less than twelve years before the child: moved, the date cannot be right.
+    Conflict,
+}
+
+/// A date as a year with decimals (the middle of the range the date covers).
+pub fn decimal_year(date: &crate::date::GedDate) -> Option<f64> {
+    let (from, to) = date.jd_range()?;
+    Some(1970.0 + ((from as f64 + to as f64) / 2.0 - 2_440_587.5) / 365.2425)
+}
+
+/// One ancestor of the time fan: generation, place within it (0 = leftmost), birth year.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TimeFanPerson {
+    pub generation: usize,
+    pub slot: u64,
+    pub xref: String,
+    pub year: f64,
+    pub quality: BirthQuality,
+}
+
+/// The ancestors with the year each is placed at. Children come before their parents.
+pub fn time_fan_persons(tree: &Tree, root: &str, generations: usize) -> Vec<TimeFanPerson> {
+    // Parents are at least this much older than their child; without a date a generation.
+    const MINIMUM_GAP: f64 = 12.0;
+    const GENERATION: f64 = 30.0;
+    let mut persons: Vec<TimeFanPerson> = Vec::new();
+    let mut level: Vec<(String, u64, Option<f64>)> = if tree.person(root).is_some() { vec![(root.to_string(), 0, None)] } else { Vec::new() };
+    for generation in 0..generations {
+        let mut next = Vec::new();
+        for (xref, slot, child_year) in level {
+            let birth = tree.person(&xref).and_then(|p| p.birth.as_ref()).filter(|e| e.date.is_valid());
+            let known = birth.and_then(|e| decimal_year(&e.date).map(|y| (y, e.date.kind == crate::date::Kind::Exact && e.date.jd_range().is_some_and(|(a, b)| b - a <= 1))));
+            let (year, quality) = match (known, child_year) {
+                (Some((year, _)), Some(child)) if year > child - MINIMUM_GAP => (child - MINIMUM_GAP, BirthQuality::Conflict),
+                (Some((year, exact)), _) => (year, if exact { BirthQuality::Exact } else { BirthQuality::Approximate }),
+                (None, Some(child)) => (child - GENERATION, BirthQuality::Estimated),
+                (None, None) => (crate::date::today().1.0 as f64 - GENERATION, BirthQuality::Estimated),
+            };
+            next.extend(tree.father(&xref).map(|f| (f, slot * 2, Some(year))));
+            next.extend(tree.mother(&xref).map(|m| (m, slot * 2 + 1, Some(year))));
+            persons.push(TimeFanPerson { generation, slot, xref, year, quality });
+        }
+        level = next;
+    }
+    persons
+}
+
+/// A text along a circle around (cx, cy): every letter is turned to stand on the circle.
+/// `middle` is the angle of the middle of the text in degrees, clockwise from the top;
+/// `flip` writes it the other way round, for the lower half of the circle.
+fn arc_text(items: &mut Vec<Item>, cx: f32, cy: f32, r: f32, middle: f32, flip: bool, text: &str, size: f32, bold: bool, color: Rgb) {
+    let total = text_width(text, size, bold);
+    let mut done = 0.0;
+    for c in text.chars() {
+        let glyph = c.to_string();
+        let w = text_width(&glyph, size, bold);
+        let along = done + w / 2.0 - total / 2.0;
+        done += w;
+        if c == ' ' {
+            continue;
+        }
+        let degrees = middle + (along / r).to_degrees() * if flip { -1.0 } else { 1.0 };
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        items.push(Item::Text { x: cx + r * sin, y: cy - r * cos, text: glyph, size, bold, color, anchor: Anchor::Middle, angle: degrees + if flip { 180.0 } else { 0.0 } });
+    }
+}
+
+/// The fan of the ancestors with time as the radius (the "Zeitfächer"): the outer edge of
+/// every person lies at the year of birth – the earlier, the further out – and the inner
+/// edge at the birth of the child. `spread` is the opening in degrees; `rings` draws the
+/// circles of the years.
+pub fn time_fan(tree: &Tree, root: &str, generations: usize, spread: f32, rings: bool) -> Scene {
+    const R0: f32 = 60.0;
+    const FONT: f32 = 11.0;
+    const MALE_LINE: Rgb = (63, 111, 176);
+    const FEMALE_LINE: Rgb = (200, 70, 122);
+    let generations = generations.clamp(2, 10);
+    let degree = spread.clamp(90.0, 360.0);
+    let persons = time_fan_persons(tree, root, generations);
+    let title = format!("Zeitfächer der Ahnen von {}", tree.person_name(root));
+    let Some(first) = persons.first() else { return finish(title, Vec::new()) };
+    let depth = persons.iter().map(|p| p.generation).max().unwrap_or(0) + 1;
+    let outer = 260.0 + 45.0 * depth.max(4) as f32;
+    let (y_root, y_oldest) = (first.year, persons.iter().map(|p| p.year).fold(f64::MAX, f64::min));
+    let k = (outer - R0) as f64 / (y_root - y_oldest).max(1.0);
+    let r_time = |year: f64| R0 + ((y_root - year) * k) as f32;
+    // Angles of the fan are counted in degrees from the top, clockwise.
+    let point = |r: f32, a: f32| (r * a.to_radians().sin(), -r * a.to_radians().cos());
+    let radians = |a: f32| (a - 90.0).to_radians();
+    let year_of = |generation: usize, slot: u64| persons.iter().find(|p| p.generation == generation && p.slot == slot).map(|p| p.year);
+    let names = |xref: &str| {
+        let name = tree.person(xref).and_then(|p| p.names.first().cloned()).unwrap_or_default();
+        (name.given.split_whitespace().next().unwrap_or("").to_string(), name.surname)
+    };
+    let fit_name = |xref: &str, room: f32, size: f32| -> String {
+        let (given, surname) = names(xref);
+        let initial = given.chars().next().map(|c| format!("{c}. {surname}"));
+        let candidates = [Some(format!("{given} {surname}").trim().to_string()), initial, Some(surname.clone())];
+        for candidate in candidates.into_iter().flatten() {
+            if !candidate.is_empty() && text_width(&candidate, size, true) <= room {
+                return candidate;
+            }
+        }
+        let cut = fit(&surname, size, true, room);
+        if cut.chars().count() >= 3 { cut } else { String::new() }
+    };
+    let lifespan = |p: &TimeFanPerson| {
+        let death = tree.person(&p.xref).and_then(|x| x.death.as_ref()).and_then(|e| e.date.year()).map(|y| y.to_string()).unwrap_or_default();
+        format!("{}{}–{death}", if p.quality == BirthQuality::Exact { "" } else { "~" }, p.year.floor() as i64)
+    };
+
+    let (mut segments, mut edges, mut labels, mut circles) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for p in &persons {
+        let span = degree / (1u64 << p.generation) as f32;
+        let a0 = -degree / 2.0 + p.slot as f32 * span;
+        let a1 = a0 + span;
+        let r_in = if p.generation == 0 { 0.0 } else { r_time(year_of(p.generation - 1, p.slot / 2).unwrap_or(y_root)) };
+        let r_out = if p.generation == 0 { R0 } else { r_time(p.year) };
+        let sex = tree.person(&p.xref).map(|x| x.sex).unwrap_or_default();
+        let (fill, line) = match sex {
+            Sex::Male => ((234, 239, 246), MALE_LINE),
+            Sex::Female => ((249, 235, 240), FEMALE_LINE),
+            _ => ((242, 242, 242), (140, 140, 140)),
+        };
+        segments.push(Item::Wedge { cx: 0.0, cy: 0.0, r0: r_in, r1: r_out, a0: radians(a0), a1: radians(a1), fill, stroke: (255, 255, 255), link: Some(p.xref.clone()) });
+        // The line of the birth (the outer edge); dashed where the date is not certain.
+        let re = (r_out - 1.6).max(0.0);
+        let edge = arc(0.0, 0.0, re, radians(a0 + 0.3), radians(a1 - 0.3));
+        edges.push(match p.quality {
+            BirthQuality::Exact => Item::Line { points: edge, color: line, width: 3.0 },
+            BirthQuality::Conflict => Item::Dashed { points: edge, color: (220, 53, 69), width: 3.0, on: 2.0, off: 3.0 },
+            _ => Item::Dashed { points: edge, color: line, width: 3.0, on: 5.0, off: 4.0 },
+        });
+        if p.generation == 0 {
+            labels.push(Item::Text { x: 0.0, y: -R0 / 2.0 - 6.0, text: fit_name(&p.xref, R0 * 1.7, FONT), size: FONT, bold: true, color: TEXT, anchor: Anchor::Middle, angle: 0.0 });
+            labels.push(Item::Text { x: 0.0, y: -R0 / 2.0 + 8.0, text: lifespan(p), size: 9.5, bold: false, color: WEAK, anchor: Anchor::Middle, angle: 0.0 });
+            continue;
+        }
+        let thick = r_out - r_in;
+        let rl = r_in + thick / 2.0;
+        let am = (a0 + a1) / 2.0;
+        let arc_length = (a1 - a0).to_radians() * rl;
+        if arc_length >= 40.0 && thick >= 15.0 {
+            // Wide segments: the text follows the arc, never upside down.
+            let flip = am.abs() > 95.0;
+            let name = fit_name(&p.xref, arc_length - 8.0, FONT);
+            if thick >= 34.0 {
+                let (r_name, r_years) = if flip { (rl - 6.0, rl + 7.0) } else { (rl + 6.0, rl - 7.0) };
+                arc_text(&mut labels, 0.0, 0.0, r_name, am, flip, &name, FONT, true, TEXT);
+                arc_text(&mut labels, 0.0, 0.0, r_years, am, flip, &lifespan(p), 9.5, false, WEAK);
+            } else {
+                arc_text(&mut labels, 0.0, 0.0, rl, am, flip, &name, FONT, true, TEXT);
+            }
+        } else {
+            // Narrow segments: the text runs outwards.
+            let size = FONT.min(arc_length * 0.75);
+            if size >= 6.0 && thick >= 24.0 {
+                let name = fit_name(&p.xref, thick - 6.0, size);
+                let (x, y) = point(rl, am);
+                labels.push(Item::Text { x, y, text: name, size, bold: true, color: TEXT, anchor: Anchor::Middle, angle: if am >= 0.0 { am - 90.0 } else { am + 90.0 } });
+            }
+        }
+    }
+    if rings {
+        let span = y_root - y_oldest;
+        let step = [10.0, 25.0, 50.0, 100.0, 200.0].into_iter().find(|s| span / s <= 7.0).unwrap_or(500.0);
+        let end = if degree >= 360.0 { 179.9 } else { degree / 2.0 };
+        let mut year = (y_oldest / step).ceil() * step;
+        while year < y_root {
+            let r = r_time(year);
+            if r - R0 >= 8.0 {
+                circles.push(Item::Dashed { points: arc(0.0, 0.0, r, radians(-degree / 2.0), radians(end)), color: (190, 184, 176), width: 0.8, on: 3.0, off: 4.0 });
+                let (x, y) = point(r, -degree / 2.0);
+                let wide = degree >= 270.0;
+                circles.push(Item::Text { x: x - 3.0, y: y + if wide { -4.0 } else { 9.0 }, text: format!("{year:.0}"), size: 10.0, bold: false, color: WEAK, anchor: if wide { Anchor::End } else { Anchor::Middle }, angle: 0.0 });
+            }
+            year += step;
+        }
+    }
+    let mut items = segments;
+    items.extend(circles);
+    items.extend(edges);
+    items.extend(labels);
+    scene(title, items)
+}
+
 // ----- relationship -----
 
 /// The way between two persons: parents stand above their children, partners side by side.
@@ -672,4 +932,63 @@ mod tests {
         assert_eq!(fit("Maximilian Baumgartner", 13.0, true, 60.0).chars().last(), Some('…'));
         assert_eq!(fit("Kurz", 13.0, true, 200.0), "Kurz");
     }
+    #[test]
+    fn the_compact_chart_folds_five_generations() {
+        let tree = demo();
+        let scene = compact(&tree, "I30");
+        let boxes = boxes(&scene);
+        // The person stands in the middle, father left and mother right of it, on one line.
+        let at = |xref: &str| boxes.iter().find(|b| b.2 == xref).unwrap_or_else(|| panic!("{xref} is missing"));
+        let (father, mother) = (tree.father("I30").unwrap(), tree.mother("I30").unwrap());
+        assert!(at(&father).0 < at("I30").0 && at("I30").0 < at(&mother).0);
+        assert_eq!(at(&father).1, at("I30").1);
+        // The father's father stands above the father, his mother below.
+        if let (Some(up), Some(down)) = (tree.father(&father), tree.mother(&father)) {
+            assert!(at(&up).1 < at(&father).1 && at(&down).1 > at(&father).1);
+            assert_eq!(at(&up).0, at(&father).0);
+        }
+        // Nobody twice, nothing on top of each other.
+        for (i, a) in boxes.iter().enumerate() {
+            for b in &boxes[i + 1..] {
+                assert!((a.0 - b.0).abs() >= BOX_W || (a.1 - b.1).abs() >= BOX_H, "{} and {} overlap", a.2, b.2);
+            }
+        }
+        assert_eq!(boxes.len(), time_fan_persons(&tree, "I30", 5).len(), "everybody of five generations, nobody else");
+        assert!(compact(&tree, "nobody").items.is_empty());
+    }
+
+    #[test]
+    fn the_time_fan_places_everybody_by_the_year_of_birth() {
+        let tree = demo();
+        let persons = time_fan_persons(&tree, "I30", 6);
+        assert_eq!(persons[0].xref, "I30");
+        // Every parent is placed at least twelve years before the child.
+        for p in persons.iter().filter(|p| p.generation > 0) {
+            let child = persons.iter().find(|c| c.generation == p.generation - 1 && c.slot == p.slot / 2).expect("the child comes first");
+            assert!(p.year <= child.year - 12.0 + 1e-6, "{} {} is not older than {}", p.xref, p.year, child.xref);
+        }
+        // Karl was born on 23 Aug 1850: exact, and about two thirds through the year.
+        let karl = persons.iter().find(|p| p.xref == "I10").expect("Karl is an ancestor of I30");
+        assert_eq!(karl.quality, BirthQuality::Exact);
+        assert!((karl.year - 1850.64).abs() < 0.01, "{}", karl.year);
+        // A date that is only a year is not exact.
+        assert_eq!(decimal_year(&crate::date::GedDate::parse("1850")).map(|y| y.floor()), Some(1850.0));
+        // Theresia Winkler was born "about 1799": not exact.
+        let theresia = time_fan_persons(&tree, "I3", 2).into_iter().find(|p| p.generation == 1 && p.slot == 1).expect("the mother of I3");
+        assert_eq!((theresia.quality, theresia.year.floor()), (BirthQuality::Approximate, 1799.0));
+
+        let scene = time_fan(&tree, "I30", 6, 210.0, true);
+        let wedges: Vec<(f32, f32, &str)> = scene.items.iter().filter_map(|i| if let Item::Wedge { r0, r1, link, .. } = i { Some((*r0, *r1, link.as_deref().unwrap())) } else { None }).collect();
+        assert_eq!(wedges.len(), persons.len());
+        // The inner edge of a parent is the outer edge of the child.
+        let (father, mother) = (tree.father("I30").unwrap(), tree.mother("I30").unwrap());
+        let of = |xref: &str| wedges.iter().find(|w| w.2 == xref).unwrap();
+        assert_eq!((of(&father).0, of(&mother).0), (of("I30").1, of("I30").1));
+        // The earlier born of the two reaches further out.
+        let year = |xref: &str| persons.iter().find(|p| p.xref == xref).unwrap().year;
+        assert_eq!(of(&father).1 > of(&mother).1, year(&father) < year(&mother));
+        assert!(scene.items.iter().any(|i| matches!(i, Item::Dashed { .. })), "rings or uncertain births are dashed");
+        assert!(time_fan(&tree, "nobody", 5, 210.0, true).items.is_empty());
+    }
+
 }

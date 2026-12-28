@@ -102,7 +102,7 @@ impl App {
                     Some(x) => {
                         widgets::person_line(ui, tree, x, actions);
                         ui.horizontal_wrapped(|ui| {
-                            for kind in [ChartKind::Ancestors, ChartKind::Descendants, ChartKind::Fan] {
+                            for kind in ChartKind::ALL {
                                 if ui.button(kind.label()).clicked() {
                                     actions.push(Action::Go(View::Chart(kind, x.clone())));
                                 }

@@ -150,8 +150,10 @@ fn every_view_draws_with_the_demo_tree() {
         ("Quellen  ·  3", "11-quellen"),
         ("Medien  ·  2", "12-medien"),
         ("Ahnentafel", "13-ahnentafel"),
+        ("Kompakte Ahnentafel", "13-kompakt"),
         ("Nachkommen", "14-nachkommen"),
         ("Fächer", "15-faecher"),
+        ("GeoMap", "15-geomap"),
         ("Verwandtschaft", "16-verwandtschaft"),
         ("Orte", "17-orte"),
         ("Karte", "18-karte"),
@@ -187,7 +189,7 @@ fn charts_are_written_as_pdf_png_and_svg() {
     click(&mut harness, "Beispielbaum laden");
     let dir = std::env::temp_dir().join(format!("treecraft-ui-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    for view in ["Ahnentafel", "Nachkommen", "Fächer", "Verwandtschaft"] {
+    for view in ["Ahnentafel", "Kompakte Ahnentafel", "Nachkommen", "Fächer", "Zeitfächer", "Verwandtschaft"] {
         harness.get_all_by_label(view).next().unwrap().click();
         harness.run_steps(4);
         let app = app(&harness);
@@ -490,4 +492,91 @@ fn an_empty_tree_starts_with_a_first_person() {
     // Around her: boxes for parents, partner, child.
     assert!(harness.query_by_label("+ Mutter von Eva Muster").is_some());
     shot(&mut harness, "58-erste-person");
+}
+
+/// A click with the mouse at a point of the window.
+fn click_at(harness: &mut Ui<'_>, pos: egui::Pos2, times: usize) {
+    harness.event(egui::Event::PointerMoved(pos));
+    harness.run_steps(2);
+    // All of it in one step: the steps of the test are long, and two clicks have to follow
+    // each other quickly to count as a double click.
+    for _ in 0..times {
+        for pressed in [true, false] {
+            harness.input_mut().events.push(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+        }
+    }
+    harness.run_steps(4);
+}
+
+#[test]
+fn charts_show_the_fields_of_the_clicked_person() {
+    use treecraft::ui::{ChartKind, View};
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    click(&mut harness, "Personen  ·  33");
+    click(&mut harness, "Baumgartner, Lukas");
+    let father = app(&harness).tree.as_ref().unwrap().father("I30").unwrap();
+    for (view, kind) in [("Ahnentafel", ChartKind::Ancestors), ("Kompakte Ahnentafel", ChartKind::Compact), ("Fächer", ChartKind::Fan), ("Zeitfächer", ChartKind::Fan)] {
+        if view == "Zeitfächer" {
+            // A switch in the fan.
+            harness.get_all_by_label("Fächer").next().unwrap().click();
+            harness.run_steps(4);
+        }
+        harness.get_all_by_label(view).next().unwrap().click();
+        harness.run_steps(4);
+        assert_eq!(app(&harness).view, View::Chart(kind, "I30".into()), "{view}");
+        // The fields of the person the chart starts from stand next to it.
+        assert_eq!(app(&harness).shown_person(), Some("I30"), "{view}");
+        assert_eq!(harness.get_by_role_and_label(INPUT, "Vornamen").value().as_deref(), Some("Lukas"), "{view}");
+        // One click on the father shows his fields; the chart stays.
+        let point = app(&harness).chart_point(&father).unwrap_or_else(|| panic!("{view}: the father is not in the chart"));
+        click_at(&mut harness, point, 1);
+        assert_eq!(app(&harness).shown_person(), Some(father.as_str()), "{view}");
+        assert_eq!(app(&harness).view, View::Chart(kind, "I30".into()), "{view}");
+        assert_eq!(harness.get_by_role_and_label(INPUT, "Vornamen").value().as_deref(), Some("Thomas"), "{view}");
+        shot(&mut harness, &format!("60-{}", view.to_lowercase().replace(' ', "-")));
+        // What is typed there is saved like in the tree.
+        type_into(&mut harness, "Beruf", "Tischler");
+        harness.get_by_role_and_label(INPUT, "Vornamen").focus();
+        harness.run_steps(4);
+        assert!(export_text(&harness).contains("1 OCCU Tischler"), "{view}");
+        click(&mut harness, "Rückgängig");
+        assert_eq!(exported(&harness), DEMO_GEDCOM, "{view}");
+        // A double click makes him the person the chart starts from.
+        let point = app(&harness).chart_point(&father).unwrap();
+        click_at(&mut harness, point, 2);
+        assert_eq!(app(&harness).view, View::Chart(kind, father.clone()), "{view}");
+        assert_eq!(app(&harness).shown_person(), Some(father.as_str()), "{view}");
+        // Back to Lukas for the next chart.
+        click(&mut harness, "Im Stammbaum");
+        harness.get_by_role_and_label(egui::accesskit::Role::Button, "Lukas Baumgartner * 1995").click();
+        harness.run_steps(4);
+        click(&mut harness, "In die Mitte");
+        assert_eq!(app(&harness).shown_person(), Some("I30"));
+    }
+}
+
+#[test]
+fn the_geomap_plays_the_family_through_time() {
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    harness.get_all_by_label("GeoMap").next().unwrap().click();
+    harness.run_steps(4);
+    click(&mut harness, "Alle Personen");
+    let start = app(&harness).geomap_year();
+    assert_eq!(start, 1790.0, "from the earliest birth, rounded down to ten years");
+    shot(&mut harness, "61-geomap-start");
+    // Playing moves the time on; pausing stops it.
+    click(&mut harness, "▶  Abspielen");
+    harness.run_steps(30);
+    let later = app(&harness).geomap_year();
+    assert!(later > start, "{later}");
+    click(&mut harness, "Pause");
+    let paused = app(&harness).geomap_year();
+    harness.run_steps(10);
+    assert_eq!(app(&harness).geomap_year(), paused);
+    shot(&mut harness, "62-geomap-pause");
+    // The fields of a person stand next to the map as well.
+    assert!(harness.query_by_role_and_label(INPUT, "Vornamen").is_some());
+    assert_eq!(exported(&harness), DEMO_GEDCOM);
 }

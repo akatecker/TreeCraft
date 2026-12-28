@@ -396,7 +396,7 @@ impl App {
                     if ui.button("Im Stammbaum").on_hover_text("Diese Person im Stammbaum zeigen und dort weiter eingeben").clicked() {
                         self.actions.push(Action::Go(View::Workspace(xref.to_string())));
                     }
-                    for kind in [ChartKind::Ancestors, ChartKind::Descendants, ChartKind::Fan] {
+                    for kind in ChartKind::ALL {
                         if ui.button(kind.label()).clicked() {
                             self.actions.push(Action::Go(View::Chart(kind, xref.to_string())));
                         }

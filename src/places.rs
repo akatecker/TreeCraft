@@ -133,6 +133,12 @@ impl Locations {
         self.by_path.get(&key(path)).and_then(|(_, c)| *c)
     }
 
+    /// Whether the table knows places below this one.
+    pub fn has_children(&self, path: &[String]) -> bool {
+        let prefix = key(path) + "\u{1f}";
+        self.by_path.keys().any(|k| k.starts_with(&prefix))
+    }
+
     pub fn id(&self, path: &[String]) -> Option<i64> {
         self.by_path.get(&key(path)).map(|(id, _)| *id)
     }

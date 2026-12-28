@@ -8,6 +8,7 @@
 
 mod charts;
 mod editor;
+mod geomap;
 mod lists;
 mod map;
 mod places;
@@ -35,16 +36,25 @@ pub const DEMO_PLACES: &str = include_str!("../../assets/beispiel-orte.csv");
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum ChartKind {
     Ancestors,
+    /// Five generations of ancestors folded onto one sheet.
+    Compact,
     Descendants,
+    /// The fan of the ancestors, by generation or with time as the radius.
     Fan,
+    /// Where the family lived, played back on the map.
+    GeoMap,
 }
 
 impl ChartKind {
+    pub const ALL: [ChartKind; 5] = [ChartKind::Ancestors, ChartKind::Compact, ChartKind::Descendants, ChartKind::Fan, ChartKind::GeoMap];
+
     pub fn label(self) -> &'static str {
         match self {
             ChartKind::Ancestors => "Ahnentafel",
+            ChartKind::Compact => "Kompakte Ahnentafel",
             ChartKind::Descendants => "Nachkommen",
             ChartKind::Fan => "Fächer",
+            ChartKind::GeoMap => "GeoMap",
         }
     }
 }
@@ -180,6 +190,8 @@ pub struct Cache {
     pub duplicates: Option<Vec<crate::checks::Duplicate>>,
     pub search: Option<(String, Vec<(RecordType, Vec<String>)>)>,
     pub scene: Option<(String, crate::chart::Scene)>,
+    /// What the GeoMap plays back, with the settings it was made for.
+    pub journey: Option<(String, crate::geomap::Journey)>,
     pub log: Option<Vec<crate::store::LogEntry>>,
     pub undo: Option<(Option<String>, Option<String>)>,
 }
@@ -205,6 +217,7 @@ pub struct App {
     raw: Option<editor::RawEdit>,
     show_raw: bool,
     chart: charts::ChartState,
+    geomap: geomap::GeoMapState,
     ws: workspace::Workspace,
     relation: (Option<String>, Option<String>),
     places: places::PlacesState,
@@ -244,6 +257,7 @@ impl App {
             raw: None,
             show_raw: false,
             chart: charts::ChartState::default(),
+            geomap: geomap::GeoMapState::default(),
             ws: workspace::Workspace::default(),
             relation: (None, None),
             places: places::PlacesState::default(),
@@ -498,7 +512,7 @@ impl App {
                     item(ui, self, t.plural(), counts.get(&t).copied(), View::List(t), on);
                 }
                 group(ui, "DIAGRAMME");
-                for kind in [ChartKind::Ancestors, ChartKind::Descendants, ChartKind::Fan] {
+                for kind in ChartKind::ALL {
                     let on = matches!(&v, View::Chart(k, _) if *k == kind);
                     item(ui, self, kind.label(), None, View::Chart(kind, focus.clone().unwrap_or_default()), on);
                 }
@@ -897,7 +911,12 @@ impl App {
             }
             Action::Page(xref) => self.set_view(View::Record(xref)),
             Action::Select(xref) => {
-                if matches!(self.view, View::Workspace(_)) && self.ws.shows(&xref) {
+                // In a chart the person is shown next to it; the tree shows who is in it.
+                let here = match self.view {
+                    View::Workspace(_) => self.ws.shows(&xref),
+                    _ => self.has_details(),
+                };
+                if here {
                     self.ws.reset();
                     self.ws.selected = Some(xref.clone());
                     self.remember_person(&xref);
@@ -1183,8 +1202,8 @@ impl App {
             Ok((xref, open)) => {
                 let name = self.tree.as_ref().map(|t| t.person_name(&xref)).unwrap_or_default();
                 self.info(format!("{name} {}.", if existing.is_some() { "verknüpft" } else { "angelegt" }));
-                if matches!(self.view, View::Workspace(_)) {
-                    // Go on with the new person: its fields next to the tree.
+                if self.has_details() {
+                    // Go on with the new person: its fields next to the tree or the chart.
                     self.ws.reset();
                     if open {
                         self.set_view(View::Workspace(xref));
@@ -1237,6 +1256,28 @@ impl App {
                     "ancestors" => View::Chart(ChartKind::Ancestors, arg),
                     "descendants" => View::Chart(ChartKind::Descendants, arg),
                     "fan" => View::Chart(ChartKind::Fan, arg),
+                    "timefan" => {
+                        self.chart.time = true;
+                        View::Chart(ChartKind::Fan, arg)
+                    }
+                    "compact" => View::Chart(ChartKind::Compact, arg),
+                    "geomap" => {
+                        self.geomap.all = false;
+                        View::Chart(ChartKind::GeoMap, arg)
+                    }
+                    "geomap-all" => {
+                        self.geomap.all = true;
+                        View::Chart(ChartKind::GeoMap, arg)
+                    }
+                    // "year:1850" sets the year of the GeoMap, "play:" starts it.
+                    "year" => {
+                        self.geomap.t = arg.parse().unwrap_or(self.geomap.t);
+                        return;
+                    }
+                    "play" => {
+                        self.geomap.playing = !self.geomap.playing;
+                        return;
+                    }
                     "relation" => {
                         if let Some((a, b)) = arg.split_once(':') {
                             self.relation = (Some(a.to_string()), Some(b.to_string()));

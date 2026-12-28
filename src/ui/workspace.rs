@@ -716,10 +716,44 @@ fn date_and_place(ui: &mut egui::Ui, env: &mut Env<'_>, record: &str, group: Gro
 impl App {
     /// The person whose fields the workspace shows.
     pub fn shown_person(&self) -> Option<&str> {
+        if !self.has_details() {
+            return None;
+        }
+        self.ws.selected.as_deref().or(self.view_person()).filter(|x| !x.is_empty())
+    }
+
+    /// Whether the view has the column with the fields of a person on the right: the tree
+    /// and every chart.
+    pub(super) fn has_details(&self) -> bool {
+        matches!(self.view, View::Workspace(_) | View::Chart(..) | View::Relation)
+    }
+
+    /// The person the view is about (the middle of the tree, the root of a chart).
+    pub(super) fn view_person(&self) -> Option<&str> {
         match &self.view {
-            View::Workspace(centre) => self.ws.selected.as_deref().or(Some(centre.as_str())).filter(|x| !x.is_empty()),
+            View::Workspace(x) | View::Chart(_, x) => Some(x.as_str()),
+            View::Relation => self.relation.0.as_deref(),
             _ => None,
         }
+    }
+
+    /// The view on the left, the fields of the chosen person in a column of fixed width on
+    /// the right.
+    pub(super) fn with_details(&mut self, ui: &mut egui::Ui, left: impl FnOnce(&mut App, &mut egui::Ui)) {
+        let centre = self.view_person().filter(|x| self.tree.as_ref().is_some_and(|t| t.person(x).is_some())).map(str::to_string);
+        let all = ui.available_rect_before_wrap();
+        let split = (all.right() - PANEL_W).max(all.left() + 200.0);
+        let (left_rect, right_rect) = (Rect::from_min_max(all.min, pos2(split - 10.0, all.bottom())), Rect::from_min_max(pos2(split, all.top()), all.max));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(left_rect), |ui| {
+            ui.set_clip_rect(left_rect.intersect(ui.clip_rect()));
+            left(self, ui);
+        });
+        ui.painter().vline(split - 5.0, all.y_range(), ui.visuals().widgets.noninteractive.bg_stroke);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(right_rect), |ui| {
+            ui.set_clip_rect(right_rect.intersect(ui.clip_rect()));
+            self.entry_panel(ui, centre.as_deref());
+        });
+        ui.advance_cursor_after_rect(all);
     }
 
     fn prefilled(&self, target: &PersonTarget) -> NewPerson {
@@ -759,7 +793,7 @@ impl App {
     /// Starts entering a new person: in the workspace next to the tree, elsewhere as a dialog.
     pub(super) fn start_person(&mut self, target: PersonTarget) {
         let new = self.prefilled(&target);
-        if matches!(self.view, View::Workspace(_)) {
+        if self.has_details() {
             self.ws.draft = Some(Draft::new(target, new));
             self.ws.focus = Some(draft_id("given"));
         } else {
@@ -896,20 +930,10 @@ impl App {
 
     pub(super) fn workspace_view(&mut self, ui: &mut egui::Ui, centre: &str) {
         let centre = self.tree.as_ref().and_then(|t| t.person(centre)).map(|_| centre.to_string());
-        // Tree on the left, the fields in a column of fixed width on the right.
-        let all = ui.available_rect_before_wrap();
-        let split = (all.right() - PANEL_W).max(all.left() + 200.0);
-        let (left, right) = (Rect::from_min_max(all.min, pos2(split - 10.0, all.bottom())), Rect::from_min_max(pos2(split, all.top()), all.max));
-        ui.scope_builder(egui::UiBuilder::new().max_rect(left), |ui| {
-            self.tree_toolbar(ui);
-            self.tree_canvas(ui, centre.as_deref());
+        self.with_details(ui, |app, ui| {
+            app.tree_toolbar(ui);
+            app.tree_canvas(ui, centre.as_deref());
         });
-        ui.painter().vline(split - 5.0, all.y_range(), ui.visuals().widgets.noninteractive.bg_stroke);
-        ui.scope_builder(egui::UiBuilder::new().max_rect(right), |ui| {
-            ui.set_clip_rect(right.intersect(ui.clip_rect()));
-            self.entry_panel(ui, centre.as_deref());
-        });
-        ui.advance_cursor_after_rect(all);
     }
 
     fn tree_toolbar(&mut self, ui: &mut egui::Ui) {
@@ -1096,7 +1120,7 @@ impl App {
                             actions.push(Action::Page(xref.clone()));
                         }
                         ui.separator();
-                        for kind in [ChartKind::Ancestors, ChartKind::Descendants, ChartKind::Fan] {
+                        for kind in ChartKind::ALL {
                             if ui.button(kind.label()).clicked() {
                                 actions.push(Action::Go(View::Chart(kind, xref.clone())));
                             }
@@ -1283,6 +1307,12 @@ impl App {
         let Some(tree) = &self.tree else { return };
         let ws = &mut self.ws;
         let Some(xref) = ws.selected.clone().filter(|s| tree.person(s).is_some()).or_else(|| centre.map(str::to_string)) else {
+            if tree.count(RecordType::Individual) > 0 {
+                ui.label(RichText::new("Niemand gewählt").font(style::semibold(16.0)));
+                ui.add_space(4.0);
+                ui.label("Ein Klick auf eine Person im Diagramm zeigt hier ihre Angaben.");
+                return;
+            }
             ui.label(RichText::new("Noch niemand im Stammbaum").font(style::semibold(16.0)));
             ui.add_space(4.0);
             ui.label("Mit einem Klick auf das leere Kästchen legst du die erste Person an. Danach wachsen von ihr aus Eltern, Partner und Kinder.");
@@ -1313,8 +1343,25 @@ impl App {
             ui.label(RichText::new(tree.lifespan(&xref)).weak());
         });
         ui.horizontal(|ui| {
-            if ui.add_enabled(centre != Some(xref.as_str()), egui::Button::new("In die Mitte")).on_hover_text("Den Stammbaum um diese Person zeigen").clicked() {
-                env.actions.push(Action::Go(View::Workspace(xref.clone())));
+            match &self.view {
+                View::Chart(kind, _) => {
+                    if ui.add_enabled(centre != Some(xref.as_str()), egui::Button::new("Als Ausgangsperson")).on_hover_text("Das Diagramm von dieser Person aus zeigen").clicked() {
+                        env.actions.push(Action::Go(View::Chart(*kind, xref.clone())));
+                    }
+                    if ui.button("Im Stammbaum").on_hover_text("Diese Person im Stammbaum zeigen").clicked() {
+                        env.actions.push(Action::Go(View::Workspace(xref.clone())));
+                    }
+                }
+                View::Relation => {
+                    if ui.button("Im Stammbaum").on_hover_text("Diese Person im Stammbaum zeigen").clicked() {
+                        env.actions.push(Action::Go(View::Workspace(xref.clone())));
+                    }
+                }
+                _ => {
+                    if ui.add_enabled(centre != Some(xref.as_str()), egui::Button::new("In die Mitte")).on_hover_text("Den Stammbaum um diese Person zeigen").clicked() {
+                        env.actions.push(Action::Go(View::Workspace(xref.clone())));
+                    }
+                }
             }
             if ui.button("Alle Angaben").on_hover_text("Die ganze Seite der Person: jede Zeile, Notizen, Medien, Löschen").clicked() {
                 env.actions.push(Action::Page(xref.clone()));

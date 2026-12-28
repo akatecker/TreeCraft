@@ -18,19 +18,27 @@ pub struct ChartState {
     pub descendants: usize,
     pub fan: usize,
     pub spread: f32,
+    /// The fan with time as the radius.
+    pub time: bool,
+    /// Circles of the years in the time fan.
+    pub rings: bool,
     zoom: f32,
     offset: Vec2,
     fit: bool,
     /// 0 = as large as the chart, else an entry of `chart::PAPER`.
     pub paper: usize,
     key: String,
+    /// Where the corner of the scene was drawn last.
+    origin: Pos2,
 }
 
 impl Default for ChartState {
     fn default() -> Self {
-        ChartState { ancestors: 5, descendants: 4, fan: 5, spread: 240.0, zoom: 1.0, offset: Vec2::ZERO, fit: true, paper: 0, key: String::new() }
+        ChartState { ancestors: 5, descendants: 4, fan: 5, spread: 240.0, time: false, rings: true, zoom: 1.0, offset: Vec2::ZERO, fit: true, paper: 0, key: String::new(), origin: Pos2::ZERO }
     }
 }
+
+pub(super) const CHART_HINT: &str = "Klick zeigt die Person rechts · Doppelklick macht sie zur Ausgangsperson · Ziehen verschiebt · ⌘ + Scrollen oder Zwei-Finger-Zoom vergrößert";
 
 fn c32(c: chart::Rgb) -> Color32 {
     Color32::from_rgb(c.0, c.1, c.2)
@@ -85,10 +93,21 @@ fn export_buttons(state: &mut ChartState, actions: &mut Vec<Action>, ui: &mut eg
     }
 }
 
+/// How a person in a chart was clicked.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Click {
+    /// Shows the person in the column on the right.
+    Primary,
+    /// Makes the person the root of the chart.
+    Double,
+    Secondary,
+}
+
 impl App {
     /// Draws the scene and handles moving, zooming and clicks. Returns the clicked link and
-    /// whether it was the secondary button.
-    fn canvas(&mut self, ui: &mut egui::Ui, key: &str) -> Option<(String, bool)> {
+    /// how it was clicked.
+    pub(super) fn canvas(&mut self, ui: &mut egui::Ui, key: &str) -> Option<(String, Click)> {
+        let selected = self.shown_person().map(str::to_string);
         let Some((_, scene)) = &self.cache.scene else { return None };
         let state = &mut self.chart;
         let (response, painter) = ui.allocate_painter(ui.available_size(), Sense::click_and_drag());
@@ -119,6 +138,7 @@ impl App {
             }
         }
         let (zoom, origin) = (state.zoom, rect.min + state.offset);
+        state.origin = origin;
         let at = |x: f32, y: f32| Pos2::new(origin.x + x * zoom, origin.y + y * zoom);
         let visible = rect.expand(40.0);
         for item in &scene.items {
@@ -206,6 +226,32 @@ impl App {
                 }
             }
         }
+        // The person whose fields are shown next to the chart.
+        if let Some(selected) = &selected {
+            let mark = Stroke::new(2.4, ui.visuals().selection.bg_fill);
+            for item in &scene.items {
+                match item {
+                    Item::Rect { x, y, w, h, link: Some(link), .. } if link == selected => {
+                        painter.rect_stroke(egui::Rect::from_min_max(at(*x, *y), at(x + w, y + h)).expand(1.5), 5.0 * zoom, mark, egui::StrokeKind::Outside);
+                    }
+                    Item::Circle { cx, cy, r, link: Some(link), .. } if link == selected => {
+                        painter.circle_stroke(at(*cx, *cy), r * zoom + 2.0, mark);
+                    }
+                    Item::Wedge { cx, cy, r0, r1, a0, a1, link: Some(link), .. } if link == selected => {
+                        let centre = at(*cx, *cy);
+                        if a1 - a0 >= std::f32::consts::TAU - 0.001 {
+                            painter.circle_stroke(centre, r1 * zoom, mark);
+                            continue;
+                        }
+                        let mut outline: Vec<Pos2> = chart::arc(0.0, 0.0, r1 * zoom, *a0, *a1).into_iter().map(|p| centre + Vec2::new(p.0, p.1)).collect();
+                        outline.extend(chart::arc(0.0, 0.0, r0 * zoom, *a1, *a0).into_iter().map(|p| centre + Vec2::new(p.0, p.1)));
+                        outline.push(outline[0]);
+                        painter.line(outline, mark);
+                    }
+                    _ => {}
+                }
+            }
+        }
         let pointer = response.hover_pos().or(response.interact_pointer_pos());
         let target = pointer.and_then(|p| {
             let s = (p - origin) / zoom;
@@ -219,10 +265,36 @@ impl App {
             }
         }
         match target {
-            Some(link) if response.clicked() => Some((link, false)),
-            Some(link) if response.secondary_clicked() => Some((link, true)),
+            Some(link) if response.double_clicked() => Some((link, Click::Double)),
+            Some(link) if response.clicked() => Some((link, Click::Primary)),
+            Some(link) if response.secondary_clicked() => Some((link, Click::Secondary)),
             _ => None,
         }
+    }
+
+    /// Where a person of the chart is in the window (the middle of its box, circle or
+    /// segment), for tests that click on it.
+    pub fn chart_point(&self, xref: &str) -> Option<Pos2> {
+        let (_, scene) = self.cache.scene.as_ref()?;
+        let (zoom, origin) = (self.chart.zoom, self.chart.origin);
+        scene.items.iter().find_map(|item| match item {
+            Item::Rect { x, y, w, h, link: Some(link), .. } if link == xref => Some((x + w / 2.0, y + h / 2.0)),
+            Item::Circle { cx, cy, link: Some(link), .. } if link == xref => Some((*cx, *cy)),
+            Item::Wedge { cx, cy, r0, r1, a0, a1, link: Some(link), .. } if link == xref => {
+                let (r, a) = ((r0 + r1) / 2.0, (a0 + a1) / 2.0);
+                Some((cx + r * a.cos(), cy + r * a.sin()))
+            }
+            _ => None,
+        }).map(|(x, y)| Pos2::new(origin.x + x * zoom, origin.y + y * zoom))
+    }
+
+    /// What a click on a person in a chart does: show it next to the chart, or start the
+    /// chart from it.
+    pub(super) fn chart_click(&mut self, kind: ChartKind, link: String, click: Click) {
+        self.actions.push(match click {
+            Click::Primary => Action::Select(link),
+            Click::Double | Click::Secondary => Action::Go(View::Chart(kind, link)),
+        });
     }
 
     pub(super) fn chart_view(&mut self, ui: &mut egui::Ui, kind: ChartKind, xref: &str) {
@@ -231,19 +303,44 @@ impl App {
             ui.label("Diese Person gibt es nicht mehr.");
             return;
         }
-        ui.horizontal(|ui| {
+        self.with_details(ui, |app, ui| match kind {
+            ChartKind::GeoMap => app.geomap_sheet(ui, xref),
+            _ => app.chart_sheet(ui, kind, xref),
+        });
+    }
+
+    /// The chart itself with its settings.
+    fn chart_sheet(&mut self, ui: &mut egui::Ui, kind: ChartKind, xref: &str) {
+        let Some(tree) = &self.tree else { return };
+        ui.horizontal_wrapped(|ui| {
             widgets::person_line(ui, tree, xref, &mut self.actions);
             if ui.button("Person wählen …").clicked() {
                 self.actions.push(Action::Pick { rtype: RecordType::Individual, target: PickTarget::ChartRoot });
             }
             ui.separator();
-            ui.label("Generationen");
-            let (value, max) = match kind {
-                ChartKind::Ancestors => (&mut self.chart.ancestors, 12),
-                ChartKind::Descendants => (&mut self.chart.descendants, 12),
-                ChartKind::Fan => (&mut self.chart.fan, 9),
+            if kind == ChartKind::Fan {
+                ui.selectable_value(&mut self.chart.time, false, "Fächer").on_hover_text("Jede Generation ist ein Ring gleicher Breite.");
+                ui.selectable_value(&mut self.chart.time, true, "Zeitfächer").on_hover_text("Die Zeit ist der Radius: Der äußere Rand jeder Person liegt beim Jahr ihrer Geburt – je früher, desto weiter außen. Gestrichelt, wo das Datum nur ungefähr bekannt oder geschätzt ist.");
+                ui.separator();
+            }
+            let generations = match kind {
+                ChartKind::Ancestors => Some((&mut self.chart.ancestors, 12)),
+                ChartKind::Descendants => Some((&mut self.chart.descendants, 12)),
+                ChartKind::Fan => Some((&mut self.chart.fan, if self.chart.time { 10 } else { 9 })),
+                ChartKind::Compact | ChartKind::GeoMap => None,
             };
-            ui.add(egui::DragValue::new(value).range(2..=max));
+            match generations {
+                Some((value, max)) => {
+                    ui.label("Generationen");
+                    ui.add(egui::DragValue::new(value).range(2..=max));
+                }
+                None => {
+                    ui.label(RichText::new("5 Generationen").weak());
+                }
+            }
+            if kind == ChartKind::Fan && self.chart.time {
+                ui.checkbox(&mut self.chart.rings, "Jahresringe");
+            }
             if kind == ChartKind::Fan {
                 egui::ComboBox::from_id_salt("spread").selected_text(format!("{:.0}°", self.chart.spread)).width(70.0).show_ui(ui, |ui| {
                     for spread in [180.0, 210.0, 240.0, 270.0, 300.0, 360.0] {
@@ -260,29 +357,36 @@ impl App {
             ChartKind::Ancestors => self.chart.ancestors,
             ChartKind::Descendants => self.chart.descendants,
             ChartKind::Fan => self.chart.fan,
+            ChartKind::Compact | ChartKind::GeoMap => 5,
         };
-        let key = format!("{kind:?}|{xref}|{generations}|{}", self.chart.spread);
+        let key = format!("{kind:?}|{xref}|{generations}|{}|{}|{}", self.chart.spread, self.chart.time, self.chart.rings);
         if self.cache.scene.as_ref().is_none_or(|s| s.0 != key) {
             let scene = match kind {
                 ChartKind::Ancestors => chart::ancestors(tree, xref, generations),
                 ChartKind::Descendants => chart::descendants(tree, xref, generations),
+                ChartKind::Fan if self.chart.time => chart::time_fan(tree, xref, generations, self.chart.spread, self.chart.rings),
                 ChartKind::Fan => chart::fan(tree, xref, generations, self.chart.spread),
+                ChartKind::Compact | ChartKind::GeoMap => chart::compact(tree, xref),
             };
             self.cache.scene = Some((key.clone(), scene));
         }
-        ui.label(RichText::new("Klick öffnet die Person · Rechtsklick macht sie zur Ausgangsperson · Ziehen verschiebt · ⌘ + Scrollen oder Zwei-Finger-Zoom vergrößert").small().weak());
-        if let Some((link, secondary)) = self.canvas(ui, &key) {
-            self.actions.push(Action::Go(if secondary { View::Chart(kind, link) } else { View::Record(link) }));
+        ui.label(RichText::new(CHART_HINT).small().weak());
+        if let Some((link, click)) = self.canvas(ui, &key) {
+            self.chart_click(kind, link, click);
         }
     }
 
     pub(super) fn relation_view(&mut self, ui: &mut egui::Ui) {
+        self.with_details(ui, |app, ui| app.relation_sheet(ui));
+    }
+
+    fn relation_sheet(&mut self, ui: &mut egui::Ui) {
         let Some(tree) = &self.tree else { return };
         let (a, b) = self.relation.clone();
         let a = a.filter(|x| tree.person(x).is_some());
         let b = b.filter(|x| tree.person(x).is_some());
         let mut swap = false;
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             for (label, person, target) in [("Von", &a, PickTarget::RelationA), ("zu", &b, PickTarget::RelationB)] {
                 ui.label(RichText::new(label).weak());
                 match person {
@@ -335,8 +439,8 @@ impl App {
         ui.add_space(4.0);
         ui.label(RichText::new(&scene.title).font(style::semibold(16.0)));
         ui.add_space(4.0);
-        if let Some((link, _)) = self.canvas(ui, &key) {
-            self.actions.push(Action::Go(View::Record(link)));
+        if let Some((link, click)) = self.canvas(ui, &key) {
+            self.actions.push(if click == Click::Primary { Action::Select(link) } else { Action::Go(View::Workspace(link)) });
         }
     }
 

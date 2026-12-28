@@ -118,6 +118,9 @@ mod tests {
             ("ahnen", chart::ancestors(&tree, "I30", 6)),
             ("nachkommen", chart::descendants(&tree, "I1", 9)),
             ("faecher", chart::fan(&tree, "I30", 7, 240.0)),
+            ("zeitfaecher", chart::time_fan(&tree, "I30", 7, 210.0, true)),
+            ("zeitfaecher-rund", chart::time_fan(&tree, "I30", 5, 360.0, true)),
+            ("kompakt", chart::compact(&tree, "I30")),
             ("verwandtschaft", chart::relationship(&tree, &path)),
         ] {
             let pdf_bytes = pdf(&scene, Some((297.0, 210.0))).unwrap();
