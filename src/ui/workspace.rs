@@ -540,6 +540,8 @@ fn apply_person(node: &mut Node, orig: &Fields, now: &Fields, sticky: Option<&st
 pub struct Draft {
     pub target: PersonTarget,
     pub new: NewPerson,
+    /// What the form started with; anything else was typed.
+    start: NewPerson,
     /// The sex was chosen by hand or follows from the relation; a guess must not change it.
     sex_fixed: bool,
 }
@@ -547,7 +549,13 @@ pub struct Draft {
 impl Draft {
     pub fn new(target: PersonTarget, new: NewPerson) -> Draft {
         let sex_fixed = new.sex != Sex::Unknown;
-        Draft { target, new, sex_fixed }
+        Draft { target, start: new.clone(), new, sex_fixed }
+    }
+
+    fn typed(&self) -> bool {
+        let texts = |n: &NewPerson| [&n.given, &n.surname, &n.birth_date, &n.birth_place, &n.death_date, &n.death_place].map(|t| t.trim().to_string());
+        let now = texts(&self.new);
+        now != texts(&self.start) && now.iter().any(|t| !t.is_empty())
     }
 }
 
@@ -573,6 +581,8 @@ pub struct Workspace {
     /// The view follows the tree (fits it) until the user moves or zooms it.
     auto: bool,
     fitted: Option<(Rect, Vec2)>,
+    /// The next fit shows everybody, however small the boxes get.
+    fit_all: bool,
     key: String,
     visible: Vec<String>,
     form: Option<Form>,
@@ -611,6 +621,7 @@ impl Default for Workspace {
             offset: Vec2::ZERO,
             auto: true,
             fitted: None,
+            fit_all: false,
             key: String::new(),
             visible: Vec::new(),
             form: None,
@@ -639,6 +650,12 @@ impl Workspace {
         self.focus = None;
         self.open_citation = None;
         self.raw_record = None;
+    }
+
+    /// The tree is fitted again to its part of the window.
+    pub fn refit(&mut self) {
+        self.auto = true;
+        self.fitted = None;
     }
 
     /// Remembers a source that was cited, to offer it first next time.
@@ -1023,6 +1040,28 @@ impl App {
         self.ws.window_active = active;
     }
 
+    /// Somebody who was typed but not created yet: how to call them, and what creates them.
+    pub(super) fn half_entered(&self) -> Option<(String, Action)> {
+        if let Some(draft) = self.ws.draft.as_ref().filter(|d| d.typed()) {
+            return Some((draft.new.display(), Action::AddPerson { target: draft.target.clone(), new: Some(draft.new.clone()), existing: None }));
+        }
+        let anchor = self.ws.form.as_ref()?.xref.clone();
+        let (family, row) = self.ws.child_rows.iter().find(|(_, r)| !r.given.trim().is_empty() || !r.date.trim().is_empty())?;
+        let name = if row.given.trim().is_empty() { "Das neue Kind".to_string() } else { row.given.trim().to_string() };
+        Some((name, Action::AddChild { anchor, family: (!family.is_empty()).then(|| family.clone()) }))
+    }
+
+    /// Whether an action would throw away what is typed into the form of a new person.
+    pub(super) fn drops_entry(&self, action: &Action) -> bool {
+        match action {
+            Action::Go(view) => *view != self.view,
+            Action::Select(xref) => self.ws.draft.is_some() || self.shown_person() != Some(xref.as_str()),
+            Action::PersonDialog(target) => self.ws.draft.as_ref().is_none_or(|d| d.target != *target),
+            Action::Page(_) | Action::EditRaw(_) | Action::Back | Action::Forward | Action::OpenTree(_) | Action::Quit | Action::Delete(_) | Action::LoadDemo | Action::NewTree | Action::Import(_) | Action::LeaveEntry => true,
+            _ => false,
+        }
+    }
+
     pub(super) fn flush_form(&mut self) {
         let Some(form) = &mut self.ws.form else { return };
         if !form.dirty() {
@@ -1175,6 +1214,7 @@ impl App {
             ui.with_layout(UiLayout::right_to_left(Align::Center), |ui| {
                 if ui.button("Einpassen").on_hover_text("Den ganzen Ausschnitt zeigen").clicked() {
                     ws.auto = true;
+                    ws.fit_all = true;
                     ws.fitted = None;
                 }
                 if ui.button("+").on_hover_text("Vergrößern").clicked() {
@@ -1215,16 +1255,17 @@ impl App {
             }
             ws.key = key;
             ws.auto = true;
+            ws.fit_all = false;
         }
         if ws.auto && rect.width() > 40.0 && ws.fitted != Some((bounds, rect.size())) {
             ws.fitted = Some((bounds, rect.size()));
             let room = rect.size() - vec2(36.0, 36.0);
             // Brothers and sisters are in the picture as long as the boxes stay easy to read.
             let wide = layout.bounds_with_siblings();
-            if (room.x / wide.width()).min(room.y / wide.height()) >= 0.72 {
+            if ws.fit_all || (room.x / wide.width()).min(room.y / wide.height()) >= 0.72 {
                 bounds = wide;
             }
-            ws.zoom = (room.x / bounds.width()).min(room.y / bounds.height()).clamp(0.55, 1.0);
+            ws.zoom = (room.x / bounds.width()).min(room.y / bounds.height()).clamp(if ws.fit_all { 0.05 } else { 0.55 }, 1.0);
             let size = bounds.size() * ws.zoom;
             ws.offset = rect.size() / 2.0 - bounds.center().to_vec2() * ws.zoom;
             // A tree too large for the window keeps the person in the middle in view.
@@ -1524,8 +1565,12 @@ impl App {
             if ui.button(RichText::new("Anlegen").strong()).on_hover_text("Eingabetaste").clicked() || enter {
                 actions.push(Action::AddPerson { target: draft.target.clone(), new: Some(new.clone()), existing: None });
             }
-            if ui.button("Abbrechen").on_hover_text("Esc").clicked() || escape {
+            if ui.button("Abbrechen").on_hover_text("Niemanden anlegen (Esc)").clicked() {
                 close = true;
+            }
+            // Escape may be meant for a list or a menu: it asks if something was typed.
+            if escape {
+                actions.push(Action::LeaveEntry);
             }
         });
         if draft.target != PersonTarget::Standalone {

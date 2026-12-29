@@ -104,7 +104,7 @@ pub struct NewPerson {
 }
 
 impl NewPerson {
-    fn display(&self) -> String {
+    pub fn display(&self) -> String {
         let name = format!("{} {}", self.given.trim(), self.surname.trim());
         if name.trim().is_empty() { crate::model::UNKNOWN_NAME.to_string() } else { name.trim().to_string() }
     }

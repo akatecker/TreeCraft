@@ -123,6 +123,9 @@ pub enum Action {
     Uncite { record: String, tag: String, nth: usize, citation: usize },
     /// The source of the person being entered.
     DraftSource(String),
+    /// Closes the form of a new person (asks if something was typed).
+    LeaveEntry,
+    DropEntry,
     /// Shows or folds away the column with the fields of a person.
     FoldDetails(bool),
     /// Opens the page of a record with its GEDCOM text for editing.
@@ -176,6 +179,8 @@ pub enum Dialog {
     Confirm { title: String, text: String, button: String, then: Option<Box<Action>> },
     /// The record being edited has changes; `then` is what the user wanted to do.
     Unsaved { then: Option<Box<Action>> },
+    /// Somebody was typed but not created; `create` does that, `then` is what the user wanted.
+    HalfEntered { name: String, create: Option<Box<Action>>, then: Option<Box<Action>> },
     Person { target: PersonTarget, new: NewPerson },
     Pick { rtype: RecordType, target: PickTarget, filter: String },
     Rename { id: i64, name: String, title: String },
@@ -249,6 +254,8 @@ pub struct App {
     calendar: reports::CalendarState,
     checks: reports::ChecksState,
     changes_selected: Option<i64>,
+    /// The window may close: nothing is open any more, or the user said so.
+    closing: bool,
     now: f64,
     script: Option<script::Script>,
     script_requests: Vec<script::Request>,
@@ -291,6 +298,7 @@ impl App {
             calendar: reports::CalendarState { year, month, living_only: false },
             checks: reports::ChecksState::default(),
             changes_selected: None,
+            closing: false,
             now: 0.0,
             script: script::Script::from_env(),
             script_requests: Vec::new(),
@@ -444,6 +452,11 @@ impl App {
     pub fn frame(&mut self, ui: &mut egui::Ui) {
         self.now = ui.input(|i| i.time);
         self.flush_when_window_is_left(ui.ctx());
+        // Closing the window asks like every other way out if something is not saved.
+        if ui.input(|i| i.viewport().close_requested()) && !self.closing && (self.has_unsaved() || self.half_entered().is_some()) {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.actions.push(Action::Quit);
+        }
         self.refresh_cache();
         self.shortcuts(ui.ctx());
         egui::Panel::left("nav").exact_size(196.0).resizable(false).show(ui, |ui| self.sidebar(ui));
@@ -707,6 +720,28 @@ impl App {
                     }
                 });
             }
+            Dialog::HalfEntered { name, create, then } => {
+                ui.set_width(420.0);
+                ui.label(RichText::new("Person anlegen?").font(style::semibold(16.0)));
+                ui.add_space(6.0);
+                ui.label(format!("{name} ist noch nicht angelegt."));
+                ui.add_space(10.0);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("Anlegen").clicked() {
+                        self.actions.extend(create.take().map(|a| *a));
+                        self.actions.extend(then.take().map(|a| *a));
+                        keep = false;
+                    }
+                    if ui.button("Verwerfen").clicked() {
+                        self.actions.push(Action::DropEntry);
+                        self.actions.extend(then.take().map(|a| *a));
+                        keep = false;
+                    }
+                    if ui.button("Weiter eingeben").clicked() {
+                        keep = false;
+                    }
+                });
+            }
             Dialog::Person { target, new } => keep = self.person_dialog(ui, target, new),
             Dialog::Pick { rtype, target, filter } => keep = self.pick_dialog(ui, *rtype, target, filter),
             Dialog::Rename { id, name, title } => {
@@ -926,7 +961,15 @@ impl App {
             self.dialog = Some(Dialog::Unsaved { then: Some(Box::new(action)) });
             return;
         }
+        if self.drops_entry(&action) {
+            if let Some((name, create)) = self.half_entered() {
+                self.dialog = Some(Dialog::HalfEntered { name, create: Some(Box::new(create)), then: Some(Box::new(action)) });
+                return;
+            }
+        }
         match action {
+            Action::LeaveEntry => self.ws.draft = None,
+            Action::DropEntry => self.ws.reset(),
             Action::Go(view) => {
                 let view = match view {
                     // Persons live in the workspace; their own page is one click further.
@@ -981,6 +1024,7 @@ impl App {
             }
             Action::FoldDetails(folded) => {
                 self.ws.folded = folded;
+                self.refit();
                 let _ = self.store.set_setting("details_folded", if folded { "1" } else { "0" });
             }
             Action::EditRaw(xref) => {
@@ -1226,7 +1270,10 @@ impl App {
             Action::Confirm { title, text, button, then } => self.dialog = Some(Dialog::Confirm { title, text, button, then: Some(then) }),
             Action::Info(text) => self.info(text),
             Action::Error(text) => self.error(text),
-            Action::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Action::Quit => {
+                self.closing = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
         }
     }
 
@@ -1284,7 +1331,10 @@ impl App {
     fn script_request(&mut self, ctx: &egui::Context, request: script::Request) {
         use script::Request;
         match request {
-            Request::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Request::Quit => {
+                self.closing = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
             Request::Shot(path) => ctx.request_screenshot(move |img| script::save_png(&path, &img)),
             Request::Tree(name) => {
                 if let Some(id) = self.trees.iter().find(|t| t.name == name || t.title == name).map(|t| t.id) {

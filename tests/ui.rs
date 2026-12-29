@@ -1025,3 +1025,64 @@ fn arrows_stand_where_the_ancestors_go_on() {
         click(&mut harness, "◀");
     }
 }
+
+#[test]
+fn somebody_half_entered_is_not_lost_without_a_question() {
+    let mut harness = harness();
+    open_person(&mut harness, "Baumgartner, Karl");
+    let person = |harness: &mut Ui<'_>, label: &str| {
+        harness.get_by_role_and_label(egui::accesskit::Role::Button, label).click();
+        harness.run_steps(4);
+    };
+    // An untouched form may go without a word.
+    click(&mut harness, "+ Kind von Karl Baumgartner");
+    person(&mut harness, "Rosalia Nagy 1855–1930");
+    assert_eq!(app(&harness).tree.as_ref().unwrap().person_name(app(&harness).shown_person().unwrap()), "Rosalia Nagy");
+    // With a name in it the program asks; going on typing is possible.
+    person(&mut harness, "Karl Baumgartner 1850–1921");
+    click(&mut harness, "+ Kind von Karl Baumgartner");
+    harness.event(egui::Event::Text("Theodor".into()));
+    harness.run_steps(3);
+    person(&mut harness, "Rosalia Nagy 1855–1930");
+    assert!(harness.query_by_label_contains("Theodor Baumgartner ist noch nicht angelegt").is_some());
+    shot(&mut harness, "79-angefangene-person");
+    click(&mut harness, "Weiter eingeben");
+    assert_eq!(harness.get_by_role_and_label(INPUT, "Vornamen").value().as_deref(), Some("Theodor"));
+    // Created on the way out: the next view comes after that.
+    harness.get_all_by_label("Quellen  ·  3").next().unwrap().click();
+    harness.run_steps(4);
+    harness.get_all_by_label("Anlegen").last().unwrap().click();
+    harness.run_steps(6);
+    assert!(export_text(&harness).contains("1 NAME Theodor /Baumgartner/\n"));
+    assert_eq!(app(&harness).title(), "Quellen");
+    click(&mut harness, "Rückgängig");
+    assert_eq!(exported(&harness), DEMO_GEDCOM);
+    // The row for one more child is treated the same way.
+    click(&mut harness, "Personen  ·  33");
+    click(&mut harness, "Baumgartner, Karl");
+    type_into(&mut harness, "Neues Kind: Vornamen", "Emil");
+    person(&mut harness, "Rosalia Nagy 1855–1930");
+    assert!(harness.query_by_label_contains("Emil ist noch nicht angelegt").is_some());
+    click(&mut harness, "Verwerfen");
+    assert_eq!(app(&harness).tree.as_ref().unwrap().person_name(app(&harness).shown_person().unwrap()), "Rosalia Nagy");
+    assert_eq!(exported(&harness), DEMO_GEDCOM);
+}
+
+#[test]
+fn fitting_shows_everybody_of_a_large_family() {
+    let mut text = "0 HEAD\n1 CHAR UTF-8\n0 @V@ INDI\n1 NAME Vater /Muster/\n1 SEX M\n1 FAMS @F@\n".to_string();
+    for i in 1..=14 { text += &format!("0 @K{i}@ INDI\n1 NAME Kind{i} /Muster/\n1 FAMC @F@\n"); }
+    text += "0 @F@ FAM\n1 HUSB @V@\n";
+    for i in 1..=14 { text += &format!("1 CHIL @K{i}@\n"); }
+    text += "0 TRLR\n";
+    let store = Store::open_in_memory().unwrap();
+    let id = store.import("t", "T", text.as_bytes(), "").unwrap().tree_id;
+    store.set_setting(&format!("focus_{id}"), "K14").unwrap();
+    let mut harness = harness_with(store);
+    assert_eq!(app(&harness).shown_person(), Some("K14"));
+    click(&mut harness, "Einpassen");
+    shot(&mut harness, "80-grosse-familie");
+    for i in 1..=14 {
+        assert!(harness.query_by_role_and_label(egui::accesskit::Role::Button, &format!("Kind{i} Muster")).is_some(), "Kind{i} is in the picture");
+    }
+}

@@ -287,6 +287,12 @@ impl App {
         }
     }
 
+    /// The chart is fitted again to its part of the window.
+    pub(super) fn refit(&mut self) {
+        self.chart.fit = true;
+        self.ws.refit();
+    }
+
     /// Where a person of the chart is in the window (the middle of its box, circle or
     /// segment), for tests that click on it.
     pub fn chart_point(&self, xref: &str) -> Option<Pos2> {
