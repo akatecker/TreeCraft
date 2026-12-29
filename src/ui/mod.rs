@@ -15,7 +15,7 @@ mod map;
 mod places;
 mod prints;
 use crate::i18n::{Lang, tn, t, tf};
-pub use prints::PrintKind;
+pub use prints::{PrintKind, paper_size};
 mod record;
 mod reports;
 pub mod script;
@@ -181,6 +181,8 @@ pub enum Action {
     ExportPlacesDialog,
     ExportChart(charts::Format),
     ExportPrint(PrintKind, charts::Format),
+    /// Opens the print dialog for the chart or report that is shown.
+    PrintSheet,
     Confirm { title: String, text: String, button: String, then: Box<Action> },
     Info(String),
     Error(String),
@@ -1477,6 +1479,7 @@ impl App {
             }
             Action::ExportChart(format) => self.export_chart(format),
             Action::ExportPrint(kind, format) => self.export_print(kind, format),
+            Action::PrintSheet => self.print_sheet(),
             Action::Confirm { title, text, button, then } => self.dialog = Some(Dialog::Confirm { title, text, button, then: Some(then) }),
             Action::Info(text) => self.info(text),
             Action::Error(text) => self.error(text),
@@ -1636,6 +1639,10 @@ impl App {
                         if let Some(id) = self.tree.as_ref().map(|t| t.info.id) {
                             self.actions.push(Action::Export { tree: id, utf8: false, path: PathBuf::from(arg) });
                         }
+                        return;
+                    }
+                    "print" => {
+                        self.actions.push(Action::PrintSheet);
                         return;
                     }
                     "demo" => {

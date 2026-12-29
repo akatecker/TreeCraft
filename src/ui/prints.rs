@@ -175,6 +175,9 @@ impl App {
                     self.actions.push(Action::ExportPrint(kind, format));
                 }
             }
+            if ui.add_enabled(ready, egui::Button::new(t!("Drucken …"))).on_hover_text(crate::i18n::tr(HELP_PRINT)).on_disabled_hover_text(t!("Es gibt noch keine Zeichnung.")).clicked() {
+                self.actions.push(Action::PrintSheet);
+            }
             if let Some(Ok(svg)) = &state.svg {
                 if let Some((w, h)) = paper_size(svg) {
                     ui.label(RichText::new(tf!("Blatt {w:.0} × {h:.0} mm")).weak()).on_hover_text(t!("Das PDF hat genau diese Größe. Beim Drucken auf kleineres Papier „an Seite anpassen“ wählen."));
@@ -244,6 +247,30 @@ impl App {
         }
     }
 
+    /// What goes to the printer: the name of the job and the drawing of the chart or report
+    /// that is shown.
+    pub fn sheet_to_print(&self) -> Option<(String, String)> {
+        match &self.view {
+            View::Print(kind, root) => {
+                let Some(Ok(svg)) = &self.print.svg else { return None };
+                Some((format!("{} – {}", kind.label(), self.tree.as_ref()?.person_name(root)), svg.clone()))
+            }
+            _ => {
+                let (_, scene) = self.cache.scene.as_ref().filter(|(_, scene)| !scene.items.is_empty())?;
+                Some((scene.title.clone(), crate::chart::to_svg(scene, self.chart_page(scene), false, true)))
+            }
+        }
+    }
+
+    pub(super) fn print_sheet(&mut self) {
+        let Some((title, svg)) = self.sheet_to_print() else { return };
+        match crate::printing::print(&svg, &title) {
+            Ok(true) => self.info(t!("Druckauftrag abgeschickt.")),
+            Ok(false) => {}
+            Err(e) => self.error(tf!("Das Drucken hat nicht geklappt: {e}")),
+        }
+    }
+
     /// Writes the drawing that is shown.
     pub fn write_print(&self, format: Format, path: &std::path::Path) -> Result<(), String> {
         let svg = match &self.print.svg {
@@ -280,6 +307,7 @@ fn committed_text(ui: &mut egui::Ui, label: &str, draft: &mut String, value: &mu
     }
 }
 
+pub(super) const HELP_PRINT: &str = mark!("Öffnet das Druckfenster. Auf kleinerem Papier wird das ganze Blatt verkleinert gedruckt.");
 const HELP_FORMAT: &str = mark!("Die Größe des Blatts. Für einen Ausdruck auf A4 oder A3 dieselbe Größe wählen, sonst wird die Schrift klein.");
 const HELP_ORIENTATION: &str = mark!("Das Blatt quer oder hoch");
 const HELP_PAPER: &str = mark!("Der Hintergrund: Pergamentton oder weiß, wenn du auf getöntes Papier druckst");

@@ -9,6 +9,7 @@
 //!                   search:TEXT,
 //!                   compact:XREF, timefan:XREF, geomap:XREF, geomap-all:, lebenswelt:XREF,
 //!                   engraving:XREF, oldmap:XREF (the reports);
+//!                   print: (the print dialog for the chart or report that is shown)
 //!                   settings before a view: year:1880 and play: (GeoMap), age:30 and
 //!                   lwyear:1900 (Lebenswelt)
 //! - `tree:NAME`     open the tree with this name

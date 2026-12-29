@@ -48,7 +48,7 @@ Version 0.5.0 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-o
 - **Diagramme:** Ahnentafel, Kompakte Ahnentafel (fünf Generationen auf einem Blatt),
   Nachkommentafel, Fächer – wahlweise als **Zeitfächer** (die Zeit ist der Radius: je früher
   geboren, desto weiter außen) –, Verwandtschaft zwischen zwei Personen. Zum Verschieben und
-  Vergrößern, als PDF (auch auf A4 bis A0), PNG oder SVG. Rechts neben jedem Diagramm stehen
+  Vergrößern, als PDF (auch auf A4 bis A0), PNG oder SVG, oder direkt zum Drucker. Rechts neben jedem Diagramm stehen
   die Angaben der angeklickten Person zum Bearbeiten, wie im Stammbaum; ein Doppelklick
   macht sie zur Ausgangsperson. Pfeile an der Ausgangsperson führen zu Kindern, Partnern
   und Geschwistern (bei Nachkommen zu den Eltern), Pfeile am Rand zu weiteren Generationen;
@@ -207,6 +207,7 @@ Die Schritte stehen am Anfang von `src/ui/script.rs`.
 | `src/i18n.rs`, `macros/`, `assets/lang/` | Sprachen (siehe unten) |
 | `src/tags.rs` | Bezeichnungen und erlaubte Unterzeilen (aus webtrees) |
 | `src/checks.rs`, `stats.rs`, `relation.rs`, `places.rs` | Auswertungen |
+| `src/printing.rs` | Druckfenster von macOS und Windows |
 | `src/chart.rs`, `render.rs` | Diagramme zeichnen (auch Kompakte Ahnentafel, Zeitfächer), als SVG/PDF/PNG ausgeben |
 | `src/geomap.rs` | GeoMap: wer wann wo war, Wege, Kreise (ohne Oberfläche) |
 | `src/lebenswelt.rs`, `src/lebenswelt/` | Lebenswelt: Kreis, Erzählung, Lebenssituation, Zeitgeschehen |
@@ -289,7 +290,7 @@ Programm in einer Sprache, ohne die Einstellung zu ändern.
 - **Windows:** Die `.exe` ist nicht signiert; Windows warnt deshalb beim ersten Start
   („Weitere Informationen“ → „Trotzdem ausführen“). In der Eingabeaufforderung erscheint die
   Ausgabe der Befehlszeile nur, wenn sie weitergeleitet wird (`TreeCraft.exe tools | more`).
-- Kein Drucken direkt aus dem Programm: Diagramme als PDF sichern und von dort drucken.
+- **Drucken:** immer ein Blatt. Auf mehrere Blätter verteilt druckt es ein PDF-Programm.
 
 ## Lizenz und Herkunft
 

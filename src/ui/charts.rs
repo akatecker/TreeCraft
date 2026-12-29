@@ -94,6 +94,9 @@ pub(super) fn export_buttons(state: &mut ChartState, actions: &mut Vec<Action>, 
             actions.push(Action::ExportChart(format));
         }
     }
+    if ui.button(t!("Drucken …")).on_hover_text(crate::i18n::tr(super::prints::HELP_PRINT)).clicked() {
+        actions.push(Action::PrintSheet);
+    }
 }
 
 /// An arrow at a box of a chart that leads to more of the tree.
@@ -614,18 +617,18 @@ impl App {
         }
     }
 
+    /// The chosen page in mm; none for the size of the chart itself.
+    pub(super) fn chart_page(&self, scene: &chart::Scene) -> Option<(f32, f32)> {
+        let (_, w, h) = *chart::PAPER.get(self.chart.paper.checked_sub(1)?)?;
+        // Wide charts go on a landscape page.
+        Some(if scene.width > scene.height { (h, w) } else { (w, h) })
+    }
+
     /// Writes the chart that is shown to a file.
     pub fn write_chart(&self, format: Format, path: &std::path::Path) -> Result<(), String> {
         let Some((_, scene)) = &self.cache.scene else { return Err(t!("Kein Diagramm geöffnet.").into()) };
         let bytes = match format {
-            Format::Pdf => {
-                let page = (self.chart.paper > 0).then(|| {
-                    let (_, w, h) = chart::PAPER[self.chart.paper - 1];
-                    // Wide charts go on a landscape page.
-                    if scene.width > scene.height { (h, w) } else { (w, h) }
-                });
-                crate::render::pdf(scene, page)?
-            }
+            Format::Pdf => crate::render::pdf(scene, self.chart_page(scene))?,
             Format::Png => crate::render::png(scene, 2.0)?,
             Format::Svg => crate::render::svg(scene).into_bytes(),
         };

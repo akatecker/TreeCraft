@@ -1,9 +1,10 @@
 //! Charts as files: SVG, PDF (vector, fonts embedded) and PNG.
 
 use crate::i18n::{t, tf};
-use std::collections::HashMap;
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use svg2pdf::usvg;
 
@@ -57,12 +58,37 @@ fn keep_in_memory(db: &mut usvg::fontdb::Database, family: &str) {
     }
 }
 
+/// What is known about the fonts for letters that the font of the drawing does not have.
+#[derive(Default)]
+struct Known {
+    found: HashMap<char, Option<usvg::fontdb::ID>>,
+    /// Fonts that broke off the reading of a drawing when they were used for this letter.
+    broken: HashSet<(char, usvg::fontdb::ID)>,
+}
+
+fn known() -> MutexGuard<'static, Known> {
+    static KNOWN: OnceLock<Mutex<Known>> = OnceLock::new();
+    KNOWN.get_or_init(Mutex::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+thread_local! {
+    /// The font `fallback` gave last on this thread, and for which letter.
+    static LAST: Cell<Option<(char, usvg::fontdb::ID)>> = const { Cell::new(None) };
+}
+
 /// Finds the font for a letter that the font of the drawing does not have. All fonts of the
 /// computer have to be looked through for that, so the answer is remembered.
 fn fallback(c: char, used: &[usvg::fontdb::ID], db: &mut Arc<usvg::fontdb::Database>) -> Option<usvg::fontdb::ID> {
-    static KNOWN: OnceLock<Mutex<HashMap<char, Option<usvg::fontdb::ID>>>> = OnceLock::new();
-    let known = KNOWN.get_or_init(Mutex::default);
-    let remembered = known.lock().unwrap_or_else(|e| e.into_inner()).get(&c).copied();
+    let id = look_for(c, used, db);
+    LAST.set(id.map(|id| (c, id)));
+    id
+}
+
+fn look_for(c: char, used: &[usvg::fontdb::ID], db: &usvg::fontdb::Database) -> Option<usvg::fontdb::ID> {
+    let (remembered, broken) = {
+        let known = known();
+        (known.found.get(&c).copied(), known.broken.iter().filter(|b| b.0 == c).map(|b| b.1).collect::<Vec<_>>())
+    };
     match remembered {
         Some(None) => None,
         Some(Some(id)) if !used.contains(&id) => Some(id),
@@ -70,20 +96,40 @@ fn fallback(c: char, used: &[usvg::fontdb::ID], db: &mut Arc<usvg::fontdb::Datab
             // Pictures first in the font made for them. The "last resort" of macOS claims to
             // have every letter and shows a box for each: it would blot out the whole text.
             let named = |face: &usvg::fontdb::FaceInfo, names: &[&str]| face.families.iter().any(|(name, _)| names.contains(&name.trim_start_matches('.')));
-            let has = |face: &&usvg::fontdb::FaceInfo| !used.contains(&face.id) && !named(face, &["LastResort"]) && db.with_face_data(face.id, |data, index| ttf_parser::Face::parse(data, index).is_ok_and(|f| f.glyph_index(c).is_some())).unwrap_or(false);
+            let has = |face: &&usvg::fontdb::FaceInfo| !used.contains(&face.id) && !broken.contains(&face.id) && !named(face, &["LastResort"]) && db.with_face_data(face.id, |data, index| ttf_parser::Face::parse(data, index).is_ok_and(|f| f.glyph_index(c).is_some())).unwrap_or(false);
             let emoji = ["Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"];
             let id = db.faces().filter(|f| c >= '\u{1F000}' && named(f, &emoji)).find(has).or_else(|| db.faces().find(has)).map(|face| face.id);
-            known.lock().unwrap_or_else(|e| e.into_inner()).entry(c).or_insert(id);
+            known().found.entry(c).or_insert(id);
             id
         }
     }
 }
 
+/// With some fonts of Windows usvg panics at Hebrew letters (it expects the letters in another
+/// order). Such a font is left out for the letter, and the drawing is read again with the next
+/// one. `None` if it is not the fault of a font.
+fn without_broken_fonts<T>(read: impl Fn() -> T) -> Option<T> {
+    for _ in 0..50 {
+        LAST.set(None);
+        if let Ok(done) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(&read)) {
+            return Some(done);
+        }
+        let (c, id) = LAST.get()?;
+        let mut known = known();
+        known.broken.insert((c, id));
+        known.found.remove(&c);
+    }
+    None
+}
+
 /// Reads an SVG drawing the way it is read for the PDF and the picture.
 pub fn parse(svg: &str) -> Result<usvg::Tree, String> {
-    let font_resolver = usvg::FontResolver { select_fallback: Box::new(fallback), ..usvg::FontResolver::default() };
-    let options = usvg::Options { fontdb: fonts(), font_resolver, ..usvg::Options::default() };
-    usvg::Tree::from_str(svg, &options).map_err(|e| tf!("Die Zeichnung konnte nicht gelesen werden: {e}"))
+    let read = || {
+        let font_resolver = usvg::FontResolver { select_fallback: Box::new(fallback), ..usvg::FontResolver::default() };
+        let options = usvg::Options { fontdb: fonts(), font_resolver, ..usvg::Options::default() };
+        usvg::Tree::from_str(svg, &options).map_err(|e| e.to_string())
+    };
+    without_broken_fonts(read).unwrap_or_else(|| Err("usvg".into())).map_err(|e| tf!("Die Zeichnung konnte nicht gelesen werden: {e}"))
 }
 
 /// A PDF with one page. `page` is the paper size in mm (the chart is scaled to fit);
@@ -104,6 +150,11 @@ pub fn png(scene: &Scene, scale: f32) -> Result<Vec<u8>, String> {
 
 /// Draws at this scale, or smaller if that would be more than `MAX_SIDE` or `MAX_PIXELS`.
 fn picture(tree: &usvg::Tree, scale: f32) -> Result<Vec<u8>, String> {
+    pixels(tree, scale)?.encode_png().map_err(|e| tf!("Das Bild konnte nicht geschrieben werden: {e}"))
+}
+
+/// The drawing in pixels, on white.
+pub(crate) fn pixels(tree: &usvg::Tree, scale: f32) -> Result<resvg::tiny_skia::Pixmap, String> {
     let size = tree.size();
     let longest = size.width().max(size.height());
     let scale = scale.min(MAX_SIDE / longest).min((MAX_PIXELS as f32 * 0.99 / size.width() / size.height()).sqrt());
@@ -112,7 +163,7 @@ fn picture(tree: &usvg::Tree, scale: f32) -> Result<Vec<u8>, String> {
     let mut pixmap = resvg::tiny_skia::Pixmap::new(w, h).ok_or(t!("Das Bild ist zu groß."))?;
     pixmap.fill(resvg::tiny_skia::Color::WHITE);
     resvg::render(tree, resvg::tiny_skia::Transform::from_scale(w as f32 / size.width(), h as f32 / size.height()), &mut pixmap.as_mut());
-    pixmap.encode_png().map_err(|e| tf!("Das Bild konnte nicht geschrieben werden: {e}"))
+    Ok(pixmap)
 }
 
 /// A PDF from a finished SVG drawing (the decorated reports). The page is as large as the
@@ -136,6 +187,20 @@ pub fn svg(scene: &Scene) -> String {
 mod tests {
     use super::*;
     use crate::store::Store;
+
+    #[test]
+    fn a_font_that_breaks_the_drawing_is_replaced_by_another() {
+        let find = || fallback('Ω', &[], &mut fonts());
+        let first = find().expect("a font with Greek letters");
+        let other = without_broken_fonts(|| {
+            let id = find();
+            assert_ne!(id, Some(first), "this font breaks the drawing");
+            id
+        });
+        assert!(other.flatten().is_some_and(|id| id != first));
+        assert_ne!(find(), Some(first), "it is remembered");
+        assert_eq!(without_broken_fonts(|| if true { panic!("not the fault of a font") }), None);
+    }
 
     #[test]
     fn the_fonts_of_the_program_are_used() {

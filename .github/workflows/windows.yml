@@ -14,6 +14,9 @@ env:
   CARGO_TERM_COLOR: never
   # Ohne die Laufzeitbibliothek von Visual C++, die nicht auf jedem Rechner ist.
   RUSTFLAGS: -C target-feature=+crt-static
+  # Schneller übersetzen: keine Angaben für einen Debugger, keine Zwischenstände.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_INCREMENTAL: 0
 
 jobs:
   test:
@@ -22,6 +25,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup update stable --no-self-update && rustup default stable
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: test-${{ hashFiles('Cargo.lock') }}
+          restore-keys: test-
       - run: cargo test --locked --no-fail-fast
 
   build:
@@ -30,6 +40,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup update stable --no-self-update && rustup default stable
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: build-${{ hashFiles('Cargo.lock') }}
+          restore-keys: build-
       - run: cargo build --release --locked
       - name: Paket packen
         shell: pwsh

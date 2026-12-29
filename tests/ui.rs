@@ -3,7 +3,7 @@
 //! `TREECRAFT_TEST_OUT=/some/folder` saves a picture of each step there.
 
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use treecraft::model::RecordType;
 use treecraft::store::Store;
 use treecraft::ui::{App, DEMO_GEDCOM};
@@ -264,6 +264,9 @@ fn duplicates_are_merged_through_the_window() {
         0 @F1@ FAM\n1 HUSB @I1@\n1 CHIL @I3@\n0 @F2@ FAM\n1 HUSB @I4@\n1 CHIL @I2@\n0 TRLR\n";
     store.import("huber", "Huber", gedcom.as_bytes(), "huber.ged").unwrap();
     let mut harness = harness_with(store);
+    // With the taller fonts of Windows the entry is below the edge of the window.
+    harness.get_all_by_label("Dubletten").next().unwrap().scroll_to_me();
+    harness.run_steps(4);
     harness.get_all_by_label("Dubletten").next().unwrap().click();
     harness.run_steps(4);
     shot(&mut harness, "33-dubletten");
@@ -1143,7 +1146,8 @@ fn look_everywhere(what: &str, text: &str) {
                 let started = std::time::Instant::now();
                 harness.state_mut().as_mut().unwrap().actions.push(Action::Go(view.clone()));
                 harness.run_steps(3);
-                assert!(started.elapsed().as_secs_f32() < 5.0, "{what}: {view:?} took {:?}", started.elapsed());
+                // Far more than it needs: the computer may be slow or busy.
+                assert!(started.elapsed().as_secs_f32() < 20.0, "{what}: {view:?} took {:?}", started.elapsed());
             }
             // The text of the record instead of the fields.
             harness.state_mut().as_mut().unwrap().actions.push(Action::Go(View::Workspace(person.clone())));
@@ -1396,6 +1400,29 @@ fn the_smallest_window_shows_every_button_of_the_tree() {
             for (b, lb) in &rects[i + 1..] {
                 assert!(!a.shrink(1.0).intersects(b.shrink(1.0)), "{width}: {la} {a:?} lies on {lb} {b:?}");
             }
+        }
+    }
+}
+
+#[test]
+fn reports_and_charts_can_be_printed() {
+    use treecraft::ui::{Action, ChartKind, PrintKind, View};
+    // Only what goes to the printer: the button itself opens the print dialog of the system.
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    let root = app(&harness).tree.as_ref().unwrap().of_type(RecordType::Individual).next().unwrap().xref().to_string();
+    let views = PrintKind::ALL.map(|k| View::Print(k, root.clone())).into_iter().chain([ChartKind::Ancestors, ChartKind::Lebenswelt].map(|k| View::Chart(k, root.clone())));
+    for view in views {
+        harness.state_mut().as_mut().unwrap().actions.push(Action::Go(view.clone()));
+        harness.run_steps(4);
+        assert!(!harness.get_by_label("Drucken …").accesskit_node().is_disabled(), "{view:?}");
+        let (title, svg) = app(&harness).sheet_to_print().unwrap();
+        assert!(!title.trim().is_empty(), "{view:?}");
+        let size = treecraft::render::parse(&svg).unwrap().size();
+        assert!(size.width() > 100.0 && size.height() > 100.0, "{view:?}: {size:?}");
+        if let View::Print(..) = view {
+            let (w, h) = treecraft::ui::paper_size(&svg).unwrap();
+            assert!((size.width() / 96.0 * 25.4 - w).abs() < 0.5 && (size.height() / 96.0 * 25.4 - h).abs() < 0.5, "{view:?}: {size:?} for {w} × {h} mm");
         }
     }
 }

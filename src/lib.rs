@@ -21,6 +21,7 @@ pub mod oldmap;
 pub mod paper;
 pub mod places;
 pub mod platform;
+pub mod printing;
 pub mod relation;
 pub mod render;
 pub mod stats;
