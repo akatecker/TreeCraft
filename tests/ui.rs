@@ -1185,7 +1185,10 @@ fn random_clicks_and_typing_can_be_taken_back() {
 }
 
 fn monkey(seed: u64, steps: u64, text: &str) {
+    use treecraft::i18n::{Lang, set_lang_here};
     use treecraft::ui::{Action, View};
+    // Each run in another language; the first is German.
+    set_lang_here(Some(Lang::ALL[(seed as usize - 1) * 4 % Lang::ALL.len()]));
     const WORDS: [&str; 16] = ["Anna", "/", "um 1850", "31.2.1999", "von 1850 bis 1840", "@I1@", "@", "1 NAME x", " ", "Wien, Österreich", "abt", "\u{202e}x", "ß’\"\\", "0 TRLR\n1 X", "9999999999", "12.3.1850"];
     const KEYS: [egui::Key; 8] = [egui::Key::Enter, egui::Key::Tab, egui::Key::Escape, egui::Key::Backspace, egui::Key::ArrowDown, egui::Key::ArrowUp, egui::Key::Delete, egui::Key::End];
     let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;

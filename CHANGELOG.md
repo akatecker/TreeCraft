@@ -8,6 +8,7 @@
   Datumsangaben (Anzeige und Eingabe), Verwandtschaftsnamen und die Namen auf der Alten Landkarte.
 - **Sprachwahl** unter „Stammbäume → Einstellungen" und auf der Willkommensseite; ohne Wahl gilt die
   Sprache des Computers. Die Daten bleiben unverändert.
+- **⌥← und ⌥→** gehen eine Ansicht zurück und vor, auf jeder Tastatur (⌘Ö/⌘Ä und ⌘[/⌘] bleiben).
 - **KI-Schnittstelle und Befehlszeile** sprechen Deutsch oder, in jeder anderen Sprache, Englisch.
 
 ## 0.4.2 – 2026-12-29

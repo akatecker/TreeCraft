@@ -25,6 +25,13 @@ in der Antwort `"living": true`; das ist ein Hinweis an die KI, kein Schutz.
   Ort, den die KI nennt. Mit `--tree` gibt es `import_gedcom` nicht, mit `--read-only` keines
   von beiden.
 
+## Sprache
+
+Beschreibungen, Antworten und Fehlermeldungen gibt es auf Deutsch und Englisch. Es gilt die
+in TreeCraft eingestellte Sprache, ohne Einstellung die des Computers; ist sie nicht Deutsch, wird
+Englisch verwendet. `TREECRAFT_LANG=de` oder `TREECRAFT_LANG=en` geht vor. Namen der Werkzeuge und Felder sind immer gleich. Änderungen der KI stehen im
+Änderungsprotokoll mit „KI: “ oder „AI: “ davor; beide werden als Änderungen der KI erkannt.
+
 ## Einrichten
 
 Der Pfad ist der des Programms **im** Paket. Hier steht TreeCraft in „Programme“; liegt es
