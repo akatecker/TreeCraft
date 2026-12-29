@@ -77,7 +77,10 @@ impl App {
             }
             match &mut state.options.when {
                 When::Age(age) => {
-                    ui.add(egui::DragValue::new(age).range(0..=lw::MAX_AGE).suffix(t!(" Jahre"))).on_hover_text(t!("Das Alter der Person; gezeigt wird ihr Geburtstag in diesem Alter. Ziehen oder anklicken und tippen."));
+                    // "1 Jahr", "3 Jahre": what follows the number.
+                    let years = tn!(*age, "1 Jahr", "{n} Jahre", n = *age);
+                    let unit = years.trim_start_matches(|c: char| c.is_ascii_digit()).to_string();
+                    ui.add(egui::DragValue::new(age).range(0..=lw::MAX_AGE).suffix(unit)).on_hover_text(t!("Das Alter der Person; gezeigt wird ihr Geburtstag in diesem Alter. Ziehen oder anklicken und tippen."));
                 }
                 When::Year(year) => {
                     ui.add(egui::DragValue::new(year).range(1..=9999)).on_hover_text(t!("Gezeigt wird die Mitte dieses Jahres. Ziehen oder anklicken und tippen."));

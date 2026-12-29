@@ -12,7 +12,6 @@
   " Les {uses} renvois vers cet enregistrement seront supprimés."
  ],
  " Die Personen selbst bleiben erhalten, sind danach aber nicht mehr als Paar, Eltern und Kinder verbunden.": " Les personnes elles-mêmes sont conservées, mais ne seront plus liées comme couple, parents et enfants.",
- " Jahre": " ans",
  " Mit Koordinaten bei 1 Ortsangabe. ¦  Mit Koordinaten bei {n} Ortsangaben.": [
   " Avec coordonnées pour {n} indication de lieu.",
   " Avec coordonnées pour {n} indications de lieu."
@@ -1421,7 +1420,6 @@
  "zwischen {a} und {b}|{a} und {b}|zwischen {a} - {b}|zwischen {a}-{b}##Eingabe": "entre {a} et {b}|entre le {a} et le {b}|{a} et {b}|entre {a} - {b}|entre {a}-{b}",
  "{0} ({drop}) geht in {1} ({keep}) auf. Das lässt sich mit „Rückgängig“ zurücknehmen.": "{0} ({drop}) disparaît au profit de {1} ({keep}). « Annuler » permet de revenir en arrière.",
  "{0} Befunde sind ausgeblendet.": "{0} constats sont masqués.",
- "{0} Jahre/s": "{0} ans/s",
  "{0} Orte der Datei haben hier schon andere Koordinaten, zum Beispiel {1}. Ersetzen lässt sich nicht zurücknehmen.": "{0} lieux du fichier ont déjà ici d’autres coordonnées, par exemple {1}. Le remplacement est irréversible.",
  "{0} als GEDCOM-Text bearbeitet": "Modification en texte GEDCOM : {0}",
  "{0} angelegt": "Création : {0}",
@@ -1452,7 +1450,7 @@
  "{0} und {1} wurden im Abstand von nur {gap} Tagen geboren.": "{0} et {1} : seulement {gap} jours entre les deux naissances.",
  "{0} verweist auf @{target}@, das es nicht gibt.": "{0} : renvoi à @{target}@, qui n’existe pas.",
  "{0} verweist auf @{target}@, das ist {1}, {2}.": "{0} : renvoi à @{target}@, qui est {1}, {2}.",
- "{0} von {1}": "{0} sur {1}",
+ "{0} von {1}": "{0} ({1})",
  "{0} von {1} Orten · {with} mit eigenen Koordinaten": "{0} lieux sur {1} · {with} avec leurs propres coordonnées",
  "{0} von {1} hinzufügen": "Ajouter : {0} ({1})",
  "{0} von {anchor_name}: {1}": "{0} ({anchor_name}) : {1}",
@@ -1523,7 +1521,6 @@
  "{person} hat weitere {more}. Klick: das Diagramm von hier aus zeigen": "{more} non affichés : {person}. Clic : afficher le diagramme à partir d’ici",
  "{prefix}: Datum": "{prefix} : date",
  "{prefix}: Ort": "{prefix} : lieu",
- "{rate} Jahre/s": "{rate} ans/s",
  "{read} Orte gelesen, {added} neu aufgenommen.": "{read} lieux lus, {added} ajoutés.",
  "{role} {0} nennt die Familie nicht als eigene Familie.": "{role} {0} : sa fiche ne mentionne pas cette famille.",
  "{shown} von {0}": "{shown} sur {0}",

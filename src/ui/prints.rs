@@ -3,7 +3,7 @@
 //! Both are drawings made in one piece (`crate::kupferstich`, `crate::oldmap`). The window
 //! shows a picture of the sheet and writes it as PDF, PNG or SVG.
 
-use crate::i18n::{tr, t, tf};
+use crate::i18n::{mark, t, tf, tr};
 use std::sync::mpsc::{Receiver, channel};
 
 use egui::{Color32, Pos2, RichText, Sense, Vec2};
@@ -280,17 +280,13 @@ fn committed_text(ui: &mut egui::Ui, label: &str, draft: &mut String, value: &mu
     }
 }
 
-fn choice_help(name: &str) -> &'static str {
-    match name {
-        "Papierformat" => t!("Die Größe des Blatts. Für einen Ausdruck auf A4 oder A3 dieselbe Größe wählen, sonst wird die Schrift klein."),
-        "Ausrichtung" => t!("Das Blatt quer oder hoch"),
-        _ => t!("Der Hintergrund: Pergamentton oder weiß, wenn du auf getöntes Papier druckst"),
-    }
-}
+const HELP_FORMAT: &str = mark!("Die Größe des Blatts. Für einen Ausdruck auf A4 oder A3 dieselbe Größe wählen, sonst wird die Schrift klein.");
+const HELP_ORIENTATION: &str = mark!("Das Blatt quer oder hoch");
+const HELP_PAPER: &str = mark!("Der Hintergrund: Pergamentton oder weiß, wenn du auf getöntes Papier druckst");
 
 /// A choice from a list; `label` is the text in the list, `short` the text on the button.
 #[allow(clippy::too_many_arguments)]
-fn choice<T: Copy + PartialEq>(ui: &mut egui::Ui, id: &str, name: &str, value: &mut T, all: &[T], label: impl Fn(T) -> String, width: f32, short: impl Fn(T) -> String) {
+fn choice<T: Copy + PartialEq>(ui: &mut egui::Ui, id: &str, name: &str, help: &'static str, value: &mut T, all: &[T], label: impl Fn(T) -> String, width: f32, short: impl Fn(T) -> String) {
     egui::ComboBox::from_id_salt(id)
         .selected_text(short(*value))
         .width(width)
@@ -300,7 +296,7 @@ fn choice<T: Copy + PartialEq>(ui: &mut egui::Ui, id: &str, name: &str, value: &
             }
         })
         .response
-        .on_hover_text(choice_help(name))
+        .on_hover_text(tr(help))
         .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, name));
 }
 
@@ -309,7 +305,7 @@ fn engraving_options(ui: &mut egui::Ui, state: &mut PrintState, hints: &(String,
     let options = &mut state.engraving;
     for kind in k::Kind::ALL {
         // "Ahnenbaum – die Person am Stamm …": the name on the button, the rest as a hint.
-        let (name, hint) = kind.label().split_once(" – ").unwrap_or((kind.label(), ""));
+        let (name, hint) = kind.label().split_once(" – ").or_else(|| kind.label().split_once(": ")).unwrap_or((kind.label(), ""));
         let button = ui.selectable_value(&mut options.kind, kind, name);
         if !hint.is_empty() {
             button.on_hover_text(hint);
@@ -318,9 +314,9 @@ fn engraving_options(ui: &mut egui::Ui, state: &mut PrintState, hints: &(String,
     ui.separator();
     ui.label(t!("Generationen")).on_hover_text(tr(k::GENERATIONS_HINT));
     ui.add(egui::DragValue::new(&mut options.generations).range(k::MIN_GENERATIONS..=k::MAX_GENERATIONS)).on_hover_text(tr(k::GENERATIONS_HINT));
-    choice(ui, "k-format", t!("Papierformat"), &mut options.format, &k::Format::ALL, |f| f.label().to_string(), 86.0, |f| f.name().to_string());
-    choice(ui, "k-orientation", t!("Ausrichtung"), &mut options.orientation, &k::Orientation::ALL, |o| o.label().to_string(), 96.0, |o| o.label().to_string());
-    choice(ui, "k-paper", t!("Papier"), &mut options.paper, &k::Paper::ALL, |p| p.label().to_string(), 96.0, |p| p.label().to_string());
+    choice(ui, "k-format", t!("Papierformat"), HELP_FORMAT, &mut options.format, &k::Format::ALL, |f| f.label().to_string(), 86.0, |f| f.name().to_string());
+    choice(ui, "k-orientation", t!("Ausrichtung"), HELP_ORIENTATION, &mut options.orientation, &k::Orientation::ALL, |o| o.label().to_string(), 96.0, |o| o.label().to_string());
+    choice(ui, "k-paper", t!("Papier"), HELP_PAPER, &mut options.paper, &k::Paper::ALL, |p| p.label().to_string(), 96.0, |p| p.label().to_string());
     ui.end_row();
     committed_text(ui, t!("Titel"), &mut state.title, &mut options.title, &hints.0, 260.0, k::MAX_TITLE_CHARS);
     committed_text(ui, t!("Untertitel"), &mut state.subtitle, &mut options.subtitle, &hints.1, 260.0, k::MAX_SUBTITLE_CHARS);
@@ -341,9 +337,9 @@ fn oldmap_options(ui: &mut egui::Ui, state: &mut PrintState) {
     let options = &mut state.oldmap;
     ui.label(t!("Generationen")).on_hover_text(tr(m::GENERATIONS_HINT));
     ui.add(egui::DragValue::new(&mut options.generations).range(m::GENERATIONS_MIN..=m::GENERATIONS_MAX)).on_hover_text(tr(m::GENERATIONS_HINT));
-    choice(ui, "m-format", t!("Papierformat"), &mut options.format, &m::Format::ALL, |f| f.label().to_string(), 86.0, |f| f.name().to_string());
-    choice(ui, "m-orientation", t!("Ausrichtung"), &mut options.orientation, &m::Orientation::ALL, |o| o.label().to_string(), 96.0, |o| before_bracket(o.label()));
-    choice(ui, "m-paper", t!("Papier"), &mut options.paper, &m::Paper::ALL, |p| p.label().to_string(), 96.0, |p| before_bracket(p.label()));
+    choice(ui, "m-format", t!("Papierformat"), HELP_FORMAT, &mut options.format, &m::Format::ALL, |f| f.label().to_string(), 86.0, |f| f.name().to_string());
+    choice(ui, "m-orientation", t!("Ausrichtung"), HELP_ORIENTATION, &mut options.orientation, &m::Orientation::ALL, |o| o.label().to_string(), 96.0, |o| before_bracket(o.label()));
+    choice(ui, "m-paper", t!("Papier"), HELP_PAPER, &mut options.paper, &m::Paper::ALL, |p| p.label().to_string(), 96.0, |p| before_bracket(p.label()));
     ui.checkbox(&mut options.towns, t!("Kleinere Städte")).on_hover_text(tr(m::TOWNS_LABEL));
     ui.end_row();
     committed_text(ui, t!("Titel"), &mut state.map_title, &mut options.title, tr(m::TITLE_PLACEHOLDER), 260.0, m::TITLE_MAX);

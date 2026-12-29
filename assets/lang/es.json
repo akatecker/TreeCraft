@@ -12,7 +12,6 @@
   " Se quitarán las {uses} referencias a él."
  ],
  " Die Personen selbst bleiben erhalten, sind danach aber nicht mehr als Paar, Eltern und Kinder verbunden.": " Las personas en sí se conservan, pero dejan de estar vinculadas como pareja, padres e hijos.",
- " Jahre": " años",
  " Mit Koordinaten bei 1 Ortsangabe. ¦  Mit Koordinaten bei {n} Ortsangaben.": [
   " Con coordenadas en 1 lugar.",
   " Con coordenadas en {n} lugares."
@@ -1421,7 +1420,6 @@
  "zwischen {a} und {b}|{a} und {b}|zwischen {a} - {b}|zwischen {a}-{b}##Eingabe": "entre {a} y {b}|entre el {a} y el {b}|{a} y {b}|entre {a} - {b}|entre {a}-{b}",
  "{0} ({drop}) geht in {1} ({keep}) auf. Das lässt sich mit „Rückgängig“ zurücknehmen.": "{0} ({drop}) se integra en {1} ({keep}). Se puede revertir con «Deshacer».",
  "{0} Befunde sind ausgeblendet.": "Observaciones ocultas: {0}.",
- "{0} Jahre/s": "{0} años/s",
  "{0} Orte der Datei haben hier schon andere Koordinaten, zum Beispiel {1}. Ersetzen lässt sich nicht zurücknehmen.": "{0} lugares del archivo ya tienen aquí otras coordenadas, por ejemplo {1}. El reemplazo no se puede deshacer.",
  "{0} als GEDCOM-Text bearbeitet": "Editado como texto GEDCOM: {0}",
  "{0} angelegt": "Registro creado: {0}",
@@ -1523,7 +1521,6 @@
  "{person} hat weitere {more}. Klick: das Diagramm von hier aus zeigen": "{person} – hay más: {more}. Clic: mostrar el diagrama desde aquí",
  "{prefix}: Datum": "{prefix}: fecha",
  "{prefix}: Ort": "{prefix}: lugar",
- "{rate} Jahre/s": "{rate} años/s",
  "{read} Orte gelesen, {added} neu aufgenommen.": "Lugares leídos: {read}; nuevos: {added}.",
  "{role} {0} nennt die Familie nicht als eigene Familie.": "{role} {0}: su registro no menciona esta familia como familia propia.",
  "{shown} von {0}": "{shown} de {0}",

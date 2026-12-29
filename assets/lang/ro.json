@@ -13,7 +13,6 @@
   " Cele {uses} de trimiteri la aceasta se elimină."
  ],
  " Die Personen selbst bleiben erhalten, sind danach aber nicht mehr als Paar, Eltern und Kinder verbunden.": " Persoanele însele se păstrează, dar nu mai sunt legate între ele ca pereche, părinți și copii.",
- " Jahre": " ani",
  " Mit Koordinaten bei 1 Ortsangabe. ¦  Mit Koordinaten bei {n} Ortsangaben.": [
   " Cu coordonate la 1 loc indicat.",
   " Cu coordonate la {n} locuri indicate.",
@@ -1458,7 +1457,6 @@
  "zwischen {a} und {b}|{a} und {b}|zwischen {a} - {b}|zwischen {a}-{b}##Eingabe": "între {a} și {b}|între {a} şi {b}|între {a} si {b}|intre {a} și {b}|intre {a} şi {b}|intre {a} si {b}|{a} și {b}|{a} şi {b}|{a} si {b}|între {a} - {b}|intre {a} - {b}|între {a}-{b}|intre {a}-{b}",
  "{0} ({drop}) geht in {1} ({keep}) auf. Das lässt sich mit „Rückgängig“ zurücknehmen.": "{0} ({drop}) se contopește cu {1} ({keep}). Cu „Anulare” se poate reveni.",
  "{0} Befunde sind ausgeblendet.": "Constatări ascunse: {0}.",
- "{0} Jahre/s": "{0} ani/s",
  "{0} Orte der Datei haben hier schon andere Koordinaten, zum Beispiel {1}. Ersetzen lässt sich nicht zurücknehmen.": "Unele locuri din fișier ({0}) au deja aici alte coordonate, de exemplu {1}. Înlocuirea nu poate fi anulată.",
  "{0} als GEDCOM-Text bearbeitet": "Editat ca text GEDCOM: {0}",
  "{0} angelegt": "Creat: {0}",
@@ -1489,7 +1487,7 @@
  "{0} und {1} wurden im Abstand von nur {gap} Tagen geboren.": "{0} și {1} s-au născut la un interval prea scurt (zile: {gap}).",
  "{0} verweist auf @{target}@, das es nicht gibt.": "{0} trimite la @{target}@, care nu există.",
  "{0} verweist auf @{target}@, das ist {1}, {2}.": "{0} trimite la @{target}@, care este {1}, {2}.",
- "{0} von {1}": "{0} din {1}",
+ "{0} von {1}": "{0} pentru {1}",
  "{0} von {1} Orten · {with} mit eigenen Koordinaten": "Locuri: {0} din {1} · cu coordonate proprii: {with}",
  "{0} von {1} hinzufügen": "Adaugă: {0} pentru {1}",
  "{0} von {anchor_name}: {1}": "{0} pentru {anchor_name}: {1}",
@@ -1563,7 +1561,6 @@
  "{person} hat weitere {more}. Klick: das Diagramm von hier aus zeigen": "{person}: arborele continuă ({more}). Clic: afișează diagrama pornind de aici",
  "{prefix}: Datum": "{prefix}: dată",
  "{prefix}: Ort": "{prefix}: loc",
- "{rate} Jahre/s": "{rate} ani/s",
  "{read} Orte gelesen, {added} neu aufgenommen.": "Locuri citite: {read}, adăugate: {added}.",
  "{role} {0} nennt die Familie nicht als eigene Familie.": "{role} – {0}: familia nu este indicată ca familie proprie.",
  "{shown} von {0}": "{shown} din {0}",

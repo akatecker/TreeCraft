@@ -1,1 +1,678 @@
-{}
+{
+ "ABGB tritt in Kraft": [
+  "OGZ stupa na snagu",
+  "Opći građanski zakonik vrijedi u nasljednim zemljama."
+ ],
+ "Allgemeine Schulordnung": [
+  "Opći školski red",
+  "Marija Terezija uvodi obveznu poduku za djecu od 6 do 12 godina."
+ ],
+ "Allgemeines Krankenhaus Wien": [
+  "Opća bolnica u Beču",
+  "Josip II. otvara tada najveću bolnicu u Europi."
+ ],
+ "Allgemeines Männerwahlrecht": [
+  "Opće pravo glasa za muškarce",
+  "Svi muškarci od 24 godine smiju birati Carevinsko vijeće."
+ ],
+ "Amerikanischer Bürgerkrieg": [
+  "Američki građanski rat",
+  "Rat između sjevernih i južnih država (do 1865.); potom ukidanje ropstva."
+ ],
+ "Annexion Bosniens": [
+  "Aneksija Bosne",
+  "Austro-Ugarska pripaja Bosnu i Hercegovinu."
+ ],
+ "Anschläge auf das World Trade Center": [
+  "Napadi na World Trade Center",
+  "Teroristički napadi u New Yorku i Washingtonu s gotovo 3000 mrtvih."
+ ],
+ "Atlantikflug": [
+  "Let preko Atlantika",
+  "Charles Lindbergh leti sam i bez slijetanja od New Yorka do Pariza."
+ ],
+ "Atombombe auf Hiroshima": [
+  "Atomska bomba na Hirošimu",
+  "Dana 9. kolovoza slijedi Nagasaki; Japan kapitulira."
+ ],
+ "Attentat auf Hitler": [
+  "Atentat na Hitlera",
+  "Propada pokušaj prevrata skupine oko Stauffenberga."
+ ],
+ "Attentat von Sarajevo": [
+  "Sarajevski atentat",
+  "Ubijeni su prijestolonasljednik Franjo Ferdinand i njegova supruga Sofija."
+ ],
+ "Aufhebung der Leibeigenschaft": [
+  "Ukidanje kmetstva",
+  "Seljaci u Češkoj i Moravskoj smiju se ženiti, seliti i birati zanimanje."
+ ],
+ "Ausschaltung des Parlaments": [
+  "Ukidanje parlamenta",
+  "Dollfuß vlada bez Nacionalnog vijeća; nastaje staleška država."
+ ],
+ "Aussiedlung aus der Tschechoslowakei": [
+  "Iseljavanje iz Čehoslovačke",
+  "Iseljeno je gotovo tri milijuna ljudi njemačkog jezika."
+ ],
+ "Automobil": [
+  "Automobil",
+  "Carl Benz prijavljuje patent za svoje motorno vozilo."
+ ],
+ "Bau der Berliner Mauer": [
+  "Gradnja Berlinskog zida",
+  "DDR zatvara prilaz Zapadnom Berlinu."
+ ],
+ "Bauernbefreiung": [
+  "Oslobođenje seljaka",
+  "Ukidaju se podložništvo i tlaka."
+ ],
+ "Befreiung von Auschwitz": [
+  "Oslobođenje Auschwitza",
+  "Crvena armija oslobađa logor smrti."
+ ],
+ "Beginn des Ersten Weltkriegs": [
+  "Početak Prvog svjetskog rata",
+  "Austro-Ugarska objavljuje rat Srbiji; mobiliziraju se milijuni muškaraca."
+ ],
+ "Beginn des Zweiten Weltkriegs": [
+  "Početak Drugog svjetskog rata",
+  "Njemačka napada Poljsku."
+ ],
+ "Berlin-Blockade": [
+  "Berlinska blokada",
+  "Zapadni se sektori gotovo godinu dana opskrbljuju zračnim mostom."
+ ],
+ "Bombenkrieg über Wien": [
+  "Bombardiranje Beča",
+  "Teški zračni napadi pogađaju Beč i industrijska područja."
+ ],
+ "Brünner Todesmarsch": [
+  "Brnski marš smrti",
+  "Stanovnici Brna njemačkog jezika protjerani su prema Austriji."
+ ],
+ "Bundesrepublik Deutschland": [
+  "Savezna Republika Njemačka",
+  "Temeljni zakon stupa na snagu; u listopadu slijedi DDR."
+ ],
+ "Bundesverfassung": [
+  "Savezni ustav",
+  "Donesen je austrijski Savezni ustavni zakon."
+ ],
+ "Burgenland kommt zu Österreich": [
+  "Gradišće pripada Austriji",
+  "Njemačka Zapadna Ugarska, dotad ugarska, postaje austrijska savezna zemlja."
+ ],
+ "Börsenkrach in New York": [
+  "Slom burze u New Yorku",
+  "Početak svjetske gospodarske krize; slijedi masovna nezaposlenost."
+ ],
+ "COVID-19-Pandemie": [
+  "Pandemija covida-19",
+  "WHO proglašava pandemiju; 16. ožujka u Austriji počinje prvo zatvaranje."
+ ],
+ "Charta 77": [
+  "Povelja 77",
+  "Borci za građanska prava oko Václava Havela traže poštovanje ljudskih prava."
+ ],
+ "Cholera in Mitteleuropa": [
+  "Kolera u srednjoj Europi",
+  "Prva epidemija kolere stiže u Beč, Prag i Brno."
+ ],
+ "Deutsch-Französischer Krieg": [
+  "Francusko-pruski rat",
+  "Francuska objavljuje rat Pruskoj; 1871. nastaje Njemačko Carstvo."
+ ],
+ "Deutsche Wiedervereinigung": [
+  "Ujedinjenje Njemačke",
+  "DDR se pridružuje Saveznoj Republici."
+ ],
+ "Deutsches Kaiserreich": [
+  "Njemačko Carstvo",
+  "Vilim I. u Versaillesu je proglašen njemačkim carem."
+ ],
+ "Dezemberverfassung": [
+  "Prosinački ustav",
+  "Temeljni državni zakon o općim pravima državljana."
+ ],
+ "EU-Osterweiterung": [
+  "Proširenje EU-a na istok",
+  "Češka i još devet država pristupaju EU-u."
+ ],
+ "Einsturz der Reichsbrücke": [
+  "Rušenje mosta Reichsbrücke",
+  "Bečki most na Dunavu urušava se rano ujutro."
+ ],
+ "Eiserner Vorhang durchschnitten": [
+  "Presječena željezna zavjesa",
+  "Ministri vanjskih poslova Mock i Horn režu graničnu ogradu."
+ ],
+ "Ende der Sowjetunion": [
+  "Kraj Sovjetskog Saveza",
+  "SSSR se raspada."
+ ],
+ "Ende des Ersten Weltkriegs": [
+  "Kraj Prvog svjetskog rata",
+  "Primirje u Compiègneu; Austro-Ugarska kapitulirala je već 3. studenoga."
+ ],
+ "Ende des Heiligen Römischen Reiches": [
+  "Kraj Svetog Rimskog Carstva",
+  "Franjo II. odriče se rimsko-njemačke carske krune."
+ ],
+ "Ende des Prager Frühlings": [
+  "Kraj Praškog proljeća",
+  "Trupe Varšavskog pakta ulaze u Čehoslovačku."
+ ],
+ "Erdbeben von Lissabon": [
+  "Potres u Lisabonu",
+  "Potres, tsunami i požari razaraju Lisabon i potresaju misao prosvjetiteljstva."
+ ],
+ "Erste Dampfeisenbahn Österreichs": [
+  "Prva parna željeznica u Austriji",
+  "Sjeverna željeznica cara Ferdinanda vozi od Floridsdorfa do Deutsch-Wagrama."
+ ],
+ "Erste Herztransplantation": [
+  "Prvo presađivanje srca",
+  "Christiaan Barnard u Cape Townu presađuje srce."
+ ],
+ "Erste öffentliche Eisenbahn": [
+  "Prva javna željeznica",
+  "Između Stocktona i Darlingtona vozi prvi parni vlak za putnike."
+ ],
+ "Erster Mai": [
+  "Prvi svibnja",
+  "Prvi veliki prvosvibanjski skup radničkog pokreta u bečkom Prateru."
+ ],
+ "Erster Mensch im All": [
+  "Prvi čovjek u svemiru",
+  "Jurij Gagarin oblijeće Zemlju."
+ ],
+ "Erster Motorflug": [
+  "Prvi motorni let",
+  "Braća Wright lete kod Kitty Hawka."
+ ],
+ "Eröffnung der Ringstraße": [
+  "Otvorenje Ringstraße",
+  "Svečano se otvara bečki raskošni bulevar."
+ ],
+ "Euro-Bargeld": [
+  "Gotovina u eurima",
+  "Euro zamjenjuje šiling i njemačku marku."
+ ],
+ "Fall der Berliner Mauer": [
+  "Pad Berlinskog zida",
+  "Otvara se granica između Istoka i Zapada."
+ ],
+ "Februarkämpfe": [
+  "Veljačke borbe",
+  "Građanski rat između vlade i socijaldemokrata."
+ ],
+ "Fernsehen in Österreich": [
+  "Televizija u Austriji",
+  "Počinje pokusno emitiranje televizije."
+ ],
+ "Fluchtbewegung über die Balkanroute": [
+  "Izbjeglice na balkanskoj ruti",
+  "Deseci tisuća izbjeglica stižu preko Mađarske u Austriju i Njemačku."
+ ],
+ "Fotografie": [
+  "Fotografija",
+  "Postupak dagerotipije javno je predstavljen u Parizu."
+ ],
+ "Franz Joseph I. wird Kaiser": [
+  "Franjo Josip I. postaje car",
+  "Osamnaestogodišnjak stupa na prijestolje u Olomoucu i vlada 68 godina."
+ ],
+ "Frauen wählen": [
+  "Žene biraju",
+  "Prvi izbori u Austriji sa ženskim pravom glasa."
+ ],
+ "Fukushima": [
+  "Fukushima",
+  "Potres, tsunami i nuklearna katastrofa u Japanu."
+ ],
+ "Glühlampe": [
+  "Žarulja",
+  "Thomas Edison razvija trajnu žarulju; širi se električna rasvjeta."
+ ],
+ "Google": [
+  "Google",
+  "Osnovana je tvrtka internetske tražilice."
+ ],
+ "Gründung der Tschechoslowakei": [
+  "Osnivanje Čehoslovačke",
+  "U Pragu je proglašena neovisna čehoslovačka država."
+ ],
+ "Hainfelder Parteitag": [
+  "Stranački kongres u Hainfeldu",
+  "U Hainfeldu je osnovana Socijaldemokratska radnička stranka."
+ ],
+ "Hitler wird Reichskanzler": [
+  "Hitler postaje kancelar",
+  "Početak nacionalsocijalističke diktature u Njemačkoj."
+ ],
+ "Hochzeit von Franz Joseph und Elisabeth": [
+  "Vjenčanje Franje Josipa i Elizabete",
+  "Car u Beču ženi Elizabetu Bavarsku („Sisi”)."
+ ],
+ "Hungerkrise": [
+  "Kriza gladi",
+  "Loše žetve i krumpirova plijesan 1846./47. donose glad i skupoću cijeloj Europi."
+ ],
+ "Hungersnot in Böhmen": [
+  "Glad u Češkoj",
+  "Loše žetve 1771./72. dovode do jedne od najtežih gladi u Češkoj."
+ ],
+ "Hyperinflation in Deutschland": [
+  "Hiperinflacija u Njemačkoj",
+  "Novac gubi vrijednost; kruh stoji milijarde maraka."
+ ],
+ "Immerwährende Neutralität": [
+  "Trajna neutralnost",
+  "Nacionalno vijeće donosi zakon o neutralnosti."
+ ],
+ "Italien tritt in den Krieg ein": [
+  "Italija ulazi u rat",
+  "Početak bitaka na Soči na jugozapadnom bojištu."
+ ],
+ "Jahr ohne Sommer": [
+  "Godina bez ljeta",
+  "Nakon erupcije Tambore slijede loše žetve i glad u srednjoj Europi."
+ ],
+ "Jahrhunderthochwasser": [
+  "Stoljetna poplava",
+  "Izlijevaju se Vltava, Kamp i Dunav; Prag i Donja Austrija pod vodom su."
+ ],
+ "Jahrhunderthochwasser in Mähren": [
+  "Stoljetna poplava u Moravskoj",
+  "Izlijevaju se Morava i Odra."
+ ],
+ "Jugoslawienkriege": [
+  "Ratovi u Jugoslaviji",
+  "Slovenija i Hrvatska proglašavaju neovisnost; slijede ratovi."
+ ],
+ "Juliputsch": [
+  "Srpanjski puč",
+  "Nacionalsocijalisti ubijaju kancelara Dollfußa."
+ ],
+ "Justizpalastbrand": [
+  "Požar Palače pravde",
+  "Nakon presude za Schattendorf gori Palača pravde; umire 89 ljudi."
+ ],
+ "Kaiserin Elisabeth ermordet": [
+  "Ubijena carica Elizabeta",
+  "Sisi je u Ženevi izbo anarhist."
+ ],
+ "Kaisertum Österreich": [
+  "Austrijsko Carstvo",
+  "Franjo II. uzima naslov austrijskog cara."
+ ],
+ "Kampf um Wien endet": [
+  "Kraj bitke za Beč",
+  "Crvena armija osvaja Beč."
+ ],
+ "Kennedy ermordet": [
+  "Ubijen Kennedy",
+  "Američki predsjednik John F. Kennedy ustrijeljen je u Dallasu."
+ ],
+ "Kino": [
+  "Kino",
+  "Braća Lumière u Parizu prvi put prikazuju filmove publici koja plaća ulaz."
+ ],
+ "Kommunistische Machtübernahme": [
+  "Komunističko preuzimanje vlasti",
+  "KSČ preuzima vlast u Čehoslovačkoj."
+ ],
+ "Koreakrieg": [
+  "Korejski rat",
+  "Hladni rat u Koreji postaje vruć."
+ ],
+ "Kriegsende in Europa": [
+  "Kraj rata u Europi",
+  "Bezuvjetna kapitulacija Wehrmachta."
+ ],
+ "Kubakrise": [
+  "Kubanska kriza",
+  "Svijet je na rubu atomskog rata."
+ ],
+ "Landung in der Normandie": [
+  "Iskrcavanje u Normandiji",
+  "Saveznici otvaraju zapadno bojište („Dan D”)."
+ ],
+ "Letzte große Pest in Wien": [
+  "Zadnja velika kuga u Beču",
+  "U znak zahvale zavjetuje se gradnja crkve sv. Karla."
+ ],
+ "Lidice": [
+  "Lidice",
+  "Nakon atentata na Heydricha uništeno je selo Lidice."
+ ],
+ "Maria Theresia übernimmt die Herrschaft": [
+  "Marija Terezija preuzima vlast",
+  "Nakon smrti Karla VI. vlada Habsburškom Monarhijom (do 1780.)."
+ ],
+ "Marshallplan": [
+  "Marshallov plan",
+  "SAD najavljuje pomoć za obnovu Europe."
+ ],
+ "Mondlandung": [
+  "Slijetanje na Mjesec",
+  "Neil Armstrong prvi stupa na Mjesec."
+ ],
+ "Mozart geboren": [
+  "Rođen Mozart",
+  "Wolfgang Amadeus Mozart rađa se u Salzburgu."
+ ],
+ "Märzrevolution": [
+  "Ožujska revolucija",
+  "Ustanak u Beču; Metternich odstupa, obećani su sloboda tiska i ustav."
+ ],
+ "Münchner Abkommen": [
+  "Münchenski sporazum",
+  "Čehoslovačka mora Njemačkoj ustupiti Sudete."
+ ],
+ "Napoleon wird Kaiser": [
+  "Napoleon postaje car",
+  "Napoleon Bonaparte kruni se u Parizu za cara Francuza."
+ ],
+ "Napoleons Russlandfeldzug": [
+  "Napoleonov pohod na Rusiju",
+  "Velika armija ulazi u Rusiju i propada tijekom zime."
+ ],
+ "Neue Matrikenführung": [
+  "Novo vođenje matica",
+  "Propis Josipa II.: matice krštenih, vjenčanih i umrlih vode se u tablicama."
+ ],
+ "Nordbahn erreicht Brünn": [
+  "Sjeverna željeznica stiže u Brno",
+  "Beč i Brno povezani su željeznicom."
+ ],
+ "Novemberpogrom": [
+  "Studenski pogrom",
+  "Gore sinagoge; Židove i Židovke uhićuju, zlostavljaju i ubijaju."
+ ],
+ "Oktoberrevolution": [
+  "Oktobarska revolucija",
+  "Boljševici preuzimaju vlast u Rusiji."
+ ],
+ "Olympische Spiele": [
+  "Olimpijske igre",
+  "U Ateni počinju prve moderne Olimpijske igre."
+ ],
+ "Pearl Harbor": [
+  "Pearl Harbor",
+  "Japan napada američku flotu; SAD ulazi u rat."
+ ],
+ "Penicillin": [
+  "Penicilin",
+  "Alexander Fleming otkriva prvi antibiotik."
+ ],
+ "Personal Computer": [
+  "Osobno računalo",
+  "IBM predstavlja PC; računala ulaze u urede i domove."
+ ],
+ "Pest in Wien": [
+  "Kuga u Beču",
+  "Jedna od najtežih epidemija kuge pogađa Beč (vrijeme „dragog Augustina”)."
+ ],
+ "Pockenimpfung": [
+  "Cijepljenje protiv boginja",
+  "Edward Jenner prvi put cijepi kravljim boginjama; cijepljenje se brzo širi."
+ ],
+ "Prager Aufstand": [
+  "Praški ustanak",
+  "Građani Praga dižu se protiv njemačke okupacije."
+ ],
+ "Pragmatische Sanktion": [
+  "Pragmatička sankcija",
+  "Habsburške zemlje trebaju se nasljeđivati nepodijeljene, i po ženskoj lozi."
+ ],
+ "Preußen fällt in Schlesien ein": [
+  "Pruska upada u Šlesku",
+  "Početak Prvog šleskog rata i Rata za austrijsku baštinu."
+ ],
+ "Protektorat Böhmen und Mähren": [
+  "Protektorat Češka i Moravska",
+  "Njemačka okupira ostatak Češke."
+ ],
+ "Radio in Österreich": [
+  "Radio u Austriji",
+  "RAVAG počinje redovito emitirati radijski program."
+ ],
+ "Reichsvolksschulgesetz": [
+  "Državni zakon o pučkim školama",
+  "Osmogodišnja školska obveza i državni nadzor nad školama."
+ ],
+ "Relativitätstheorie": [
+  "Teorija relativnosti",
+  "Albert Einstein objavljuje posebnu teoriju relativnosti."
+ ],
+ "Republik Deutschösterreich": [
+  "Republika Njemačka Austrija",
+  "Proglašenje republike pred parlamentom u Beču."
+ ],
+ "Ringtheaterbrand": [
+  "Požar Ringtheatera",
+  "U požaru bečkog kazališta Ringtheater umire više od 380 ljudi."
+ ],
+ "Russischer Angriff auf die Ukraine": [
+  "Ruski napad na Ukrajinu",
+  "Rat u Europi; milijuni ljudi bježe."
+ ],
+ "Römische Verträge": [
+  "Rimski ugovori",
+  "Osnivanje Europske ekonomske zajednice."
+ ],
+ "Röntgenstrahlen": [
+  "Rendgenske zrake",
+  "Wilhelm Conrad Röntgen otkriva zrake nazvane po njemu."
+ ],
+ "Samtene Revolution": [
+  "Baršunasta revolucija",
+  "Mirno rušenje komunističkog režima u Čehoslovačkoj."
+ ],
+ "Schilling statt Krone": [
+  "Šiling umjesto krune",
+  "Nakon inflacije uvodi se šiling kao nova valuta."
+ ],
+ "Schlacht am Kahlenberg": [
+  "Bitka kod Kahlenberga",
+  "Pomoćna vojska prekida drugu tursku opsadu Beča."
+ ],
+ "Schlacht bei Aspern": [
+  "Bitka kod Asperna",
+  "Prvi veliki Napoleonov poraz; Beč ipak ostaje okupiran."
+ ],
+ "Schlacht bei Austerlitz": [
+  "Bitka kod Austerlitza",
+  "Napoleon pobjeđuje Austriju i Rusiju kod Slavkova blizu Brna."
+ ],
+ "Schlacht bei Königgrätz": [
+  "Bitka kod Königgrätza",
+  "Pruska pobjeđuje Austriju kod grada Hradec Králové; Austrija izlazi iz Njemačke."
+ ],
+ "Schlacht bei Solferino": [
+  "Bitka kod Solferina",
+  "Austrija gubi Lombardiju; patnje ranjenika potiču osnivanje Crvenog križa."
+ ],
+ "Schlacht bei Waterloo": [
+  "Bitka kod Waterlooa",
+  "Konačni Napoleonov poraz."
+ ],
+ "Schlesien an Preußen": [
+  "Šleska pripada Pruskoj",
+  "Mirom u Breslauu Austrija gubi najveći dio Šleske."
+ ],
+ "Seelenkonskription und Hausnummern": [
+  "Popis duša i kućni brojevi",
+  "U Habsburškoj Monarhiji prvi se put numeriraju sve kuće i broje stanovnici."
+ ],
+ "Siebenjähriger Krieg": [
+  "Sedmogodišnji rat",
+  "Pruska ulazi u Sasku; rat u Europi i prekomorju do 1763."
+ ],
+ "Spanische Grippe": [
+  "Španjolska gripa",
+  "Pandemija gripe odnosi desetke milijuna života diljem svijeta (do 1920.)."
+ ],
+ "Sputnik": [
+  "Sputnik",
+  "Prvi umjetni satelit kruži oko Zemlje."
+ ],
+ "Staat Israel": [
+  "Država Izrael",
+  "David Ben-Gurion proglašava državu Izrael."
+ ],
+ "Staatsbankrott": [
+  "Državni bankrot",
+  "Austrija papirnati novac devalvira na petinu; mnoge su ušteđevine izgubljene."
+ ],
+ "Staatsvertrag": [
+  "Državni ugovor",
+  "„Austrija je slobodna!” – završava razdoblje okupacije."
+ ],
+ "Stalingrad": [
+  "Staljingrad",
+  "Kapitulacija 6. armije; prekretnica u ratu."
+ ],
+ "Sturm auf die Bastille": [
+  "Pad Bastille",
+  "Početak Francuske revolucije."
+ ],
+ "Telefon": [
+  "Telefon",
+  "Alexander Graham Bell vodi prvi telefonski razgovor."
+ ],
+ "Tod Kaiser Franz Josephs": [
+  "Smrt cara Franje Josipa",
+  "Nakon 68 godina vladavine nasljeđuje ga Karlo I."
+ ],
+ "Tod Maria Theresias": [
+  "Smrt Marije Terezije",
+  "Josip II. sada vlada sam i provodi reforme."
+ ],
+ "Tod Stalins": [
+  "Staljinova smrt",
+  "Kraj Staljinova doba u Sovjetskom Savezu."
+ ],
+ "Toleranzpatent": [
+  "Patent o toleranciji",
+  "Protestanti, pravoslavci i poslije Židovi smiju privatno slobodno ispovijedati vjeru."
+ ],
+ "Tragödie von Mayerling": [
+  "Tragedija u Mayerlingu",
+  "Prijestolonasljednik Rudolf umire s Mary Vetserom."
+ ],
+ "Tschechien und Slowakei": [
+  "Češka i Slovačka",
+  "Čehoslovačka se mirno dijeli na dvije države."
+ ],
+ "Tschernobyl": [
+  "Černobil",
+  "Nesreća u reaktoru; radioaktivne oborine i nad Austrijom."
+ ],
+ "Tsunami im Indischen Ozean": [
+  "Tsunami u Indijskom oceanu",
+  "Umire oko 230 000 ljudi."
+ ],
+ "Tuberkulose-Erreger entdeckt": [
+  "Otkriven uzročnik tuberkuloze",
+  "Robert Koch dokazuje bacil tuberkuloze."
+ ],
+ "USA im Krieg": [
+  "SAD u ratu",
+  "Sjedinjene Države objavljuju rat Njemačkoj."
+ ],
+ "Unabhängigkeit der USA": [
+  "Neovisnost SAD-a",
+  "Trinaest kolonija proglašava neovisnost od Velike Britanije."
+ ],
+ "Ungarischer Volksaufstand": [
+  "Mađarski ustanak",
+  "Nakon gušenja ustanka oko 180 000 ljudi bježi u Austriju."
+ ],
+ "Untergang der Titanic": [
+  "Potonuće Titanica",
+  "U sjevernom Atlantiku umire više od 1500 ljudi."
+ ],
+ "Vereinte Nationen": [
+  "Ujedinjeni narodi",
+  "Povelja UN-a stupa na snagu."
+ ],
+ "Vertrag von Saint-Germain": [
+  "Sporazum u Saint-Germainu",
+  "Austrija postaje mala država; zabranjeno je pripojenje Njemačkoj."
+ ],
+ "Vietnamkrieg": [
+  "Vijetnamski rat",
+  "SAD šalje borbene postrojbe u Vijetnam."
+ ],
+ "Volksabstimmung Zwentendorf": [
+  "Referendum o Zwentendorfu",
+  "Austrija glasa protiv pokretanja nuklearne elektrane."
+ ],
+ "Wannseekonferenz": [
+  "Konferencija u Wannseeu",
+  "Organizacija genocida nad europskim Židovima."
+ ],
+ "Weltausstellung in Wien": [
+  "Svjetska izložba u Beču",
+  "Beč se u Prateru predstavlja svijetu."
+ ],
+ "Weltfinanzkrise": [
+  "Svjetska financijska kriza",
+  "Slom banke Lehman Brothers potresa svjetsko gospodarstvo."
+ ],
+ "Wiener Börsenkrach": [
+  "Slom bečke burze",
+  "„Crni petak” pokreće dugu gospodarsku krizu."
+ ],
+ "Wiener Kongress": [
+  "Bečki kongres",
+  "Europske sile u Beču iznova uređuju kontinent (do lipnja 1815.)."
+ ],
+ "Wiener Stadtmauer fällt": [
+  "Ruše se bečke zidine",
+  "Car naređuje rušenje utvrda i gradnju Ringstraße."
+ ],
+ "World Wide Web": [
+  "World Wide Web",
+  "Tim Berners-Lee javno predstavlja WWW."
+ ],
+ "Zusammenbruch der Creditanstalt": [
+  "Slom Creditanstalta",
+  "Najveća austrijska banka nesposobna je za plaćanje."
+ ],
+ "Zweite Republik": [
+  "Druga Republika",
+  "Proglašenje neovisnosti Austrije."
+ ],
+ "iPhone": [
+  "iPhone",
+  "Pametni telefon mijenja svakodnevicu."
+ ],
+ "Ära Kreisky": [
+  "Doba Kreiskog",
+  "Bruno Kreisky postaje savezni kancelar (do 1983.)."
+ ],
+ "Ölkrise": [
+  "Naftna kriza",
+  "Šok cijena nafte; u Austriji se uvodi „dan bez automobila”."
+ ],
+ "Österreich in der EU": [
+  "Austrija u EU-u",
+  "Austrija pristupa Europskoj uniji."
+ ],
+ "Österreich-Ungarn": [
+  "Austro-Ugarska",
+  "Nagodbom nastaje Dvojna Monarhija."
+ ],
+ "Überfall auf die Sowjetunion": [
+  "Napad na Sovjetski Savez",
+  "Rat na istoku odnosi milijune žrtava."
+ ],
+ "„Anschluss“ Österreichs": [
+  "„Anschluss” Austrije",
+  "Ulaze njemačke postrojbe; Austrija postaje dio Njemačkog Reicha."
+ ]
+}

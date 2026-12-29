@@ -1,1 +1,274 @@
-{}
+{
+    "genitive": [
+        {
+            "as": "{1}"
+        }
+    ],
+    "who_ref": "{2} ({1})",
+    "who": "{1} {2}",
+    "who_age": "{1} {2} ({3})",
+    "who_ref_age": "{2} ({1}, {3})",
+    "h_me": "Ja",
+    "h_parents": "Rodičia a súrodenci",
+    "h_relatives": "Starí rodičia a ďalší príbuzní",
+    "h_descendants": "Deti a vnúčatá",
+    "h_family": "Čo sa v rodine stalo za posledných {1} rokov",
+    "h_world": "Čo sa vo svete stalo za posledných {1} rokov",
+    "intro": "Píše sa rok {1}. Volám sa {2}, môj vek: {3}.",
+    "intro_noage": "Píše sa rok {1}. Volám sa {2}.",
+    "unborn_me": "Píše sa rok {1}. Ešte nie som na svete – narodím sa v roku {2}.",
+    "dead_me": "Píše sa rok {1}. Už nežijem – rok môjho úmrtia: {2}.",
+    "age_0": "menej ako rok",
+    "age_1": "1 rok",
+    "age_n": "{1}",
+    "approx": "asi {1}",
+    "baby": "bábätko",
+    "live_in": "Moje bydlisko: {1}.",
+    "born_in": "Miesto môjho narodenia: {1}.",
+    "last_place": "Posledné známe miesto môjho života: {1} ({2} {3}).",
+    "occupation": "Moje povolanie: {1}.",
+    "married": "Manželstvo: {1}, od roku {2}.",
+    "partner": "Spolužitie: {1}, najneskôr od roku {2}.",
+    "divorced": "Rozvod: {1}, v roku {2}.",
+    "widowed": "Ovdovenie: {1}, úmrtie v roku {2}.",
+    "single": "Nie som v žiadnom vzťahu.",
+    "engaged": "Zasnúbenie: {1}, svadba plánovaná na rok {2}.",
+    "engaged_now": "Zasnúbenie: {1}, svadba ešte tento rok.",
+    "together": "Partnerský vzťah: {1}.",
+    "kids": "{1}: {2}.",
+    "kids_1": "Moje dieťa",
+    "kids_n": "Moje deti ({1})",
+    "my": [
+        "Môj",
+        "Moja",
+        "Môj"
+    ],
+    "is_age": "{1}: vek {2}.",
+    "is_age_occ": "{1}: vek {2}, povolanie: {3}.",
+    "no_dates": "Životné údaje neznáme: {1}.",
+    "died": "{1}: úmrtie v roku {2} {3}{4}.",
+    "died_unknown": "{1}: už nežije, dátum úmrtia neznámy.",
+    "died_0": "v dojčenskom veku",
+    "died_1": "vo veku 1 roka",
+    "died_n": "vo veku {1} rokov",
+    "when_i": ", môj vek vtedy: {1}",
+    "when_i_0": ", v mojom prvom roku života",
+    "before_me": ", ešte pred mojím narodením",
+    "parents_married": "Moji rodičia sú manželia od roku {1}.",
+    "parents_divorced": "Moji rodičia sú od roku {1} rozvedení.",
+    "step_0": "Môj otec a {1} sú manželia.",
+    "step_1": "Moja matka a {1} sú manželia.",
+    "siblings": "Moji súrodenci: {1}.",
+    "siblings_none": "Súrodencov nemám.",
+    "detail": "{1}: {2}.",
+    "grandparents": "Z mojich starých rodičov ešte žijú: {1}.",
+    "grandparents_1": "Z mojich starých rodičov ešte žije: {1}.",
+    "grandparents_none": "Moji starí rodičia už nežijú.",
+    "side": "{1}: {2}.",
+    "side_0": "Z otcovej strany",
+    "side_1": "Z matkinej strany",
+    "also": "a ďalej {1}",
+    "cousins_range": "bratranci a sesternice ({1}), vek {2} – {3}",
+    "nephews_list": "Moji synovci a netere: {1}.",
+    "nephews_range": "Moji synovci a netere ({1}): vek {2} – {3}.",
+    "h_partner": "Rodina: {1}",
+    "pf_parents": "Rodičia ({1}): {2}.",
+    "pf_siblings": "Súrodenci ({1}): {2}.",
+    "pf_grandparents": "Starí rodičia ({1}): {2}.",
+    "pf_aunts": "Strýkovia a tety ({1}): {2}.",
+    "pf_nephews": "Synovci a netere ({1}): {2}.",
+    "pf_cousin_kids": "Deti bratrancov a sesterníc ({1}): {2}.",
+    "with": "+",
+    "pf_cousins": "Bratranci a sesternice ({1}): {2}.",
+    "pf_children": "Deti z iného vzťahu ({1}): {2}.",
+    "pf_range": "spolu {1}, vek {2} – {3}",
+    "partner_word": "partner",
+    "grandkids_list": "Moje vnúčatá: {1}.",
+    "grandkids_range": "Moje vnúčatá ({1}): vek {2} – {3}.",
+    "ggkids_list": "Moje pravnúčatá: {1}.",
+    "ev_birth": "Narodenie: {1}.",
+    "ev_birth_me": "Moje narodenie.",
+    "ev_death": "Úmrtie: {1}, {2}.",
+    "ev_death_noage": "Úmrtie: {1}.",
+    "ev_marr": "Svadba: {1} a {2}.",
+    "ev_marr_me": "Moja svadba: {1}.",
+    "ev_div": "Rozvod: {1} a {2}.",
+    "ev_div_me": "Môj rozvod: {1}.",
+    "ev_own": "{1}.",
+    "i_was": "môj vek {1}",
+    "i_was_0": "môj prvý rok",
+    "before_birth": "pred mojím narodením",
+    "family_none": "V rodine nie je za tieto roky nič zaznamenané.",
+    "and": " a ",
+    "rel.focus": [
+        "ja",
+        "ja",
+        "ja"
+    ],
+    "rel.parent": [
+        "otec",
+        "mama",
+        "rodič"
+    ],
+    "rel.stepparent": [
+        "nevlastný otec",
+        "nevlastná mama",
+        "nevlastný rodič"
+    ],
+    "rel.grandparent": [
+        "starý otec",
+        "stará mama",
+        "starý rodič"
+    ],
+    "rel.sibling": [
+        "brat",
+        "sestra",
+        "súrodenec"
+    ],
+    "rel.half_sibling": [
+        "nevlastný brat",
+        "nevlastná sestra",
+        "nevlastný súrodenec"
+    ],
+    "rel.sibling_spouse": [
+        "švagor",
+        "švagriná",
+        "švagor/švagriná"
+    ],
+    "rel.aunt": [
+        "strýko",
+        "teta",
+        "strýko/teta"
+    ],
+    "rel.aunt_spouse": [
+        "strýko",
+        "teta",
+        "strýko/teta"
+    ],
+    "rel.cousin": [
+        "bratranec",
+        "sesternica",
+        "bratranec/sesternica"
+    ],
+    "rel.nephew": [
+        "synovec",
+        "neter",
+        "synovec/neter"
+    ],
+    "rel.spouse": [
+        "manžel",
+        "manželka",
+        "manžel/manželka"
+    ],
+    "rel.fiance": [
+        "snúbenec",
+        "snúbenica",
+        "snúbenec/snúbenica"
+    ],
+    "rel.partner": [
+        "partner",
+        "partnerka",
+        "partner/partnerka"
+    ],
+    "rel.inlaw": [
+        "svokor",
+        "svokra",
+        "svokor/svokra"
+    ],
+    "rel.inlaw_pending": [
+        "otec – {1}",
+        "mama – {1}",
+        "rodič – {1}"
+    ],
+    "rel.partner_sibling": [
+        "švagor",
+        "švagriná",
+        "švagor/švagriná"
+    ],
+    "rel.partner_sibling_pending": [
+        "brat – {1}",
+        "sestra – {1}",
+        "súrodenec – {1}"
+    ],
+    "rel.partner_sibling_spouse": [
+        "manžel – {1}",
+        "manželka – {1}",
+        "partner – {1}"
+    ],
+    "rel.partner_sibling_spouse_pending": [
+        "partner – {1}",
+        "partnerka – {1}",
+        "partner – {1}"
+    ],
+    "rel.partner_nephew": [
+        "synovec – {1}",
+        "neter – {1}",
+        "synovec/neter – {1}"
+    ],
+    "rel.partner_cousin_spouse": [
+        "manžel – {1}",
+        "manželka – {1}",
+        "partner – {1}"
+    ],
+    "rel.partner_cousin_spouse_pending": [
+        "partner – {1}",
+        "partnerka – {1}",
+        "partner – {1}"
+    ],
+    "rel.partner_cousin_child": [
+        "syn – {1}",
+        "dcéra – {1}",
+        "dieťa – {1}"
+    ],
+    "rel.partner_grandparent": [
+        "starý otec – {1}",
+        "stará mama – {1}",
+        "starý rodič – {1}"
+    ],
+    "rel.partner_aunt": [
+        "strýko – {1}",
+        "teta – {1}",
+        "strýko/teta – {1}"
+    ],
+    "rel.partner_cousin": [
+        "bratranec – {1}",
+        "sesternica – {1}",
+        "bratranec/sesternica – {1}"
+    ],
+    "rel.stepchild": [
+        "nevlastný syn",
+        "nevlastná dcéra",
+        "nevlastný syn/dcéra"
+    ],
+    "rel.stepchild_pending": [
+        "syn – {1}",
+        "dcéra – {1}",
+        "dieťa – {1}"
+    ],
+    "rel.child": [
+        "syn",
+        "dcéra",
+        "syn/dcéra"
+    ],
+    "rel.child_spouse": [
+        "zať",
+        "nevesta",
+        "zať/nevesta"
+    ],
+    "rel.grandchild": [
+        "vnuk",
+        "vnučka",
+        "vnuk/vnučka"
+    ],
+    "rel.grandchild_spouse": [
+        "manžel vnúčaťa",
+        "manželka vnúčaťa",
+        "partner vnúčaťa"
+    ],
+    "rel.greatgrandchild": [
+        "pravnuk",
+        "pravnučka",
+        "pravnuk/pravnučka"
+    ],
+    "later": "neskôr"
+}

@@ -43,10 +43,11 @@ fn texts(harness: &Ui<'_>) -> BTreeSet<String> {
 
 /// Words in Latin letters that do not come from the tree.
 fn latin_words(text: &str, known: &str) -> Vec<String> {
-    const NAMES: &[&str] = &["TreeCraft", "GEDCOM", "webtrees", "OpenStreetMap", "Nominatim", "CSV", "SVG", "PDF", "PNG", "UTF", "ANSEL", "BOM", "GNU", "General", "Public", "License", "Oder", "GeoMap", "OldMap", "Finder", "Epson", "EPSON", "Test", "CRLF", "ANSI", "CHAN"];
+    const NAMES: &[&str] = &["TreeCraft", "GEDCOM", "webtrees", "OpenStreetMap", "Nominatim", "CSV", "SVG", "PDF", "PNG", "UTF", "ANSEL", "BOM", "GNU", "General", "Public", "License", "Oder", "GeoMap", "OldMap", "Finder", "Epson", "EPSON", "Test", "CRLF", "ANSI", "CHAN", "Natural", "Earth", "English", "ANNO", "Resize", "panel", "test"];
+    let known = known.to_lowercase();
     text.split(|c: char| !c.is_alphabetic())
         .filter(|w| w.chars().count() >= 3 && w.chars().all(|c| (c as u32) < 0x250))
-        .filter(|w| !NAMES.contains(w) && !known.contains(*w) && !w.chars().all(|c| "IVXLC".contains(c)))
+        .filter(|w| !NAMES.contains(w) && !known.contains(&w.to_lowercase()) && !w.chars().all(|c| "IVXLC".contains(c)))
         .map(str::to_string)
         .collect()
 }

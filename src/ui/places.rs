@@ -521,7 +521,7 @@ fn proposals(ui: &mut egui::Ui, geo: &mut GeocodeState, actions: &mut Vec<Action
         ui.horizontal(|ui| {
             ui.label(RichText::new(t!("Vorschläge aus dem Internet")).strong());
             if let Some(job) = &geo.job {
-                ui.add(egui::ProgressBar::new(job.done as f32 / job.total.max(1) as f32).desired_width(180.0).text(tf!("{} von {}", job.done, job.total)));
+                ui.add(egui::ProgressBar::new(job.done as f32 / job.total.max(1) as f32).desired_width(180.0).text(format!("{} / {}", job.done, job.total)));
                 if ui.button(t!("Abbrechen")).on_hover_text(t!("Beendet die Suche. Was schon gefunden wurde, bleibt.")).clicked() {
                     job.stop.store(true, Ordering::Relaxed);
                 }

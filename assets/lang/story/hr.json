@@ -1,1 +1,274 @@
-{}
+{
+    "genitive": [
+        {
+            "as": "{1}"
+        }
+    ],
+    "who_ref": "{2} ({1})",
+    "who": "{1} {2}",
+    "who_age": "{1} {2} ({3})",
+    "who_ref_age": "{2} ({1}, {3})",
+    "h_me": "Ja",
+    "h_parents": "Roditelji, braća i sestre",
+    "h_relatives": "Djedovi, bake i ostali srodnici",
+    "h_descendants": "Djeca i unuci",
+    "h_family": "Što se u obitelji dogodilo u zadnjih {1} godina",
+    "h_world": "Što se u svijetu dogodilo u zadnjih {1} godina",
+    "intro": "Godina je {1}. Zovem se {2}, moja dob: {3}.",
+    "intro_noage": "Godina je {1}. Zovem se {2}.",
+    "unborn_me": "Godina je {1}. Još me nema na svijetu – godina mog rođenja: {2}.",
+    "dead_me": "Godina je {1}. Više ne živim – godina moje smrti: {2}.",
+    "age_0": "manje od godine dana",
+    "age_1": "1 godina",
+    "age_n": "{1}",
+    "approx": "otprilike {1}",
+    "baby": "beba",
+    "live_in": "Moje prebivalište: {1}.",
+    "born_in": "Mjesto mog rođenja: {1}.",
+    "last_place": "Zadnje poznato mjesto u mom životu: {1} ({2} {3}).",
+    "occupation": "Moje zanimanje: {1}.",
+    "married": "Brak: {1}, od {2}. godine.",
+    "partner": "Zajednički život: {1}, najkasnije od {2}. godine.",
+    "divorced": "Razvod: {1}, {2}. godine.",
+    "widowed": "Udovištvo: {1}, smrt {2}. godine.",
+    "single": "Nisam u braku.",
+    "engaged": "Zaruke: {1}, vjenčanje planirano {2}. godine.",
+    "engaged_now": "Zaruke: {1}, vjenčanje još ove godine.",
+    "together": "Veza: {1}.",
+    "kids": "{1}: {2}.",
+    "kids_1": "Moje dijete",
+    "kids_n": "Moja djeca ({1})",
+    "my": [
+        "Moj",
+        "Moja",
+        "Moj"
+    ],
+    "is_age": "{1}: dob {2}.",
+    "is_age_occ": "{1}: dob {2}, zanimanje: {3}.",
+    "no_dates": "Životni podaci nepoznati: {1}.",
+    "died": "{1}: smrt {2}. godine {3}{4}.",
+    "died_unknown": "{1}: više ne živi, datum smrti nepoznat.",
+    "died_0": "u dojenačkoj dobi",
+    "died_1": "u dobi od 1 godine",
+    "died_n": "(dob: {1})",
+    "when_i": ", moja dob tada: {1}",
+    "when_i_0": ", u mojoj prvoj godini života",
+    "before_me": ", još prije mog rođenja",
+    "parents_married": "Moji su roditelji u braku od {1}. godine.",
+    "parents_divorced": "Moji su roditelji razvedeni od {1}. godine.",
+    "step_0": "Moj otac i {1} su u braku.",
+    "step_1": "Moja majka i {1} su u braku.",
+    "siblings": "Moja braća i sestre: {1}.",
+    "siblings_none": "Nemam braće ni sestara.",
+    "detail": "{1}: {2}.",
+    "grandparents": "Od mojih djedova i baka još žive: {1}.",
+    "grandparents_1": "Od mojih djedova i baka još živi: {1}.",
+    "grandparents_none": "Moji djedovi i bake više ne žive.",
+    "side": "{1}: {2}.",
+    "side_0": "S očeve strane",
+    "side_1": "S majčine strane",
+    "also": "a uz to {1}",
+    "cousins_range": "bratići i sestrične ({1}), dob {2}–{3}",
+    "nephews_list": "Moji nećaci i nećakinje: {1}.",
+    "nephews_range": "Moji nećaci i nećakinje ({1}): dob {2}–{3}.",
+    "h_partner": "Obitelj: {1}",
+    "pf_parents": "Roditelji ({1}): {2}.",
+    "pf_siblings": "Braća i sestre ({1}): {2}.",
+    "pf_grandparents": "Djedovi i bake ({1}): {2}.",
+    "pf_aunts": "Stričevi, ujaci i tete ({1}): {2}.",
+    "pf_nephews": "Nećaci i nećakinje ({1}): {2}.",
+    "pf_cousin_kids": "Djeca bratića i sestrični ({1}): {2}.",
+    "with": "+",
+    "pf_cousins": "Bratići i sestrične ({1}): {2}.",
+    "pf_children": "Djeca iz druge veze ({1}): {2}.",
+    "pf_range": "ukupno {1}, dob {2}–{3}",
+    "partner_word": "partner",
+    "grandkids_list": "Moji unuci: {1}.",
+    "grandkids_range": "Moji unuci ({1}): dob {2}–{3}.",
+    "ggkids_list": "Moji praunuci: {1}.",
+    "ev_birth": "Rođenje: {1}.",
+    "ev_birth_me": "Moje rođenje.",
+    "ev_death": "Smrt: {1} {2}.",
+    "ev_death_noage": "Smrt: {1}.",
+    "ev_marr": "Vjenčanje: {1} i {2}.",
+    "ev_marr_me": "Moje vjenčanje: {1}.",
+    "ev_div": "Razvod: {1} i {2}.",
+    "ev_div_me": "Moj razvod: {1}.",
+    "ev_own": "{1}.",
+    "i_was": "moja dob {1}",
+    "i_was_0": "moja prva godina",
+    "before_birth": "prije mog rođenja",
+    "family_none": "U tim godinama u obitelji nije ništa zabilježeno.",
+    "and": " i ",
+    "rel.focus": [
+        "ja",
+        "ja",
+        "ja"
+    ],
+    "rel.parent": [
+        "otac",
+        "majka",
+        "roditelj"
+    ],
+    "rel.stepparent": [
+        "očuh",
+        "maćeha",
+        "očuh/maćeha"
+    ],
+    "rel.grandparent": [
+        "djed",
+        "baka",
+        "djed/baka"
+    ],
+    "rel.sibling": [
+        "brat",
+        "sestra",
+        "brat/sestra"
+    ],
+    "rel.half_sibling": [
+        "polubrat",
+        "polusestra",
+        "polubrat/polusestra"
+    ],
+    "rel.sibling_spouse": [
+        "šogor",
+        "šogorica",
+        "šogor/šogorica"
+    ],
+    "rel.aunt": [
+        "stric/ujak",
+        "teta",
+        "stric/ujak/teta"
+    ],
+    "rel.aunt_spouse": [
+        "tetak",
+        "strina/ujna",
+        "tetak/strina/ujna"
+    ],
+    "rel.cousin": [
+        "bratić",
+        "sestrična",
+        "bratić/sestrična"
+    ],
+    "rel.nephew": [
+        "nećak",
+        "nećakinja",
+        "nećak/nećakinja"
+    ],
+    "rel.spouse": [
+        "suprug",
+        "supruga",
+        "suprug/supruga"
+    ],
+    "rel.fiance": [
+        "zaručnik",
+        "zaručnica",
+        "zaručnik/zaručnica"
+    ],
+    "rel.partner": [
+        "partner",
+        "partnerica",
+        "partner/partnerica"
+    ],
+    "rel.inlaw": [
+        "svekar/punac",
+        "svekrva/punica",
+        "roditelj supružnika"
+    ],
+    "rel.inlaw_pending": [
+        "otac – {1}",
+        "majka – {1}",
+        "roditelj – {1}"
+    ],
+    "rel.partner_sibling": [
+        "šogor",
+        "šogorica",
+        "šogor/šogorica"
+    ],
+    "rel.partner_sibling_pending": [
+        "brat – {1}",
+        "sestra – {1}",
+        "brat/sestra – {1}"
+    ],
+    "rel.partner_sibling_spouse": [
+        "suprug – {1}",
+        "supruga – {1}",
+        "partner – {1}"
+    ],
+    "rel.partner_sibling_spouse_pending": [
+        "partner – {1}",
+        "partnerica – {1}",
+        "partner – {1}"
+    ],
+    "rel.partner_nephew": [
+        "nećak – {1}",
+        "nećakinja – {1}",
+        "nećak/nećakinja – {1}"
+    ],
+    "rel.partner_cousin_spouse": [
+        "suprug – {1}",
+        "supruga – {1}",
+        "partner – {1}"
+    ],
+    "rel.partner_cousin_spouse_pending": [
+        "partner – {1}",
+        "partnerica – {1}",
+        "partner – {1}"
+    ],
+    "rel.partner_cousin_child": [
+        "sin – {1}",
+        "kći – {1}",
+        "dijete – {1}"
+    ],
+    "rel.partner_grandparent": [
+        "djed – {1}",
+        "baka – {1}",
+        "djed/baka – {1}"
+    ],
+    "rel.partner_aunt": [
+        "stric/ujak – {1}",
+        "teta – {1}",
+        "stric/ujak/teta – {1}"
+    ],
+    "rel.partner_cousin": [
+        "bratić – {1}",
+        "sestrična – {1}",
+        "bratić/sestrična – {1}"
+    ],
+    "rel.stepchild": [
+        "pastorak",
+        "pastorka",
+        "pastorak/pastorka"
+    ],
+    "rel.stepchild_pending": [
+        "sin – {1}",
+        "kći – {1}",
+        "dijete – {1}"
+    ],
+    "rel.child": [
+        "sin",
+        "kći",
+        "sin/kći"
+    ],
+    "rel.child_spouse": [
+        "zet",
+        "snaha",
+        "zet/snaha"
+    ],
+    "rel.grandchild": [
+        "unuk",
+        "unuka",
+        "unuk/unuka"
+    ],
+    "rel.grandchild_spouse": [
+        "suprug unuke",
+        "supruga unuka",
+        "partner unuka/unuke"
+    ],
+    "rel.greatgrandchild": [
+        "praunuk",
+        "praunuka",
+        "praunuk/praunuka"
+    ],
+    "later": "kasnije"
+}

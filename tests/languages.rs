@@ -245,3 +245,18 @@ fn every_language_has_every_text() {
     wrong.retain(|w| only.as_ref().is_none_or(|l| w.starts_with(&format!("{l}:"))));
     assert!(wrong.is_empty(), "{} problems:\n{}", wrong.len(), wrong.iter().take(200).cloned().collect::<Vec<_>>().join("\n"));
 }
+
+/// The buttons of the copper engraving show what stands before the dash (or the colon), the rest
+/// is a hint; without either the button would carry the whole sentence.
+#[test]
+fn the_kinds_of_engraving_have_a_short_name() {
+    for lang in treecraft::i18n::Lang::ALL {
+        treecraft::i18n::set_lang_here(Some(lang));
+        for kind in treecraft::kupferstich::Kind::ALL {
+            let label = kind.label();
+            let name = label.split_once(" – ").or_else(|| label.split_once(": ")).map_or(label, |(name, _)| name);
+            assert!(name.chars().count() <= 32, "{lang:?}: {label}");
+        }
+    }
+    treecraft::i18n::set_lang_here(None);
+}

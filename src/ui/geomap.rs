@@ -247,9 +247,9 @@ impl App {
             ui.label(RichText::new(format!("{}", state.t.floor() as i64)).font(style::bold(20.0)));
             ui.spacing_mut().slider_width = (ui.available_width() - 330.0).clamp(80.0, 600.0);
             ui.add(egui::Slider::new(&mut state.t, start..=end).show_value(false)).on_hover_text(t!("Das Jahr, das die Karte zeigt"));
-            egui::ComboBox::from_id_salt("geomap-rate").selected_text(tf!("{:.0} Jahre/s", state.rate)).width(92.0).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("geomap-rate").selected_text(rate_name(state.rate)).width(92.0).show_ui(ui, |ui| {
                 for rate in geomap::RATES {
-                    ui.selectable_value(&mut state.rate, rate, tf!("{rate:.0} Jahre/s"));
+                    ui.selectable_value(&mut state.rate, rate, rate_name(rate));
                 }
             }).response.on_hover_text(t!("Wie schnell die Jahre beim Abspielen vergehen")).widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, t!("Geschwindigkeit")));
         });
@@ -478,4 +478,10 @@ impl App {
 
 fn state_selected<'a>(selected: &'a Option<String>, root: &'a str) -> Option<&'a str> {
     selected.as_deref().or(Some(root)).filter(|x| !x.is_empty())
+}
+
+/// "10 Jahre/s", how fast the years pass.
+fn rate_name(rate: f64) -> String {
+    let years = rate.round() as i32;
+    format!("{}/s", tn!(years, "1 Jahr", "{n} Jahre", n = years))
 }

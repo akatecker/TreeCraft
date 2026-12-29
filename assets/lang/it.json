@@ -12,7 +12,6 @@
   " I {uses} rimandi ad esso vengono rimossi."
  ],
  " Die Personen selbst bleiben erhalten, sind danach aber nicht mehr als Paar, Eltern und Kinder verbunden.": " Le persone in sé restano, ma non sono più collegate come coppia, genitori e figli.",
- " Jahre": " anni",
  " Mit Koordinaten bei 1 Ortsangabe. ¦  Mit Koordinaten bei {n} Ortsangaben.": [
   " Con coordinate per 1 luogo.",
   " Con coordinate per {n} luoghi."
@@ -1421,7 +1420,6 @@
  "zwischen {a} und {b}|{a} und {b}|zwischen {a} - {b}|zwischen {a}-{b}##Eingabe": "tra il {a} e il {b}|fra il {a} e il {b}|tra {a} e {b}|fra {a} e {b}|{a} e {b}|tra {a} - {b}|tra {a}-{b}",
  "{0} ({drop}) geht in {1} ({keep}) auf. Das lässt sich mit „Rückgängig“ zurücknehmen.": "{0} ({drop}) confluisce in {1} ({keep}). Si può ripristinare con «Annulla azione».",
  "{0} Befunde sind ausgeblendet.": "Osservazioni nascoste: {0}.",
- "{0} Jahre/s": "{0} anni/s",
  "{0} Orte der Datei haben hier schon andere Koordinaten, zum Beispiel {1}. Ersetzen lässt sich nicht zurücknehmen.": "{0} luoghi del file hanno già qui altre coordinate, ad esempio {1}. La sostituzione non è reversibile.",
  "{0} als GEDCOM-Text bearbeitet": "Modificato come testo GEDCOM: {0}",
  "{0} angelegt": "Record creato: {0}",
@@ -1523,7 +1521,6 @@
  "{person} hat weitere {more}. Klick: das Diagramm von hier aus zeigen": "{person} – ce ne sono altri: {more}. Clic: mostra il diagramma a partire da qui",
  "{prefix}: Datum": "{prefix}: data",
  "{prefix}: Ort": "{prefix}: luogo",
- "{rate} Jahre/s": "{rate} anni/s",
  "{read} Orte gelesen, {added} neu aufgenommen.": "Luoghi letti: {read}; nuovi: {added}.",
  "{role} {0} nennt die Familie nicht als eigene Familie.": "{role} {0}: il suo record non indica questa famiglia come propria.",
  "{shown} von {0}": "{shown} di {0}",

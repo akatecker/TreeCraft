@@ -14,7 +14,6 @@
   " Odstranjenih bo {uses} sklicev nanj."
  ],
  " Die Personen selbst bleiben erhalten, sind danach aber nicht mehr als Paar, Eltern und Kinder verbunden.": " Same osebe ostanejo ohranjene, vendar potem niso več povezane kot par, starši in otroci.",
- " Jahre": " let",
  " Mit Koordinaten bei 1 Ortsangabe. ¦  Mit Koordinaten bei {n} Ortsangaben.": [
   " S koordinatami pri {n} navedbi kraja.",
   " S koordinatami pri {n} navedbah kraja.",
@@ -1495,7 +1494,6 @@
  "zwischen {a} und {b}|{a} und {b}|zwischen {a} - {b}|zwischen {a}-{b}##Eingabe": "med {a} in {b}|{a} in {b}|med {a} - {b}|med {a}-{b}",
  "{0} ({drop}) geht in {1} ({keep}) auf. Das lässt sich mit „Rückgängig“ zurücknehmen.": "{0} ({drop}) se združi v {1} ({keep}). To lahko prekličete z »Razveljavi«.",
  "{0} Befunde sind ausgeblendet.": "Skrite ugotovitve: {0}.",
- "{0} Jahre/s": "{0} let/s",
  "{0} Orte der Datei haben hier schon andere Koordinaten, zum Beispiel {1}. Ersetzen lässt sich nicht zurücknehmen.": "Število krajev iz datoteke, ki imajo tu že druge koordinate: {0}, na primer {1}. Zamenjave ni mogoče razveljaviti.",
  "{0} als GEDCOM-Text bearbeitet": "Urejeno kot besedilo GEDCOM: {0}",
  "{0} angelegt": "Ustvarjeno: {0}",
@@ -1526,7 +1524,7 @@
  "{0} und {1} wurden im Abstand von nur {gap} Tagen geboren.": "Razmik med rojstvoma oseb {0} in {1} je premajhen (dni: {gap}).",
  "{0} verweist auf @{target}@, das es nicht gibt.": "{0} kaže na @{target}@, ki ne obstaja.",
  "{0} verweist auf @{target}@, das ist {1}, {2}.": "{0} kaže na @{target}@, to pa je {1}, {2}.",
- "{0} von {1}": "{0} od {1}",
+ "{0} von {1}": "{0} osebe {1}",
  "{0} von {1} Orten · {with} mit eigenen Koordinaten": "Kraji: {0} od {1} · z lastnimi koordinatami: {with}",
  "{0} von {1} hinzufügen": "{0} osebe {1} – dodaj",
  "{0} von {anchor_name}: {1}": "{0} osebe {anchor_name}: {1}",
@@ -1603,7 +1601,6 @@
  "{person} hat weitere {more}. Klick: das Diagramm von hier aus zeigen": "{more}, nadaljevanje: {person}. Klik: prikaže diagram od tu naprej",
  "{prefix}: Datum": "{prefix}: datum",
  "{prefix}: Ort": "{prefix}: kraj",
- "{rate} Jahre/s": "{rate} let/s",
  "{read} Orte gelesen, {added} neu aufgenommen.": "Prebrani kraji: {read}, na novo dodani: {added}.",
  "{role} {0} nennt die Familie nicht als eigene Familie.": "{role} {0} te družine ne navaja kot lastne družine.",
  "{shown} von {0}": "{shown} od {0}",

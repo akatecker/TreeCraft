@@ -15,7 +15,6 @@
  ],
  " Die Personen selbst bleiben erhalten, sind danach aber nicht mehr als Paar, Eltern und Kinder verbunden.": " The people are kept, but will no longer be connected as a couple, parents and children.",
  " Heirat, Scheidung und Verlobung stehen bei der Familie: nimm die Kennung aus partners von get_person.": " Marriage, divorce and engagement belong to the family: use the ID from partners in get_person.",
- " Jahre": " years",
  " Mit Koordinaten bei 1 Ortsangabe. ¦  Mit Koordinaten bei {n} Ortsangaben.": [
   " With coordinates for 1 place entry.",
   " With coordinates for {n} place entries."
@@ -1687,7 +1686,6 @@
  "zwischen {a} und {b}|{a} und {b}|zwischen {a} - {b}|zwischen {a}-{b}##Eingabe": "between {a} and {b}|{a} and {b}|bet. {a} and {b}|between {a} - {b}|between {a}-{b}",
  "{0} ({drop}) geht in {1} ({keep}) auf. Das lässt sich mit „Rückgängig“ zurücknehmen.": "{0} ({drop}) will be merged into {1} ({keep}). “Undo” takes this back.",
  "{0} Befunde sind ausgeblendet.": "Hidden findings: {0}.",
- "{0} Jahre/s": "{0} years/s",
  "{0} Orte der Datei haben hier schon andere Koordinaten, zum Beispiel {1}. Ersetzen lässt sich nicht zurücknehmen.": "{0} places in the file already have different coordinates here, for example {1}. Replacing them cannot be undone.",
  "{0} Vorhanden: {1}.": "{0} Available: {1}.",
  "{0} als GEDCOM-Text bearbeitet": "{0} edited as GEDCOM text",
@@ -1814,7 +1812,6 @@
  "{person} hat weitere {more}. Klick: das Diagramm von hier aus zeigen": "More: {more} of {person}. Click to show the chart from here",
  "{prefix}: Datum": "{prefix}: date",
  "{prefix}: Ort": "{prefix}: place",
- "{rate} Jahre/s": "{rate} years/s",
  "{read} Orte gelesen, {added} neu aufgenommen.": "Places read: {read}, newly added: {added}.",
  "{role} {0} nennt die Familie nicht als eigene Familie.": "{role} {0} does not list this family as their own.",
  "{shown} von {0}": "{shown} of {0}",

@@ -278,11 +278,19 @@ impl MapState {
             let line = Stroke::new(1.0, if dark { Color32::from_gray(64) } else { Color32::from_rgb(210, 217, 223) });
             let text = if dark { Color32::from_gray(120) } else { Color32::from_rgb(140, 150, 158) };
             let label = |v: f64, pos: &str, neg: &str| format!("{}°{}", ((v.abs() * 100.0).round() / 100.0), if v >= 0.0 { pos } else { neg });
+            let east = match crate::i18n::lang() {
+                crate::i18n::Lang::De => "O",
+                _ => "E",
+            };
+            let west = match crate::i18n::lang() {
+                crate::i18n::Lang::Fr | crate::i18n::Lang::Es | crate::i18n::Lang::It => "O",
+                _ => "W",
+            };
             let mut lon = (lon0 / step).floor() * step;
             while lon <= lon1 {
                 let x = screen(project(lon, 0.0).0, 0.0).x;
                 painter.line_segment([Pos2::new(x, rect.top()), Pos2::new(x, rect.bottom())], line);
-                painter.text(Pos2::new(x + 3.0, rect.top() + 3.0), egui::Align2::LEFT_TOP, label(lon, "O", "W"), FontId::proportional(10.5), text);
+                painter.text(Pos2::new(x + 3.0, rect.top() + 3.0), egui::Align2::LEFT_TOP, label(lon, east, west), FontId::proportional(10.5), text);
                 lon += step;
             }
             let mut lat = (lat0 / step).floor() * step;

@@ -1,1 +1,678 @@
-{}
+{
+ "ABGB tritt in Kraft": [
+  "Vstupuje v platnost ABGB",
+  "V dědičných zemích platí Všeobecný zákoník občanský."
+ ],
+ "Allgemeine Schulordnung": [
+  "Všeobecný školní řád",
+  "Marie Terezie zavádí povinné vyučování dětí od 6 do 12 let."
+ ],
+ "Allgemeines Krankenhaus Wien": [
+  "Všeobecná nemocnice ve Vídni",
+  "Josef II. otevírá tehdy největší nemocnici v Evropě."
+ ],
+ "Allgemeines Männerwahlrecht": [
+  "Všeobecné volební právo mužů",
+  "Všichni muži od 24 let smějí volit Říšskou radu."
+ ],
+ "Amerikanischer Bürgerkrieg": [
+  "Americká občanská válka",
+  "Válka Severu proti Jihu (do roku 1865); poté je zrušeno otroctví."
+ ],
+ "Annexion Bosniens": [
+  "Anexe Bosny",
+  "Rakousko-Uhersko anektuje Bosnu a Hercegovinu."
+ ],
+ "Anschläge auf das World Trade Center": [
+  "Útoky na Světové obchodní centrum",
+  "Teroristické útoky v New Yorku a Washingtonu s téměř 3 000 mrtvých."
+ ],
+ "Atlantikflug": [
+  "Let přes Atlantik",
+  "Charles Lindbergh letí sám a bez mezipřistání z New Yorku do Paříže."
+ ],
+ "Atombombe auf Hiroshima": [
+  "Atomová bomba na Hirošimu",
+  "9. srpna následuje Nagasaki; Japonsko kapituluje."
+ ],
+ "Attentat auf Hitler": [
+  "Atentát na Hitlera",
+  "Pokus o převrat kolem Stauffenberga selhává."
+ ],
+ "Attentat von Sarajevo": [
+  "Atentát v Sarajevu",
+  "Je zavražděn následník trůnu František Ferdinand s manželkou Žofií."
+ ],
+ "Aufhebung der Leibeigenschaft": [
+  "Zrušení nevolnictví",
+  "V Čechách a na Moravě se rolníci smějí volně ženit, stěhovat a volit si povolání."
+ ],
+ "Ausschaltung des Parlaments": [
+  "Vyřazení parlamentu",
+  "Dollfuß vládne bez Národní rady; vzniká stavovský stát."
+ ],
+ "Aussiedlung aus der Tschechoslowakei": [
+  "Vysídlení z Československa",
+  "Odsunuty jsou téměř tři miliony německy mluvících obyvatel."
+ ],
+ "Automobil": [
+  "Automobil",
+  "Carl Benz přihlašuje svůj motorový vůz k patentu."
+ ],
+ "Bau der Berliner Mauer": [
+  "Stavba Berlínské zdi",
+  "NDR uzavírá Západní Berlín."
+ ],
+ "Bauernbefreiung": [
+  "Zrušení poddanství",
+  "Ruší se poddanství a robota."
+ ],
+ "Befreiung von Auschwitz": [
+  "Osvobození Osvětimi",
+  "Rudá armáda osvobozuje vyhlazovací tábor."
+ ],
+ "Beginn des Ersten Weltkriegs": [
+  "Začátek první světové války",
+  "Rakousko-Uhersko vyhlašuje válku Srbsku; miliony mužů musí narukovat."
+ ],
+ "Beginn des Zweiten Weltkriegs": [
+  "Začátek druhé světové války",
+  "Německo přepadá Polsko."
+ ],
+ "Berlin-Blockade": [
+  "Blokáda Berlína",
+  "Západní sektory zásobuje téměř rok letecký most."
+ ],
+ "Bombenkrieg über Wien": [
+  "Bombardování Vídně",
+  "Těžké nálety zasahují Vídeň a průmyslové oblasti."
+ ],
+ "Brünner Todesmarsch": [
+  "Brněnský pochod smrti",
+  "Německy mluvící obyvatelé Brna jsou vyhnáni směrem k Rakousku."
+ ],
+ "Bundesrepublik Deutschland": [
+  "Spolková republika Německo",
+  "Vstupuje v platnost základní zákon; v říjnu následuje NDR."
+ ],
+ "Bundesverfassung": [
+  "Spolková ústava",
+  "Je přijat rakouský spolkový ústavní zákon."
+ ],
+ "Burgenland kommt zu Österreich": [
+  "Burgenland připadá Rakousku",
+  "Dosud uherské německojazyčné území se stává rakouskou spolkovou zemí."
+ ],
+ "Börsenkrach in New York": [
+  "Krach na newyorské burze",
+  "Začíná světová hospodářská krize; následuje masová nezaměstnanost."
+ ],
+ "COVID-19-Pandemie": [
+  "Pandemie covidu-19",
+  "WHO vyhlašuje pandemii; 16. března začíná v Rakousku první lockdown."
+ ],
+ "Charta 77": [
+  "Charta 77",
+  "Zastánci občanských práv kolem Václava Havla žádají dodržování lidských práv."
+ ],
+ "Cholera in Mitteleuropa": [
+  "Cholera ve střední Evropě",
+  "První epidemie cholery zasahuje Vídeň, Prahu a Brno."
+ ],
+ "Deutsch-Französischer Krieg": [
+  "Prusko-francouzská válka",
+  "Francie vyhlašuje válku Prusku; roku 1871 vzniká Německé císařství."
+ ],
+ "Deutsche Wiedervereinigung": [
+  "Znovusjednocení Německa",
+  "NDR přistupuje ke Spolkové republice."
+ ],
+ "Deutsches Kaiserreich": [
+  "Německé císařství",
+  "Vilém I. je ve Versailles prohlášen německým císařem."
+ ],
+ "Dezemberverfassung": [
+  "Prosincová ústava",
+  "Základní státní zákon o obecných právech státních občanů."
+ ],
+ "EU-Osterweiterung": [
+  "Rozšíření EU na východ",
+  "Do EU vstupuje Česko a dalších devět států."
+ ],
+ "Einsturz der Reichsbrücke": [
+  "Zřícení Říšského mostu",
+  "Vídeňský most přes Dunaj se časně ráno zřítí."
+ ],
+ "Eiserner Vorhang durchschnitten": [
+  "Přestřižení železné opony",
+  "Ministři zahraničí Mock a Horn přestřihují hraniční plot."
+ ],
+ "Ende der Sowjetunion": [
+  "Konec Sovětského svazu",
+  "SSSR se rozpadá."
+ ],
+ "Ende des Ersten Weltkriegs": [
+  "Konec první světové války",
+  "Příměří v Compiègne; Rakousko-Uhersko kapitulovalo už 3. listopadu."
+ ],
+ "Ende des Heiligen Römischen Reiches": [
+  "Konec Svaté říše římské",
+  "František II. odkládá korunu římskoněmeckého císaře."
+ ],
+ "Ende des Prager Frühlings": [
+  "Konec pražského jara",
+  "Do Československa vpadají vojska Varšavské smlouvy."
+ ],
+ "Erdbeben von Lissabon": [
+  "Zemětřesení v Lisabonu",
+  "Zemětřesení, tsunami a požáry ničí Lisabon a otřásají myšlením osvícenství."
+ ],
+ "Erste Dampfeisenbahn Österreichs": [
+  "První parní železnice v Rakousku",
+  "Severní dráha císaře Ferdinanda jezdí z Floridsdorfu do Deutsch-Wagramu."
+ ],
+ "Erste Herztransplantation": [
+  "První transplantace srdce",
+  "Christiaan Barnard v Kapském Městě transplantuje srdce."
+ ],
+ "Erste öffentliche Eisenbahn": [
+  "První veřejná železnice",
+  "Mezi Stocktonem a Darlingtonem jezdí první parní vlak pro cestující."
+ ],
+ "Erster Mai": [
+  "První máj",
+  "První velká májová manifestace dělnického hnutí ve vídeňském Prátru."
+ ],
+ "Erster Mensch im All": [
+  "První člověk ve vesmíru",
+  "Jurij Gagarin oblétá Zemi."
+ ],
+ "Erster Motorflug": [
+  "První motorový let",
+  "Bratři Wrightové létají u Kitty Hawku."
+ ],
+ "Eröffnung der Ringstraße": [
+  "Otevření Okružní třídy",
+  "Slavnostně se otevírá vídeňský reprezentační bulvár Ringstraße."
+ ],
+ "Euro-Bargeld": [
+  "Eurové bankovky a mince",
+  "Euro nahrazuje šilink a německou marku."
+ ],
+ "Fall der Berliner Mauer": [
+  "Pád Berlínské zdi",
+  "Otevírá se hranice mezi Východem a Západem."
+ ],
+ "Februarkämpfe": [
+  "Únorové boje",
+  "Občanská válka mezi vládou a sociálními demokraty."
+ ],
+ "Fernsehen in Österreich": [
+  "Televize v Rakousku",
+  "Začíná zkušební televizní vysílání."
+ ],
+ "Fluchtbewegung über die Balkanroute": [
+  "Uprchlíci na balkánské trase",
+  "Přes Maďarsko přicházejí do Rakouska a Německa desetitisíce uprchlíků."
+ ],
+ "Fotografie": [
+  "Fotografie",
+  "V Paříži je veřejně představena daguerrotypie."
+ ],
+ "Franz Joseph I. wird Kaiser": [
+  "František Josef I. císařem",
+  "Osmnáctiletý císař nastupuje v Olomouci na trůn a vládne 68 let."
+ ],
+ "Frauen wählen": [
+  "Ženy volí",
+  "První volby v Rakousku s volebním právem žen."
+ ],
+ "Fukushima": [
+  "Fukušima",
+  "Zemětřesení, tsunami a jaderná havárie v Japonsku."
+ ],
+ "Glühlampe": [
+  "Žárovka",
+  "Thomas Edison vyvíjí trvanlivou žárovku; šíří se elektrické světlo."
+ ],
+ "Google": [
+  "Google",
+  "Vzniká společnost provozující internetový vyhledávač."
+ ],
+ "Gründung der Tschechoslowakei": [
+  "Vznik Československa",
+  "V Praze je vyhlášen samostatný československý stát."
+ ],
+ "Hainfelder Parteitag": [
+  "Hainfeldský sjezd",
+  "V Hainfeldu vzniká Sociálnědemokratická dělnická strana."
+ ],
+ "Hitler wird Reichskanzler": [
+  "Hitler říšským kancléřem",
+  "V Německu začíná nacistická diktatura."
+ ],
+ "Hochzeit von Franz Joseph und Elisabeth": [
+  "Svatba Františka Josefa a Alžběty",
+  "Císař si ve Vídni bere Alžbětu Bavorskou („Sisi“)."
+ ],
+ "Hungerkrise": [
+  "Hladová krize",
+  "Neúroda a plíseň bramborová přinášejí v letech 1846/47 hlad a drahotu v celé Evropě."
+ ],
+ "Hungersnot in Böhmen": [
+  "Hladomor v Čechách",
+  "Neúroda vede v letech 1771/72 k jedné z nejtěžších hladových katastrof v Čechách."
+ ],
+ "Hyperinflation in Deutschland": [
+  "Hyperinflace v Německu",
+  "Peníze ztrácejí hodnotu; bochník chleba stojí miliardy marek."
+ ],
+ "Immerwährende Neutralität": [
+  "Trvalá neutralita",
+  "Národní rada přijímá zákon o neutralitě."
+ ],
+ "Italien tritt in den Krieg ein": [
+  "Itálie vstupuje do války",
+  "Na jihozápadní frontě začínají bitvy na Soči."
+ ],
+ "Jahr ohne Sommer": [
+  "Rok bez léta",
+  "Po výbuchu sopky Tambora přichází do střední Evropy neúroda a hlad."
+ ],
+ "Jahrhunderthochwasser": [
+  "Stoletá povodeň",
+  "Vltava, Kamp a Dunaj se vylévají z břehů; pod vodou jsou Praha a Dolní Rakousy."
+ ],
+ "Jahrhunderthochwasser in Mähren": [
+  "Stoletá povodeň na Moravě",
+  "Záplavy na řekách Moravě a Odře."
+ ],
+ "Jugoslawienkriege": [
+  "Války v Jugoslávii",
+  "Slovinsko a Chorvatsko vyhlašují nezávislost; následují války."
+ ],
+ "Juliputsch": [
+  "Červencový puč",
+  "Nacisté zavraždí spolkového kancléře Dollfuße."
+ ],
+ "Justizpalastbrand": [
+  "Požár Justičního paláce",
+  "Po rozsudku v případu Schattendorf hoří Justiční palác; umírá 89 lidí."
+ ],
+ "Kaiserin Elisabeth ermordet": [
+  "Zavraždění císařovny Alžběty",
+  "Sisi je v Ženevě ubodána anarchistou."
+ ],
+ "Kaisertum Österreich": [
+  "Rakouské císařství",
+  "František II. přijímá titul rakouského císaře."
+ ],
+ "Kampf um Wien endet": [
+  "Konec bojů o Vídeň",
+  "Rudá armáda dobývá Vídeň."
+ ],
+ "Kennedy ermordet": [
+  "Zavraždění Kennedyho",
+  "Prezident USA John F. Kennedy je zastřelen v Dallasu."
+ ],
+ "Kino": [
+  "Kino",
+  "Bratři Lumièrové v Paříži poprvé promítají filmy platícímu publiku."
+ ],
+ "Kommunistische Machtübernahme": [
+  "Komunistický převrat",
+  "V Československu přebírá moc KSČ."
+ ],
+ "Koreakrieg": [
+  "Korejská válka",
+  "Studená válka se v Koreji mění v horkou."
+ ],
+ "Kriegsende in Europa": [
+  "Konec války v Evropě",
+  "Bezpodmínečná kapitulace wehrmachtu."
+ ],
+ "Kubakrise": [
+  "Karibská krize",
+  "Svět stojí na pokraji jaderné války."
+ ],
+ "Landung in der Normandie": [
+  "Vylodění v Normandii",
+  "Spojenci otevírají západní frontu („den D“)."
+ ],
+ "Letzte große Pest in Wien": [
+  "Poslední velký mor ve Vídni",
+  "Jako poděkování je přislíbena stavba kostela sv. Karla Boromejského."
+ ],
+ "Lidice": [
+  "Lidice",
+  "Po atentátu na Heydricha je vyhlazena obec Lidice."
+ ],
+ "Maria Theresia übernimmt die Herrschaft": [
+  "Marie Terezie nastupuje na trůn",
+  "Po smrti Karla VI. vládne habsburské monarchii (do roku 1780)."
+ ],
+ "Marshallplan": [
+  "Marshallův plán",
+  "USA ohlašují pomoc na obnovu Evropy."
+ ],
+ "Mondlandung": [
+  "Přistání na Měsíci",
+  "Neil Armstrong jako první člověk vstupuje na Měsíc."
+ ],
+ "Mozart geboren": [
+  "Narozen Mozart",
+  "V Salcburku přichází na svět Wolfgang Amadeus Mozart."
+ ],
+ "Märzrevolution": [
+  "Březnová revoluce",
+  "Povstání ve Vídni; Metternich odstupuje, je přislíbena svoboda tisku a ústava."
+ ],
+ "Münchner Abkommen": [
+  "Mnichovská dohoda",
+  "Československo musí odstoupit Sudety Německu."
+ ],
+ "Napoleon wird Kaiser": [
+  "Napoleon císařem",
+  "Napoleon Bonaparte se v Paříži korunuje císařem Francouzů."
+ ],
+ "Napoleons Russlandfeldzug": [
+  "Napoleonovo tažení do Ruska",
+  "Velká armáda vpadá do Ruska a v zimě hyne."
+ ],
+ "Neue Matrikenführung": [
+  "Nové vedení matrik",
+  "Josefínský předpis: matriky narozených, oddaných a zemřelých se vedou v tabulkách."
+ ],
+ "Nordbahn erreicht Brünn": [
+  "Severní dráha dosahuje Brna",
+  "Vídeň a Brno spojuje železnice."
+ ],
+ "Novemberpogrom": [
+  "Listopadový pogrom",
+  "Hoří synagogy; Židé jsou zatýkáni, týráni a vražděni."
+ ],
+ "Oktoberrevolution": [
+  "Říjnová revoluce",
+  "V Rusku přebírají moc bolševici."
+ ],
+ "Olympische Spiele": [
+  "Olympijské hry",
+  "V Aténách začínají první novodobé olympijské hry."
+ ],
+ "Pearl Harbor": [
+  "Pearl Harbor",
+  "Japonsko útočí na americké loďstvo; USA vstupují do války."
+ ],
+ "Penicillin": [
+  "Penicilin",
+  "Alexander Fleming objevuje první antibiotikum."
+ ],
+ "Personal Computer": [
+  "Osobní počítač",
+  "IBM představuje PC; počítače pronikají do kanceláří a domácností."
+ ],
+ "Pest in Wien": [
+  "Mor ve Vídni",
+  "Vídeň zasahuje jedna z nejtěžších morových epidemií (doba „milého Augustina“)."
+ ],
+ "Pockenimpfung": [
+  "Očkování proti neštovicím",
+  "Edward Jenner poprvé očkuje kravskými neštovicemi; očkování se rychle šíří."
+ ],
+ "Prager Aufstand": [
+  "Pražské povstání",
+  "Pražané povstávají proti německé okupaci."
+ ],
+ "Pragmatische Sanktion": [
+  "Pragmatická sankce",
+  "Habsburské země se mají dědit nedělitelně, a to i po ženské linii."
+ ],
+ "Preußen fällt in Schlesien ein": [
+  "Prusko vpadá do Slezska",
+  "Začíná první slezská válka a válka o rakouské dědictví."
+ ],
+ "Protektorat Böhmen und Mähren": [
+  "Protektorát Čechy a Morava",
+  "Německo obsazuje zbytek českých zemí."
+ ],
+ "Radio in Österreich": [
+  "Rozhlas v Rakousku",
+  "Společnost RAVAG zahajuje pravidelné vysílání."
+ ],
+ "Reichsvolksschulgesetz": [
+  "Říšský školský zákon",
+  "Osmiletá školní docházka a státní dohled nad školami."
+ ],
+ "Relativitätstheorie": [
+  "Teorie relativity",
+  "Albert Einstein zveřejňuje speciální teorii relativity."
+ ],
+ "Republik Deutschösterreich": [
+  "Republika Německé Rakousko",
+  "Před vídeňským parlamentem je vyhlášena republika."
+ ],
+ "Ringtheaterbrand": [
+  "Požár Ringtheatru",
+  "Při požáru vídeňského divadla umírá více než 380 lidí."
+ ],
+ "Russischer Angriff auf die Ukraine": [
+  "Ruský útok na Ukrajinu",
+  "Válka v Evropě; na útěku jsou miliony lidí."
+ ],
+ "Römische Verträge": [
+  "Římské smlouvy",
+  "Vzniká Evropské hospodářské společenství."
+ ],
+ "Röntgenstrahlen": [
+  "Rentgenové záření",
+  "Wilhelm Conrad Röntgen objevuje paprsky, které nesou jeho jméno."
+ ],
+ "Samtene Revolution": [
+  "Sametová revoluce",
+  "Pokojný pád komunistického režimu v Československu."
+ ],
+ "Schilling statt Krone": [
+  "Šilink místo koruny",
+  "Po inflaci se zavádí nová měna, šilink."
+ ],
+ "Schlacht am Kahlenberg": [
+  "Bitva u Vídně (Kahlenberg)",
+  "Osvobozovací vojsko ukončí druhé turecké obléhání Vídně."
+ ],
+ "Schlacht bei Aspern": [
+  "Bitva u Aspern",
+  "První velká porážka Napoleona; Vídeň přesto zůstává obsazená."
+ ],
+ "Schlacht bei Austerlitz": [
+  "Bitva u Slavkova",
+  "Napoleon u Slavkova nedaleko Brna poráží Rakousko a Rusko."
+ ],
+ "Schlacht bei Königgrätz": [
+  "Bitva u Hradce Králové",
+  "Prusko poráží Rakousko u Sadové; Rakousko odchází z Německého spolku."
+ ],
+ "Schlacht bei Solferino": [
+  "Bitva u Solferina",
+  "Rakousko ztrácí Lombardii; utrpení raněných vede k založení Červeného kříže."
+ ],
+ "Schlacht bei Waterloo": [
+  "Bitva u Waterloo",
+  "Konečná porážka Napoleona."
+ ],
+ "Schlesien an Preußen": [
+  "Slezsko připadá Prusku",
+  "Vratislavským mírem ztrácí Rakousko větší část Slezska."
+ ],
+ "Seelenkonskription und Hausnummern": [
+  "Soupis obyvatel a čísla domů",
+  "V habsburské monarchii se poprvé číslují všechny domy a sčítají jejich obyvatelé."
+ ],
+ "Siebenjähriger Krieg": [
+  "Sedmiletá válka",
+  "Prusko vpadá do Saska; válka v Evropě i v zámoří trvá do roku 1763."
+ ],
+ "Spanische Grippe": [
+  "Španělská chřipka",
+  "Pandemie chřipky si po celém světě vyžádá desítky milionů obětí (do roku 1920)."
+ ],
+ "Sputnik": [
+  "Sputnik",
+  "První umělá družice obíhá Zemi."
+ ],
+ "Staat Israel": [
+  "Stát Izrael",
+  "David Ben Gurion vyhlašuje Stát Izrael."
+ ],
+ "Staatsbankrott": [
+  "Státní bankrot",
+  "Rakousko snižuje hodnotu papírových peněz na pětinu; mnoho úspor je ztraceno."
+ ],
+ "Staatsvertrag": [
+  "Státní smlouva",
+  "„Rakousko je svobodné!“ – končí doba okupace."
+ ],
+ "Stalingrad": [
+  "Stalingrad",
+  "Kapitulace 6. armády; obrat ve válce."
+ ],
+ "Sturm auf die Bastille": [
+  "Dobytí Bastily",
+  "Začíná Velká francouzská revoluce."
+ ],
+ "Telefon": [
+  "Telefon",
+  "Alexander Graham Bell uskutečňuje první telefonní hovor."
+ ],
+ "Tod Kaiser Franz Josephs": [
+  "Smrt císaře Františka Josefa",
+  "Po 68 letech vlády nastupuje Karel I."
+ ],
+ "Tod Maria Theresias": [
+  "Smrt Marie Terezie",
+  "Josef II. nyní vládne sám a prosazuje reformy."
+ ],
+ "Tod Stalins": [
+  "Smrt Stalina",
+  "V Sovětském svazu končí Stalinova éra."
+ ],
+ "Toleranzpatent": [
+  "Toleranční patent",
+  "Protestanti, pravoslavní a později židé smějí svobodně vyznávat víru v soukromí."
+ ],
+ "Tragödie von Mayerling": [
+  "Tragédie v Mayerlingu",
+  "Korunní princ Rudolf umírá s Mary Vetserovou."
+ ],
+ "Tschechien und Slowakei": [
+  "Česko a Slovensko",
+  "Československo se pokojně dělí na dva státy."
+ ],
+ "Tschernobyl": [
+  "Černobyl",
+  "Havárie reaktoru; radioaktivní spad i nad Rakouskem."
+ ],
+ "Tsunami im Indischen Ozean": [
+  "Tsunami v Indickém oceánu",
+  "Umírá asi 230 000 lidí."
+ ],
+ "Tuberkulose-Erreger entdeckt": [
+  "Objev původce tuberkulózy",
+  "Robert Koch prokazuje bakterii tuberkulózy."
+ ],
+ "USA im Krieg": [
+  "USA ve válce",
+  "Spojené státy vyhlašují válku Německu."
+ ],
+ "Unabhängigkeit der USA": [
+  "Nezávislost USA",
+  "Třináct kolonií vyhlašuje nezávislost na Velké Británii."
+ ],
+ "Ungarischer Volksaufstand": [
+  "Maďarské povstání",
+  "Po jeho potlačení prchá do Rakouska asi 180 000 lidí."
+ ],
+ "Untergang der Titanic": [
+  "Zkáza Titaniku",
+  "V severním Atlantiku umírá více než 1 500 lidí."
+ ],
+ "Vereinte Nationen": [
+  "Organizace spojených národů",
+  "Vstupuje v platnost Charta OSN."
+ ],
+ "Vertrag von Saint-Germain": [
+  "Saintgermainská smlouva",
+  "Z Rakouska se stává malý stát; připojení k Německu je zakázáno."
+ ],
+ "Vietnamkrieg": [
+  "Vietnamská válka",
+  "USA vysílají do Vietnamu bojové jednotky."
+ ],
+ "Volksabstimmung Zwentendorf": [
+  "Referendum o Zwentendorfu",
+  "Rakousko hlasuje proti spuštění jaderné elektrárny."
+ ],
+ "Wannseekonferenz": [
+  "Konference ve Wannsee",
+  "Organizace genocidy evropských Židů."
+ ],
+ "Weltausstellung in Wien": [
+  "Světová výstava ve Vídni",
+  "Vídeň se v Prátru představuje světu."
+ ],
+ "Weltfinanzkrise": [
+  "Světová finanční krize",
+  "Krach banky Lehman Brothers otřásá světovou ekonomikou."
+ ],
+ "Wiener Börsenkrach": [
+  "Krach na vídeňské burze",
+  "„Černý pátek“ spouští dlouhou hospodářskou krizi."
+ ],
+ "Wiener Kongress": [
+  "Vídeňský kongres",
+  "Evropské mocnosti ve Vídni nově uspořádávají kontinent (do června 1815)."
+ ],
+ "Wiener Stadtmauer fällt": [
+  "Padají vídeňské hradby",
+  "Císař nařizuje zbourat opevnění a postavit Okružní třídu."
+ ],
+ "World Wide Web": [
+  "World Wide Web",
+  "Tim Berners-Lee veřejně představuje WWW."
+ ],
+ "Zusammenbruch der Creditanstalt": [
+  "Pád banky Creditanstalt",
+  "Největší rakouská banka je platebně neschopná."
+ ],
+ "Zweite Republik": [
+  "Druhá republika",
+  "Rakousko vyhlašuje nezávislost."
+ ],
+ "iPhone": [
+  "iPhone",
+  "Chytrý telefon mění každodenní život."
+ ],
+ "Ära Kreisky": [
+  "Kreiského éra",
+  "Bruno Kreisky se stává spolkovým kancléřem (do roku 1983)."
+ ],
+ "Ölkrise": [
+  "Ropná krize",
+  "Ropný šok; v Rakousku následuje „den bez auta“."
+ ],
+ "Österreich in der EU": [
+  "Rakousko v EU",
+  "Rakousko vstupuje do Evropské unie."
+ ],
+ "Österreich-Ungarn": [
+  "Rakousko-Uhersko",
+  "Rakousko-uherským vyrovnáním vzniká dvojí monarchie."
+ ],
+ "Überfall auf die Sowjetunion": [
+  "Přepadení Sovětského svazu",
+  "Válka na východě si vyžádá miliony obětí."
+ ],
+ "„Anschluss“ Österreichs": [
+  "„Anšlus“ Rakouska",
+  "Vstupují německá vojska; Rakousko se stává součástí Německé říše."
+ ]
+}

@@ -12,7 +12,6 @@
   " A rá mutató {uses} hivatkozás is törlődik."
  ],
  " Die Personen selbst bleiben erhalten, sind danach aber nicht mehr als Paar, Eltern und Kinder verbunden.": " Maguk a személyek megmaradnak, de ezután nem kapcsolódnak össze párként, szülőként és gyermekként.",
- " Jahre": " év",
  " Mit Koordinaten bei 1 Ortsangabe. ¦  Mit Koordinaten bei {n} Ortsangaben.": [
   " Koordinátákkal 1 helyadatnál.",
   " Koordinátákkal {n} helyadatnál."
@@ -1421,7 +1420,6 @@
  "zwischen {a} und {b}|{a} und {b}|zwischen {a} - {b}|zwischen {a}-{b}##Eingabe": "{a} és {b} között|{a} es {b} kozott|{a} és {b} közt|{a} és {b}|{a} - {b} között|{a}-{b} között|{a} – {b} között|{a}–{b} között",
  "{0} ({drop}) geht in {1} ({keep}) auf. Das lässt sich mit „Rückgängig“ zurücknehmen.": "{0} ({drop}) beleolvad ebbe a személybe: {1} ({keep}). Ez a „Visszavonás” gombbal visszavonható.",
  "{0} Befunde sind ausgeblendet.": "{0} észrevétel el van rejtve.",
- "{0} Jahre/s": "{0} év/s",
  "{0} Orte der Datei haben hier schon andere Koordinaten, zum Beispiel {1}. Ersetzen lässt sich nicht zurücknehmen.": "A fájl {0} helyének itt már más koordinátái vannak, például: {1}. A csere nem vonható vissza.",
  "{0} als GEDCOM-Text bearbeitet": "{0} szerkesztve GEDCOM-szövegként",
  "{0} angelegt": "Létrehozva: {0}",
@@ -1452,7 +1450,7 @@
  "{0} und {1} wurden im Abstand von nur {gap} Tagen geboren.": "{0} és {1} születése között csak {gap} nap telt el.",
  "{0} verweist auf @{target}@, das es nicht gibt.": "{0}: a hivatkozott rekord (@{target}@) nem létezik.",
  "{0} verweist auf @{target}@, das ist {1}, {2}.": "{0}: a hivatkozott rekord (@{target}@) {1}, {2}.",
- "{0} von {1}": "{0} / {1}",
+ "{0} von {1}": "{0} ({1})",
  "{0} von {1} Orten · {with} mit eigenen Koordinaten": "{0} / {1} hely · {with} saját koordinátákkal",
  "{0} von {1} hinzufügen": "{0} hozzáadása ({1})",
  "{0} von {anchor_name}: {1}": "{0} ({anchor_name}): {1}",
@@ -1523,7 +1521,6 @@
  "{person} hat weitere {more}. Klick: das Diagramm von hier aus zeigen": "{more}: {person} felől vannak továbbiak. Kattintás: a diagram megjelenítése innen indulva",
  "{prefix}: Datum": "{prefix}: dátum",
  "{prefix}: Ort": "{prefix}: hely",
- "{rate} Jahre/s": "{rate} év/s",
  "{read} Orte gelesen, {added} neu aufgenommen.": "{read} hely beolvasva, ebből {added} új.",
  "{role} {0} nennt die Familie nicht als eigene Familie.": "{role} ({0}): a személynél ez a család nincs saját családként megadva.",
  "{shown} von {0}": "{shown} / {0}",
