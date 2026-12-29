@@ -85,7 +85,7 @@ impl Renderer {
         // Text
         let inner = x1 - x0 - 10.0 * su;
         let mut ts = 30.0 * su;
-        let tw = text_w(title, Face::Script, ts, 0.0);
+        let tw = text_w(title, Face::Script.fitting(title), ts, 0.0);
         if tw > inner {
             ts *= inner / tw;
         }
@@ -96,7 +96,7 @@ impl Renderer {
             ss *= inner / sw;
         }
         let mut y = y0 + 3.2 * su + ts * 0.3528 * 0.82;
-        self.put(title, Face::Script, ts, cx, y, 'C', INK, 0.0);
+        self.put(title, Face::Script.fitting(title), ts, cx, y, 'C', INK, 0.0);
         y += ss * 0.3528 * 1.5;
         self.put(subtitle, Face::Italic, ss, cx, y, 'C', INK, 0.0);
         if !anno.is_empty() {
@@ -191,7 +191,7 @@ impl Renderer {
         let mut w: f64 = 0.0;
         for row in &rows {
             let width = match row {
-                Row::Head(t) => text_w(t, Face::Script, fs * 2.0, 0.0),
+                Row::Head(t) => text_w(t, Face::Script.fitting(t), fs * 2.0, 0.0),
                 Row::Text(t) => text_w(t, Face::Italic, fs, 0.0),
                 other => text_w(other.text(), Face::Italic, fs, 0.0) + 9.0 * su,
             };
@@ -255,7 +255,7 @@ impl Renderer {
             let h = self.legend_row_height(&row, fs, w);
             match &row {
                 Row::Head(text) => {
-                    self.put(text, Face::Script, fs * 2.0, (x0 + x1) / 2.0, y + h * 0.75, 'C', INK, 0.0);
+                    self.put(text, Face::Script.fitting(text), fs * 2.0, (x0 + x1) / 2.0, y + h * 0.75, 'C', INK, 0.0);
                     y += h;
                     continue;
                 }

@@ -14,7 +14,7 @@ mod lists;
 mod map;
 mod places;
 mod prints;
-use crate::i18n::{tn, t, tf};
+use crate::i18n::{Lang, tn, t, tf};
 pub use prints::PrintKind;
 mod record;
 mod reports;
@@ -443,6 +443,35 @@ impl App {
         }
     }
 
+    /// The language of the program, as chosen by the user ("": that of the computer).
+    fn choose_language(&mut self, code: &str) {
+        if let Err(e) = self.store.set_setting(crate::i18n::SETTING, code) {
+            self.error(e.to_string());
+        }
+        crate::i18n::set_lang(crate::i18n::chosen(Some(code)));
+        // Lists, drawings and findings contain texts.
+        self.epoch += 1;
+        self.status = None;
+    }
+
+    /// The box to choose the language in; every language is written in itself.
+    pub(super) fn language_box(&mut self, ui: &mut egui::Ui) {
+        let saved = self.store.setting(crate::i18n::SETTING).unwrap_or_default();
+        let mut code = saved.clone();
+        let system = tf!("Wie der Computer ({})", Lang::of_system().name());
+        let shown = Lang::from_code(&code).map_or(system.clone(), |l| l.name().to_string());
+        let combo = egui::ComboBox::from_id_salt("language").selected_text(shown).width(200.0).height(420.0).show_ui(ui, |ui| {
+            ui.selectable_value(&mut code, String::new(), system);
+            for lang in Lang::ALL {
+                ui.selectable_value(&mut code, lang.code().to_string(), lang.name());
+            }
+        });
+        combo.response.on_hover_text(t!("Sprache des Programms, der Diagramme und der Drucke. Deine Daten bleiben, wie sie sind.")).widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, t!("Sprache")));
+        if code != saved {
+            self.choose_language(&code);
+        }
+    }
+
     fn refresh_cache(&mut self) {
         let key = (self.epoch, self.tree.as_ref().map(|t| t.generation).unwrap_or(0));
         if self.cache.key != key {
@@ -673,32 +702,32 @@ impl App {
                 let v = self.view.clone();
                 item(ui, self, t!("Stammbaum"), None, View::Workspace(focus.clone().unwrap_or_default()), matches!(v, View::Workspace(_)));
                 item(ui, self, t!("Übersicht"), None, View::Home, v == View::Home);
-                group(ui, "DATEN");
+                group(ui, t!("DATEN"));
                 for t in [RecordType::Individual, RecordType::Family, RecordType::Source, RecordType::Repository, RecordType::Note, RecordType::Media] {
                     let on = v == View::List(t) || matches!((&v, &self.tree), (View::Record(x), Some(tree)) if tree.get(x).is_some_and(|r| r.rtype == t));
                     item(ui, self, t.plural(), counts.get(&t).copied(), View::List(t), on);
                 }
-                group(ui, "DIAGRAMME");
+                group(ui, t!("DIAGRAMME"));
                 for kind in ChartKind::ALL {
                     let on = matches!(&v, View::Chart(k, _) if *k == kind);
                     item(ui, self, kind.label(), None, View::Chart(kind, focus.clone().unwrap_or_default()), on);
                 }
                 item(ui, self, t!("Verwandtschaft"), None, View::Relation, v == View::Relation);
-                group(ui, "BERICHTE");
+                group(ui, t!("BERICHTE"));
                 for kind in PrintKind::ALL {
                     let on = matches!(&v, View::Print(k, _) if *k == kind);
                     item(ui, self, kind.label(), None, View::Print(kind, focus.clone().unwrap_or_default()), on);
                 }
-                group(ui, "ORTE");
+                group(ui, t!("ORTE"));
                 item(ui, self, t!("Orte"), None, View::Places, v == View::Places);
                 item(ui, self, t!("Karte"), None, View::Map, v == View::Map);
-                group(ui, "AUSWERTUNG");
+                group(ui, t!("AUSWERTUNG"));
                 item(ui, self, t!("Statistik"), None, View::Stats, v == View::Stats);
                 item(ui, self, t!("Jahrestage"), None, View::Calendar, v == View::Calendar);
                 item(ui, self, t!("Prüfung"), None, View::Checks, v == View::Checks);
                 item(ui, self, t!("Dubletten"), None, View::Duplicates, v == View::Duplicates);
                 item(ui, self, t!("Änderungen"), None, View::Changes, v == View::Changes);
-                group(ui, "VERWALTUNG");
+                group(ui, t!("VERWALTUNG"));
                 item(ui, self, t!("Stammbäume"), None, View::Trees, v == View::Trees);
                 ui.add_space(12.0);
                 ui.label(RichText::new(tf!("Version {}", env!("CARGO_PKG_VERSION"))).small().weak());
@@ -1716,7 +1745,9 @@ fn run_window() -> Result<(), String> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| tf!("Der Datenordner {} konnte nicht angelegt werden: {e}", dir.display()))?;
     }
+    crate::i18n::set_lang(crate::i18n::chosen(None));
     let store = Store::open(&path).map_err(|e| tf!("Die Datenbank {} konnte nicht geöffnet werden: {e}", path.display()))?;
+    crate::i18n::set_lang(crate::i18n::chosen(store.setting(crate::i18n::SETTING).as_deref()));
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../assets/icon.png")).ok();
     let mut viewport = egui::ViewportBuilder::default().with_title("TreeCraft").with_inner_size([1320.0, 860.0]).with_min_inner_size([980.0, 600.0]);
     if let Some(icon) = icon {

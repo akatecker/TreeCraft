@@ -16,7 +16,7 @@ const WAIT: Duration = Duration::from_secs(60);
 fn binary(dir: &Path, args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_treecraft"));
     // Never the real database, whatever happens.
-    command.env("TREECRAFT_DATA", dir).args(args);
+    command.env("TREECRAFT_DATA", dir).env("TREECRAFT_LANG", "de").args(args);
     command
 }
 

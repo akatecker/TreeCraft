@@ -160,7 +160,7 @@ impl Engraver {
         let cx = self.w / 2.0;
         let page = self.page_scale();
         let cy = 17.0 + 33.0 * page;
-        let mut line = Line::new(title, Face::Script, 58.0 * page, 0.0, 0.0);
+        let mut line = Line::new(title, Face::Script.fitting(title), 58.0 * page, 0.0, 0.0);
         let mut tw = line.width();
         if tw > self.w * 0.62 {
             line.size *= self.w * 0.62 / tw;

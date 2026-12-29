@@ -119,6 +119,10 @@ impl App {
             }
             ui.add_space(8.0);
             widgets::card(ui, t!("Einstellungen"), |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(t!("Sprache"));
+                    self.language_box(ui);
+                });
                 ui.checkbox(&mut update_chan, t!("Beim Bearbeiten das Änderungsdatum in den Datensatz schreiben")).on_hover_text(t!("Trägt in jeden geänderten Datensatz ein, wann er zuletzt geändert wurde (GEDCOM-Zeile CHAN), wie es auch webtrees tut. Ohne Haken ändert sich nur, was du bearbeitest."));
                 ui.checkbox(&mut export_places, t!("Beim Exportieren die Koordinaten der Orte mitschreiben")).on_hover_text(t!("Schreibt zu jeder Ortsangabe die Koordinaten aus der Ortsliste in die GEDCOM-Datei (MAP, LATI, LONG). Koordinaten, die schon in der Datei stehen, bleiben. Orte, deren Lage nur ungefähr bekannt ist, bekommen keine. Der Stammbaum in TreeCraft ändert sich dadurch nicht."));
             });

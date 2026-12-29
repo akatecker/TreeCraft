@@ -2,6 +2,7 @@
 //! lakes, mountains as molehills, forests of little trees, rivers, towns as small views and
 //! the places of the ancestors. Ported from `MapRenderer.php` (see `render.rs`).
 
+use crate::i18n::map_name;
 use std::f64::consts::PI;
 
 use super::canvas::Pt;
@@ -226,6 +227,7 @@ impl Renderer {
         let col = mix(self.paper, INK, 0.55);
         let mw = self.mx1 - self.mx0;
         for &(pre, name, c, span) in geo::REGIONS {
+            let (pre, name) = (map_name(pre), map_name(name));
             let (x, y) = self.proj(c.0, c.1);
             if !self.in_map(x, y, 12.0 * self.su) {
                 continue;
@@ -331,6 +333,7 @@ impl Renderer {
         let mut names: Vec<(&str, Vec<Pt>, f64)> = Vec::new();
         let mask = G_WATER | G_TOWN | G_LABEL | G_CART;
         for &(name, ridge, hw, size) in geo::MOUNTAINS {
+            let name = map_name(name);
             let pts: Vec<Pt> = ridge.iter().map(|q| self.proj(q.0, q.1)).collect();
             let min_x = pts.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
             let max_x = pts.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max);

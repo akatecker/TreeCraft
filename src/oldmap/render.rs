@@ -10,6 +10,7 @@
 //! The module also gathers, for every place, the families with their years and the moves
 //! between regions. Its drawing does not use them any more, so they are left out here.
 
+use crate::i18n::map_name;
 use std::collections::HashMap;
 
 use super::canvas::{Canvas, PT, Pt, Rgb};
@@ -744,11 +745,11 @@ impl Renderer {
         let water = geo::water();
         for r in water.rivers.iter().filter(|r| hit(&r.bbox)) {
             let pts = self.project_all(&geo::decode(r.points));
-            self.rivers.push((r.name, r.class, pts));
+            self.rivers.push((map_name(r.name), r.class, pts));
         }
         for l in water.lakes.iter().filter(|l| hit(&l.bbox)) {
             let pts = self.project_all(&geo::decode(l.points));
-            self.lakes.push((l.name, pts));
+            self.lakes.push((map_name(l.name), pts));
         }
         for l in water.land.iter().filter(|l| hit(&l.bbox)) {
             let pts = self.project_all(&geo::decode(l.points));
@@ -776,7 +777,7 @@ impl Renderer {
         let mut target: HashMap<usize, usize> = HashMap::new();
         let mut keys: Vec<usize> = (0..self.places.len()).collect();
         keys.sort_by(|a, b| self.places[*b].count.cmp(&self.places[*a].count));
-        let city_norms: Vec<String> = geo::CITIES.iter().map(|c| norm(c.0)).collect();
+        let city_norms: Vec<[String; 2]> = geo::CITIES.iter().map(|c| [norm(c.0), norm(map_name(c.0))]).collect();
         for key in keys {
             if self.off(key) {
                 continue;
@@ -786,7 +787,7 @@ impl Renderer {
             let mut best: Option<(usize, f64)> = None;
             for (ci, &(_, clon, clat, crank)) in geo::CITIES.iter().enumerate() {
                 let mut d = km(p.lon, p.lat, clon, clat);
-                if city_norms[ci] == name && d < 25.0 {
+                if city_norms[ci].contains(&name) && d < 25.0 {
                     d = 0.0;
                 }
                 let reach = match crank {
@@ -803,7 +804,7 @@ impl Renderer {
             let Some(&t) = target.get(&ci) else {
                 target.insert(ci, key);
                 let place = &mut self.places[key];
-                place.name = cname.to_string();
+                place.name = map_name(cname).to_string();
                 place.lon = clon;
                 place.lat = clat;
                 place.rank = crank;
@@ -1090,7 +1091,7 @@ impl Renderer {
         let su = self.su;
         // Title
         let mut tsize = 30.0 * su;
-        let mut tw = text_w(&data.title, Face::Script, tsize, 0.0);
+        let mut tw = text_w(&data.title, Face::Script.fitting(&data.title), tsize, 0.0);
         let max_w = (self.mx1 - self.mx0) * 0.42;
         if tw > max_w {
             tsize *= max_w / tw;
@@ -1179,6 +1180,7 @@ impl Renderer {
         let km_per_mm = 111.0 / self.mm_per_deg();
         let names: Vec<String> = (0..self.places.len()).filter(|&k| !self.off(k)).map(|k| norm(&self.places[k].name)).collect();
         for &(name, lon, lat, rank) in geo::CITIES {
+            let name = map_name(name);
             if main != (rank <= 2) || names.contains(&norm(name)) {
                 continue;
             }

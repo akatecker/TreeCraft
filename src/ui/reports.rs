@@ -92,6 +92,8 @@ impl App {
                 self.actions.push(Action::NewTree);
             }
             ui.add_space(18.0);
+            self.language_box(ui);
+            ui.add_space(18.0);
             ui.label(RichText::new(t!("Die importierte Datei wird nur gelesen und nie verändert.")).small().weak()).on_hover_text(tf!("TreeCraft legt die Stammbäume in einer eigenen Datenbank ab: {}", self.store.path.display()));
         });
     }
@@ -212,7 +214,7 @@ impl App {
         let Some(tree) = &self.tree else { return };
         let stats = self.cache.stats.get_or_insert_with(|| crate::stats::compute(tree));
         let actions = &mut self.actions;
-        let avg = |v: Option<f64>| v.map(|v| format!("{v:.1}").replace('.', ",")).unwrap_or_else(|| "–".into());
+        let avg = |v: Option<f64>| v.map(|v| crate::i18n::decimal(format!("{v:.1}"))).unwrap_or_else(|| "–".into());
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             figures(ui, &[
                 (stats.persons.to_string(), t!("Personen"), ""),

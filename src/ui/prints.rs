@@ -89,7 +89,7 @@ impl App {
             PrintKind::Engraving => format!("{:?}", self.print.engraving),
             PrintKind::OldMap => format!("{:?}", self.print.oldmap),
         };
-        let key = format!("{kind:?}|{root}|{options}|{:?}", self.cache.key);
+        let key = format!("{kind:?}|{root}|{options}|{:?}|{:?}", self.cache.key, crate::i18n::lang());
         if self.print.key != key {
             if kind == PrintKind::OldMap {
                 self.ensure_places();

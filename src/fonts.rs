@@ -58,6 +58,12 @@ impl Face {
         if text.chars().all(|c| known(c).is_some()) { width } else { width.max(crate::chart::text_width(text, size, false)) }
     }
 
+    /// This face, or the italic for a text the copperplate hand cannot write (Cyrillic).
+    pub fn fitting(self, text: &str) -> Face {
+        let writes = |face: Face| text.chars().all(|c| face.has(c));
+        if self == Face::Script && !writes(self) && writes(Face::Italic) { Face::Italic } else { self }
+    }
+
     /// Whether the font has a glyph for this character.
     pub fn has(self, c: char) -> bool {
         self.parsed().glyph_index(c).is_some()
@@ -83,6 +89,7 @@ mod tests {
             assert!(face.width("Baumgartner", 10.0) > 20.0, "{face:?}");
             assert!(face.has('ř') || face == Face::Script, "{face:?}");
         }
+        assert_eq!([Face::Script.fitting("Família Őry"), Face::Script.fitting("Родина Коваль"), Face::Script.fitting("歐陽")], [Face::Script, Face::Italic, Face::Script]);
         // TCPDF gives 200/1000 for a blank and 692/1000 for "A" in EB Garamond Regular.
         assert!((Face::Regular.width(" ", 1000.0) - 200.0).abs() < 0.5);
         assert!((Face::Regular.width("A", 1000.0) - 692.0).abs() < 0.5);

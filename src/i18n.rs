@@ -106,6 +106,25 @@ impl Lang {
         }
     }
 
+    fn map_json(self) -> &'static str {
+        match self {
+            De => "{}",
+            En => include_str!("../assets/lang/map/en.json"),
+            Fr => include_str!("../assets/lang/map/fr.json"),
+            Es => include_str!("../assets/lang/map/es.json"),
+            It => include_str!("../assets/lang/map/it.json"),
+            Hu => include_str!("../assets/lang/map/hu.json"),
+            Cs => include_str!("../assets/lang/map/cs.json"),
+            Sk => include_str!("../assets/lang/map/sk.json"),
+            Pl => include_str!("../assets/lang/map/pl.json"),
+            Uk => include_str!("../assets/lang/map/uk.json"),
+            Ro => include_str!("../assets/lang/map/ro.json"),
+            Hr => include_str!("../assets/lang/map/hr.json"),
+            Sr | SrLatn => include_str!("../assets/lang/map/sr.json"),
+            Sl => include_str!("../assets/lang/map/sl.json"),
+        }
+    }
+
     /// How many forms a noun has after a number.
     pub fn plural_forms(self) -> usize {
         match self {
@@ -161,6 +180,32 @@ pub fn set_lang_here(lang: Option<Lang>) {
     HERE.set(lang);
 }
 
+/// The setting with the code of the language; empty or missing: that of the computer.
+pub const SETTING: &str = "language";
+
+/// The language for this setting. `TREECRAFT_LANG` goes before it (for tests and scripts).
+pub fn chosen(setting: Option<&str>) -> Lang {
+    let forced = std::env::var("TREECRAFT_LANG").ok().and_then(|l| Lang::from_locale(&l));
+    forced.or_else(|| Lang::from_code(setting?)).unwrap_or_else(Lang::of_system)
+}
+
+/// The name of a land, a river or a town of the old map: "Prag" is "Praha" on a Czech map.
+/// Names that are the same in both languages are not in the table.
+pub fn map_name(name: &'static str) -> &'static str {
+    static TABLES: [OnceLock<HashMap<String, &'static str>>; Lang::ALL.len()] = [const { OnceLock::new() }; Lang::ALL.len()];
+    let lang = lang();
+    let table = TABLES[lang as usize].get_or_init(|| {
+        let names: HashMap<String, String> = serde_json::from_str(lang.map_json()).expect("the names of the map can be read");
+        names.into_iter().map(|(k, v)| (k, &*if lang == SrLatn { latin(&v) } else { v }.leak())).collect()
+    });
+    table.get(name).copied().unwrap_or(name)
+}
+
+/// The sign before the decimals.
+pub fn decimal(number: String) -> String {
+    if lang() == En { number } else { number.replace('.', ",") }
+}
+
 /// Separates the two German forms in the key of a text with a number.
 pub const PLURAL: &str = " ¦ ";
 
@@ -170,7 +215,7 @@ enum Entry {
 }
 
 fn table(lang: Lang) -> &'static HashMap<String, Entry> {
-    static TABLES: [OnceLock<HashMap<String, Entry>>; 15] = [const { OnceLock::new() }; 15];
+    static TABLES: [OnceLock<HashMap<String, Entry>>; Lang::ALL.len()] = [const { OnceLock::new() }; Lang::ALL.len()];
     TABLES[lang as usize].get_or_init(|| {
         // The program has each text once and keeps it until the end.
         let keep = |s: &str| -> &'static str { if lang == SrLatn { latin(s).leak() } else { s.to_string().leak() } };
