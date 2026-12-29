@@ -25,7 +25,17 @@ impl std::error::Error for Error {}
 
 impl From<rusqlite::Error> for Error {
     fn from(e: rusqlite::Error) -> Error {
-        Error(format!("Datenbankfehler: {e}"))
+        use rusqlite::ErrorCode as Code;
+        let reason = match e.sqlite_error_code() {
+            Some(Code::NotADatabase | Code::DatabaseCorrupt) => "Die Datenbank ist beschädigt oder keine TreeCraft-Datenbank. Sie wurde nicht verändert",
+            Some(Code::DatabaseBusy | Code::DatabaseLocked) => "Die Datenbank wird gerade von einem anderen Programm benutzt (läuft TreeCraft zweimal?). Es wurde nichts geändert",
+            Some(Code::ReadOnly) => "Die Datenbank ist schreibgeschützt. Es wurde nichts geändert",
+            Some(Code::DiskFull) => "Der Datenträger ist voll. Es wurde nichts geändert",
+            Some(Code::CannotOpen) => "Die Datei kann nicht geöffnet oder angelegt werden",
+            Some(Code::SystemIoFailure) => "Die Datenbank kann nicht gelesen oder geschrieben werden (ist der Datenträger noch verbunden?)",
+            _ => return Error(format!("Datenbankfehler: {e}")),
+        };
+        Error(format!("{reason} ({e})."))
     }
 }
 
@@ -70,6 +80,8 @@ pub struct ImportReport {
     pub tree_id: i64,
     pub records: usize,
     pub encoding: Encoding,
+    /// What the user should know: broken characters, a file that seems cut off.
+    pub note: Option<String>,
 }
 
 /// A place with coordinates (shared by all trees, as in webtrees).
@@ -88,6 +100,11 @@ pub struct Store {
     /// Write the change date (CHAN) into edited records, as webtrees does.
     pub update_chan: bool,
 }
+
+/// How many backups made before an upgrade of the database are kept.
+const BACKUPS: usize = 3;
+/// Longest short name of a tree (it is also proposed as the name of the exported file).
+const NAME_LENGTH: usize = 100;
 
 const SCHEMA: &[&str] = &[
     // Version 1
@@ -198,7 +215,80 @@ pub fn touch(node: &mut Node, eol: Eol) {
 
 /// Record types that carry a change date.
 fn has_chan(tag: &str) -> bool {
-    matches!(tag, "INDI" | "FAM" | "SOUR" | "REPO" | "NOTE" | "OBJE" | "SUBM")
+    matches!(tag, "INDI" | "FAM" | "SOUR" | "REPO" | "NOTE" | "SNOTE" | "OBJE" | "SUBM")
+}
+
+/// A copy of the database next to it before its structure is changed. Without the copy
+/// nothing is changed: all trees of the user are in this one file.
+fn backup(conn: &Connection, path: &Path, version: i64) -> Result<()> {
+    let (Some(dir), Some(stem)) = (path.parent(), path.file_stem().map(|s| s.to_string_lossy().into_owned())) else { return Ok(()) };
+    let prefix = format!("{stem}-sicherung-");
+    let time = chrono::Local::now().format("%Y%m%d-%H%M%S%3f");
+    let copy = dir.join(format!("{prefix}{time}-v{version}.sqlite"));
+    if let Err(e) = conn.execute("VACUUM INTO ?1", [copy.to_string_lossy()]) {
+        let _ = std::fs::remove_file(&copy);
+        return Err(Error(format!("Vor der Umstellung der Datenbank auf die neue Version konnte keine Sicherungskopie angelegt werden; die Datenbank blieb unverändert. {}", Error::from(e))));
+    }
+    // The names sort by time; only the latest stay. Copies the user made and named are left
+    // alone: only names of exactly this form count.
+    let ours = |name: &str| {
+        let time = name.strip_prefix(&prefix).and_then(|n| n.strip_suffix(".sqlite")).and_then(|n| n.split_once("-v")).map(|(time, _)| time);
+        time.is_some_and(|t| t.len() == 18 && t.char_indices().all(|(i, c)| if i == 8 { c == '-' } else { c.is_ascii_digit() }))
+    };
+    let mut old: Vec<PathBuf> = std::fs::read_dir(dir)?.flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| ours(&n.to_string_lossy()))).collect();
+    old.sort();
+    for path in old.iter().rev().skip(BACKUPS) {
+        let _ = std::fs::remove_file(path);
+    }
+    Ok(())
+}
+
+/// A name in one line and of a sensible length; empty if nothing is left.
+fn tidy_name(name: &str, length: usize) -> String {
+    let name = name.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    name.chars().take(length).collect::<String>().trim_end().to_string()
+}
+
+/// Why a file is not imported, if there is nothing in it: `None` as soon as there is one
+/// record that GEDCOM knows or that has a cross reference. How ugly the file is does not matter.
+fn refusal(bytes: &[u8], text: &str, pieces: &[&str]) -> Option<String> {
+    let mut header = false;
+    for piece in pieces {
+        let root = gedcom::parse_record(gedcom::lines(piece).next().map(|(line, _)| line).unwrap_or(""));
+        if root.level != 0 || root.is_junk() {
+            continue;
+        }
+        match RecordType::from_tag(&root.tag) {
+            RecordType::Header => header = true,
+            // A header and a trailer: complete, if empty. With a header, records of an unknown
+            // kind are records too.
+            RecordType::Trailer if header => return None,
+            RecordType::Other if header => return None,
+            RecordType::Trailer | RecordType::Other if root.xref.is_empty() => {}
+            _ => return None,
+        }
+    }
+    if header {
+        return Some("Die Datei enthält nur einen Dateikopf, aber keine Datensätze (keine Personen, keine Familien). Ist sie vollständig?".into());
+    }
+    if text.trim().is_empty() {
+        return Some("Die Datei ist leer.".into());
+    }
+    let start = text.trim_start().get(..15).unwrap_or("").to_lowercase();
+    let what = if bytes.starts_with(b"PK\x03\x04") {
+        "eine ZIP-Datei. Entpacke sie zuerst und importiere die GEDCOM-Datei (.ged) daraus"
+    } else if bytes.starts_with(b"%PDF") {
+        "ein PDF"
+    } else if bytes.starts_with(b"\x89PNG") || bytes.starts_with(b"\xFF\xD8\xFF") || bytes.starts_with(b"GIF8") {
+        "ein Bild"
+    } else if bytes.starts_with(b"SQLite format 3") {
+        "eine Datenbank"
+    } else if start.starts_with("<!doctype html") || start.starts_with("<html") {
+        "eine HTML-Seite (wurde statt der Datei eine Webseite gespeichert?)"
+    } else {
+        return Some("Das ist keine GEDCOM-Datei: Es gibt darin keine einzige Zeile, mit der ein Datensatz beginnt (wie „0 @I1@ INDI“).".into());
+    };
+    Some(format!("Das ist keine GEDCOM-Datei, sondern {what}."))
 }
 
 impl Store {
@@ -220,12 +310,18 @@ impl Store {
         if version as usize > SCHEMA.len() {
             return Err(Error("Die Datenbank stammt von einer neueren TreeCraft-Version.".into()));
         }
+        if version > 0 && (version as usize) < SCHEMA.len() {
+            backup(&conn, &path, version)?;
+        }
         for (i, step) in SCHEMA.iter().enumerate().skip(version as usize) {
             let tx = conn.unchecked_transaction()?;
             tx.execute_batch(step)?;
             tx.execute_batch(&format!("PRAGMA user_version = {}", i + 1))?;
             tx.commit()?;
         }
+        // Finding a place among thousands of the same region (only faster, so no new version of
+        // the database and no message if it cannot be written).
+        let _ = conn.execute_batch("CREATE INDEX IF NOT EXISTS place_location_nocase ON place_location(parent_id, name COLLATE NOCASE)");
         let store = Store { conn, path, update_chan: true };
         let update_chan = store.setting("update_chan").map(|v| v != "0").unwrap_or(true);
         Ok(Store { update_chan, ..store })
@@ -268,9 +364,10 @@ impl Store {
 
     /// A name that no tree has yet ("Name", "Name 2", …).
     pub fn free_name(&self, wanted: &str) -> Result<String> {
-        let wanted = if wanted.trim().is_empty() { "Stammbaum" } else { wanted.trim() };
-        let taken: Vec<String> = self.trees()?.into_iter().map(|t| t.name).collect();
-        let mut name = wanted.to_string();
+        let wanted = tidy_name(wanted, NAME_LENGTH);
+        let wanted = if wanted.is_empty() { "Stammbaum".to_string() } else { wanted };
+        let taken: std::collections::HashSet<String> = self.trees()?.into_iter().map(|t| t.name).collect();
+        let mut name = wanted.clone();
         let mut n = 2;
         while taken.contains(&name) {
             name = format!("{wanted} {n}");
@@ -284,27 +381,40 @@ impl Store {
         let decoded = encoding::decode(bytes);
         let eol = gedcom::dominant_eol(&decoded.text);
         let pieces = gedcom::split_records(&decoded.text);
-        if !pieces.iter().any(|p| {
-            let root = gedcom::parse_record(p);
-            root.level == 0 && !root.is_junk()
-        }) {
-            return Err(Error("Die Datei enthält keine GEDCOM-Datensätze.".into()));
+        if let Some(reason) = refusal(bytes, &decoded.text, &pieces) {
+            return Err(Error(reason));
         }
         let name = self.free_name(name)?;
+        let title = tidy_name(title, 2 * NAME_LENGTH);
+        let title = if title.is_empty() { &name } else { &title };
         let tx = self.conn.unchecked_transaction()?;
         tx.execute(
             "INSERT INTO tree(name, title, created, source_file, encoding, bom, newline) VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![name, title, now(), source_file, decoded.encoding.name(), decoded.bom as i64, eol.name()],
         )?;
         let tree_id = tx.last_insert_rowid();
+        let (mut persons, mut trailer) = (false, false);
         for (seq, piece) in pieces.iter().enumerate() {
             let node = gedcom::parse_record(piece);
+            persons |= node.tag == "INDI";
+            trailer |= node.tag == "TRLR";
             debug_assert_eq!(gedcom::write_record(&node), *piece);
             tx.prepare_cached("INSERT INTO record(tree_id, seq, rtype, xref, gedcom) VALUES(?1, ?2, ?3, ?4, ?5)")?.execute(params![tree_id, seq as i64, node.tag, node.xref, piece])?;
             index_record(&tx, tree_id, tx.last_insert_rowid(), &node)?;
         }
         tx.commit()?;
-        Ok(ImportReport { tree_id, records: pieces.len(), encoding: decoded.encoding })
+        let mut notes = Vec::new();
+        let broken = decoded.text.chars().filter(|c| encoding::is_broken(*c)).count();
+        if broken > 0 {
+            notes.push(format!("{broken} beschädigte Zeichen in der Datei können nicht angezeigt werden; beim Export stehen sie wieder so da."));
+        }
+        if !trailer {
+            notes.push("Am Ende der Datei fehlt die Schlusszeile (TRLR) – vielleicht ist sie nicht vollständig.".to_string());
+        }
+        if !persons {
+            notes.push("Die Datei enthält keine Personen.".to_string());
+        }
+        Ok(ImportReport { tree_id, records: pieces.len(), encoding: decoded.encoding, note: (!notes.is_empty()).then(|| notes.join(" ")) })
     }
 
     /// Creates an empty tree (header, submitter, trailer).
@@ -319,6 +429,11 @@ impl Store {
     }
 
     pub fn rename_tree(&self, tree_id: i64, name: &str, title: &str) -> Result<()> {
+        let (name, title) = (&tidy_name(name, NAME_LENGTH), &tidy_name(title, 2 * NAME_LENGTH));
+        if name.is_empty() {
+            return Err(Error("Der Stammbaum braucht einen Namen.".into()));
+        }
+        let title = if title.is_empty() { name } else { title };
         let exists: Option<i64> = self.conn.query_row("SELECT id FROM tree WHERE name = ?1 AND id <> ?2", params![name, tree_id], |r| r.get(0)).optional()?;
         if exists.is_some() {
             return Err(Error(format!("Es gibt schon einen Stammbaum mit dem Namen „{name}“.")));
@@ -376,7 +491,7 @@ impl Store {
             }
         }
         // Another encoding than the header says: correct the header in the exported file.
-        let text = with_utf8_header(&text);
+        let text = encoding::without_broken(with_utf8_header(&text));
         let note = if force_utf8 {
             None
         } else if info.encoding.is_exact() {
@@ -410,8 +525,10 @@ impl Store {
     fn commit_inner(&self, tree: &mut Tree, label: &str, changes: Vec<Change>) -> Result<bool> {
         let tree_id = tree.info.id;
         let eol = tree.info.eol;
+        let gedcom7 = tree.is_gedcom7();
         let tx = self.conn.unchecked_transaction()?;
         let group: i64 = tx.query_row("SELECT COALESCE(MAX(group_id), 0) + 1 FROM change WHERE tree_id = ?1", [tree_id], |r| r.get(0))?;
+        let last_done = last_done(&tx, tree_id)?.unwrap_or(0);
         let time = now();
         let mut changed = false;
         let log = |tx: &rusqlite::Transaction<'_>, record_id: i64, node: &Node, seq: i64, old: Option<&str>, new: Option<&str>| -> Result<()> {
@@ -426,9 +543,12 @@ impl Store {
                 Change::Update { id, mut node } => {
                     let Some(pos) = tree.records.iter().position(|r| r.id == id) else { return Err(Error("Der Datensatz existiert nicht mehr.".into())) };
                     let old = gedcom::write_record(&tree.records[pos].node);
-                    node.fix_eol(eol);
                     if gedcom::write_record(&node) == old {
                         continue;
+                    }
+                    node.fix_eol(eol);
+                    if gedcom7 && !tree.records[pos].node.has_conc() {
+                        node.join_conc();
                     }
                     if self.update_chan && has_chan(&node.tag) {
                         touch(&mut node, eol);
@@ -443,6 +563,9 @@ impl Store {
                 }
                 Change::Insert { mut node } => {
                     node.fix_eol(eol);
+                    if gedcom7 {
+                        node.join_conc();
+                    }
                     if self.update_chan && has_chan(&node.tag) {
                         touch(&mut node, eol);
                     }
@@ -476,7 +599,7 @@ impl Store {
         }
         if changed {
             // A new change ends the chance to redo what was undone.
-            tx.execute("DELETE FROM change WHERE tree_id = ?1 AND undone = 1", [tree_id])?;
+            tx.execute("DELETE FROM change WHERE tree_id = ?1 AND group_id > ?2 AND group_id < ?3", params![tree_id, last_done, group])?;
             tx.commit()?;
             tree.reindex();
         }
@@ -485,24 +608,25 @@ impl Store {
 
     /// Takes back the last step. Returns its label; the tree has to be loaded again.
     pub fn undo(&self, tree_id: i64) -> Result<Option<String>> {
-        let group: Option<i64> = self.conn.query_row("SELECT MAX(group_id) FROM change WHERE tree_id = ?1 AND undone = 0", [tree_id], |r| r.get(0))?;
-        let Some(group) = group else { return Ok(None) };
+        let Some(group) = last_done(&self.conn, tree_id)? else { return Ok(None) };
         self.replay(tree_id, group, true).map(Some)
     }
 
     /// Repeats the step that was undone last.
     pub fn redo(&self, tree_id: i64) -> Result<Option<String>> {
-        let group: Option<i64> = self.conn.query_row("SELECT MIN(group_id) FROM change WHERE tree_id = ?1 AND undone = 1", [tree_id], |r| r.get(0))?;
+        let done = last_done(&self.conn, tree_id)?.unwrap_or(0);
+        let group: Option<i64> = self.conn.query_row("SELECT MIN(group_id) FROM change WHERE tree_id = ?1 AND group_id > ?2", [tree_id, done], |r| r.get(0))?;
         let Some(group) = group else { return Ok(None) };
         self.replay(tree_id, group, false).map(Some)
     }
 
     /// Labels of the steps undo and redo would act on.
     pub fn undo_state(&self, tree_id: i64) -> (Option<String>, Option<String>) {
-        let label = |sql: &str| -> Option<String> { self.conn.query_row(sql, [tree_id], |r| r.get::<_, Option<String>>(0)).ok().flatten() };
+        let done = last_done(&self.conn, tree_id).ok().flatten().unwrap_or(0);
+        let label = |sql: &str| -> Option<String> { self.conn.query_row(sql, [tree_id, done], |r| r.get::<_, Option<String>>(0)).ok().flatten() };
         (
-            label("SELECT label FROM change WHERE tree_id = ?1 AND undone = 0 ORDER BY group_id DESC, id DESC LIMIT 1"),
-            label("SELECT label FROM change WHERE tree_id = ?1 AND undone = 1 ORDER BY group_id ASC, id ASC LIMIT 1"),
+            label("SELECT label FROM change WHERE tree_id = ?1 AND group_id = ?2 LIMIT 1"),
+            label("SELECT label FROM change WHERE tree_id = ?1 AND group_id > ?2 ORDER BY group_id LIMIT 1"),
         )
     }
 
@@ -526,10 +650,29 @@ impl Store {
                 }
                 (Some(_), None) => {
                     tx.execute("DELETE FROM record WHERE id = ?1", [record_id])?;
+                    if backwards {
+                        // The insert had moved everything behind it by one place. Without
+                        // moving it back, records deleted earlier return to the wrong place.
+                        tx.execute("UPDATE record SET seq = seq - 1 WHERE tree_id = ?1 AND seq > ?2", params![tree_id, seq])?;
+                    }
                 }
                 (None, Some(text)) => {
                     let node = gedcom::parse_record(&text);
-                    tx.execute("UPDATE record SET seq = seq + 1 WHERE tree_id = ?1 AND seq >= ?2", params![tree_id, seq])?;
+                    // A deleted record left its place free; an inserted one needs room.
+                    let taken = tx.query_row("SELECT 1 FROM record WHERE tree_id = ?1 AND seq = ?2", params![tree_id, seq], |_| Ok(())).optional()?.is_some();
+                    if taken || !backwards {
+                        tx.execute("UPDATE record SET seq = seq + 1 WHERE tree_id = ?1 AND seq >= ?2", params![tree_id, seq])?;
+                    }
+                    // Another tree may have got the id in the meantime: take a new one, here
+                    // and in the rest of the history of this tree.
+                    let used = tx.query_row("SELECT 1 FROM record WHERE id = ?1", [record_id], |_| Ok(())).optional()?.is_some();
+                    let record_id = if used {
+                        let free: i64 = tx.query_row("SELECT MAX((SELECT MAX(id) FROM record), (SELECT MAX(record_id) FROM change)) + 1", [], |r| r.get(0))?;
+                        tx.execute("UPDATE change SET record_id = ?1 WHERE tree_id = ?2 AND record_id = ?3", params![free, tree_id, record_id])?;
+                        free
+                    } else {
+                        record_id
+                    };
                     tx.execute("INSERT INTO record(id, tree_id, seq, rtype, xref, gedcom) VALUES(?1, ?2, ?3, ?4, ?5, ?6)", params![record_id, tree_id, seq, node.tag, node.xref, text])?;
                     index_record(&tx, tree_id, record_id, &node)?;
                 }
@@ -643,6 +786,12 @@ impl Store {
     }
 }
 
+/// The latest step that is not undone. The undone steps are always the last ones, so only
+/// those are read; looking through the whole change log would take longer with every change.
+fn last_done(conn: &Connection, tree_id: i64) -> Result<Option<i64>> {
+    Ok(conn.query_row("SELECT group_id FROM change WHERE tree_id = ?1 AND undone = 0 ORDER BY group_id DESC LIMIT 1", [tree_id], |r| r.get(0)).optional()?)
+}
+
 /// Writes names, events and links of one record into the search tables.
 fn index_record(tx: &rusqlite::Transaction<'_>, tree_id: i64, record_id: i64, node: &Node) -> Result<()> {
     tx.prepare_cached("DELETE FROM name WHERE record_id = ?1")?.execute([record_id])?;
@@ -705,4 +854,94 @@ pub fn data_dir() -> PathBuf {
 
 pub fn database_path() -> PathBuf {
     data_dir().join("treecraft.sqlite")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::edit;
+
+    const SMALL: &str = "0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Hans /Müller/\n1 SEX M\n0 TRLR\n";
+
+    /// A database as version `version` of the schema left it, with one tree and one change.
+    fn old_database(path: &Path, version: usize) -> i64 {
+        let conn = Connection::open(path).unwrap();
+        for step in &SCHEMA[..version] {
+            conn.execute_batch(step).unwrap();
+        }
+        conn.execute_batch(&format!("PRAGMA user_version = {version}")).unwrap();
+        let store = Store { conn, path: path.to_path_buf(), update_chan: false };
+        store.import("alt", "Alt", SMALL.as_bytes(), "").unwrap().tree_id
+    }
+
+    fn backups(dir: &Path) -> Vec<PathBuf> {
+        let mut list: Vec<PathBuf> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).filter(|p| p.to_string_lossy().contains("-sicherung-")).collect();
+        list.sort();
+        list
+    }
+
+    #[test]
+    fn a_backup_is_made_before_the_database_is_upgraded() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("treecraft.sqlite");
+        let id = old_database(&path, 1);
+        let store = Store::open(&path).unwrap();
+        assert_eq!(store.export(id, false).unwrap().bytes, SMALL.as_bytes());
+        // The copy is the database as it was before.
+        let copies = backups(dir.path());
+        assert_eq!(copies.len(), 1);
+        let copy = Connection::open(&copies[0]).unwrap();
+        assert_eq!(copy.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        assert_eq!(copy.query_row("SELECT COUNT(*) FROM record", [], |r| r.get::<_, i64>(0)).unwrap(), 3);
+        drop((copy, store));
+        // Opening again, or a new database, needs none.
+        drop(Store::open(&path).unwrap());
+        drop(Store::open(&dir.path().join("neu.sqlite")).unwrap());
+        assert_eq!(backups(dir.path()).len(), 1);
+        // Only the latest are kept, and nothing else in the folder is touched.
+        std::fs::write(dir.path().join("treecraft-sicherung-2019.sqlite"), "x").unwrap();
+        for i in 0..4 {
+            std::fs::write(dir.path().join(format!("treecraft-sicherung-2020010{i}-000000000-v1.sqlite")), "x").unwrap();
+        }
+        std::fs::remove_file(&path).unwrap();
+        old_database(&path, 1);
+        drop(Store::open(&path).unwrap());
+        let left = backups(dir.path());
+        assert_eq!(left.len(), BACKUPS + 1, "{left:?}");
+        assert!(left.contains(&copies[0]) && left.iter().any(|p| p.ends_with("treecraft-sicherung-2019.sqlite")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn without_a_backup_the_database_is_not_changed() {
+        let dir = tempfile::tempdir().unwrap();
+        // A name so long that the copy cannot be created next to it.
+        let path = dir.path().join(format!("{}.sqlite", "x".repeat(225)));
+        old_database(&path, 1);
+        let e = Store::open(&path).err().expect("must not be upgraded");
+        assert!(e.to_string().contains("Sicherungskopie"), "{e}");
+        let conn = Connection::open(&path).unwrap();
+        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    }
+
+    #[test]
+    fn a_full_disk_stops_the_step_and_keeps_the_tree() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("treecraft.sqlite");
+        let store = Store::open(&path).unwrap();
+        let id = store.import("s", "S", SMALL.as_bytes(), "").unwrap().tree_id;
+        let mut tree = store.load(id).unwrap();
+        let pages: i64 = store.conn.query_row("PRAGMA page_count", [], |r| r.get(0)).unwrap();
+        store.conn.query_row(&format!("PRAGMA max_page_count = {}", pages + 4), [], |r| r.get::<_, i64>(0)).unwrap();
+        let huge = "Text ".repeat(200_000);
+        let e = edit::update_record(&store, &mut tree, "I1", "x", |node, eol| {
+            node.add("NOTE", &huge, eol);
+        })
+        .unwrap_err();
+        assert!(e.to_string().contains("voll"), "{e}");
+        assert!(store.import("groß", "Groß", format!("0 HEAD\n0 @I1@ INDI\n1 NOTE {huge}\n").as_bytes(), "").is_err());
+        assert_eq!(store.trees().unwrap().len(), 1);
+        assert_eq!(store.export(id, false).unwrap().bytes, SMALL.as_bytes());
+        assert_eq!(gedcom::write_record(tree.node("I1").unwrap()), "0 @I1@ INDI\n1 NAME Hans /Müller/\n1 SEX M\n");
+    }
 }

@@ -23,6 +23,8 @@ pub const ATTRIBUTION: &str = "Daten © OpenStreetMap-Mitwirkende, ODbL 1.0 – 
 pub const MIN_INTERVAL: Duration = Duration::from_millis(1100);
 /// How many places are proposed for one name.
 pub const HITS: usize = 5;
+/// Longest name that is asked for.
+const MAX_QUERY: usize = 250;
 /// After so many failed requests in a row the search gives up (no network, service down).
 const MAX_FAILURES: usize = 3;
 
@@ -66,8 +68,9 @@ pub fn queries(place: &str) -> Vec<String> {
     }
     out.push(first);
     let mut seen = Vec::new();
+    // Longer than any address: a text that got into the place field. Nobody should be asked.
     out.retain(|q| {
-        let new = !seen.contains(q);
+        let new = !seen.contains(q) && q.chars().count() <= MAX_QUERY;
         seen.push(q.clone());
         new
     });
@@ -256,6 +259,8 @@ mod tests {
         assert_eq!(queries("Wien, Österreich"), ["Wien, Österreich", "Wien"]);
         assert_eq!(queries("Wien"), ["Wien"]);
         assert!(queries(" , ").is_empty());
+        assert!(queries(&"Lange Geschichte ".repeat(100)).is_empty());
+        assert_eq!(queries("((, ))"), ["((, ))", "(("]);
     }
 
     #[test]

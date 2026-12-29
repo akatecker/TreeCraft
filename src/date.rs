@@ -116,6 +116,8 @@ impl DatePart {
             Calendar::French => (Calendar::Gregorian, self.year + 1791, 0, 0),
             c => (c, self.year, self.month, self.day),
         };
+        // "31 FEB" counts as the last day of the month.
+        let day = if month > 0 { day.min(days_in_month(calendar, year, month)) } else { day };
         let to_jd = |m: u32, d: u32| if calendar == Calendar::Julian { julian_to_jd(year, m, d) } else { gregorian_to_jd(year, m, d) };
         if month == 0 {
             (to_jd(1, 1), to_jd(12, 31))
@@ -156,6 +158,12 @@ impl DatePart {
         out
     }
 
+    /// False for a day its month does not have (31 February). Hebrew and French months are
+    /// not looked at closely.
+    pub fn exists(&self) -> bool {
+        self.month == 0 || self.day <= days_in_month(self.calendar, self.year, self.month)
+    }
+
     /// Gregorian day and month if the date is complete in the Gregorian or Julian calendar.
     pub fn day_month(&self) -> Option<(u32, u32)> {
         (self.day > 0 && self.month > 0 && matches!(self.calendar, Calendar::Gregorian | Calendar::Julian)).then_some((self.day, self.month))
@@ -185,6 +193,16 @@ fn parse_part(tokens: &mut &[&str]) -> Option<DatePart> {
                 "FRENCH R" | "FRENCH" => Calendar::French,
                 _ => return None,
             };
+        } else if let Some(named) = match first.to_uppercase().as_str() {
+            // GEDCOM 7 names the calendar without the signs around it.
+            "GREGORIAN" => Some(Calendar::Gregorian),
+            "JULIAN" => Some(Calendar::Julian),
+            "HEBREW" => Some(Calendar::Hebrew),
+            "FRENCH_R" => Some(Calendar::French),
+            _ => None,
+        } {
+            calendar = named;
+            t = &t[1..];
         }
     }
     let month_of = |s: &str| -> Option<u32> {
@@ -210,7 +228,8 @@ fn parse_part(tokens: &mut &[&str]) -> Option<DatePart> {
     let year_token = t.first()?;
     // "1699/00": the first year counts.
     let year_text = year_token.split('/').next()?;
-    let mut year = number(year_text)? as i32;
+    // There is no year 0: 1 B.C. is followed by A.D. 1.
+    let mut year = number(year_text).filter(|y| *y > 0)? as i32;
     t = &t[1..];
     if let Some(next) = t.first() {
         let up = next.to_uppercase();
@@ -297,11 +316,19 @@ impl GedDate {
         self.first.is_some() || self.is_empty() || (self.kind == Kind::Phrase && self.raw.trim().starts_with('('))
     }
 
+    /// True for a range that ends before it begins.
+    pub fn is_reversed(&self) -> bool {
+        matches!((self.first, self.second), (Some(a), Some(b)) if b.jd_range().1 < a.jd_range().0)
+    }
+
     /// Earliest and latest Julian day of the date itself (BEF/AFT: the named date).
     pub fn jd_range(&self) -> Option<(i32, i32)> {
         let (a, b) = self.first?.jd_range();
         match self.second {
-            Some(second) => Some((a, second.jd_range().1.max(a))),
+            Some(second) => {
+                let (c, d) = second.jd_range();
+                Some(if self.is_reversed() { (c, b) } else { (a, d) })
+            }
             None => Some((a, b)),
         }
     }
@@ -361,6 +388,8 @@ pub fn years_between(from: &GedDate, to: &GedDate) -> Option<i32> {
     let (a, b) = (from.jd_range()?.0, to.jd_range()?.0);
     let (y1, m1, d1) = jd_to_gregorian(a);
     let (y2, m2, d2) = jd_to_gregorian(b);
+    // There is no year 0.
+    let (y1, y2) = (y1 + (y1 < 0) as i32, y2 + (y2 < 0) as i32);
     let mut years = y2 - y1;
     if (m2, d2) < (m1, d1) {
         years -= 1;
@@ -390,8 +419,8 @@ pub fn normalise_input(input: &str) -> String {
     }
     let lower = text.to_lowercase();
     for (prefix, keyword) in [("um ", "ABT"), ("ca. ", "ABT"), ("ca ", "ABT"), ("circa ", "ABT"), ("vor ", "BEF"), ("nach ", "AFT"), ("ab ", "FROM"), ("bis ", "TO"), ("geschätzt ", "EST"), ("berechnet ", "CAL")] {
-        if lower.starts_with(prefix) {
-            if let Some(part) = simple_date(text[prefix.len()..].trim()) {
+        if let Some(rest) = lower.strip_prefix(prefix) {
+            if let Some(part) = simple_date(rest.trim()) {
                 return format!("{keyword} {part}");
             }
         }
@@ -464,8 +493,9 @@ fn simple_date(text: &str) -> Option<String> {
         [y] => Some(year(y)?.to_string()),
         [m, y] => Some(format!("{} {}", MONTHS[month(m)? as usize - 1], year(y)?)),
         [d, m, y] => {
-            let day = num(d).filter(|d| (1..=31).contains(d))?;
-            Some(format!("{day} {} {}", MONTHS[month(m)? as usize - 1], year(y)?))
+            // A day that does not exist stays as typed and is shown as not understood.
+            let (day, month, year) = (num(d)?, month(m)?, year(y)?);
+            (1..=days_in_month(Calendar::Gregorian, year as i32, month)).contains(&day).then(|| format!("{day} {} {year}", MONTHS[month as usize - 1]))
         }
         _ => None,
     }
@@ -522,6 +552,7 @@ mod tests {
         assert_eq!(GedDate::parse("FROM 1900").display(), "ab 1900");
         assert_eq!(GedDate::parse("@#DJULIAN@ 4 OCT 1582").display(), "4. Oktober 1582 (jul.)");
         assert_eq!(GedDate::parse("@#DFRENCH R@ 1 VEND 3").year(), Some(1794));
+        assert_eq!(GedDate::parse("BET JULIAN 4 OCT 1582 AND FRENCH_R 1 VEND 3").display(), "zwischen 4. Oktober 1582 (jul.) und 1. Vendémiaire 3 (frz. Rep.)");
         assert_eq!(GedDate::parse("INT 1850 (Taufbuch)").display(), "1850 (Taufbuch)");
         assert_eq!(GedDate::parse("(unbekannt)").display(), "unbekannt");
         assert_eq!(GedDate::parse("44 B.C.").year(), Some(-44));
@@ -549,6 +580,24 @@ mod tests {
         assert_eq!(years_between(&birth, &GedDate::parse("14 JUN 1950")), Some(49));
         assert_eq!(years_between(&birth, &GedDate::parse("15 JUN 1950")), Some(50));
         assert!(GedDate::parse("1 JAN 1850").sort_key() < GedDate::parse("1850").sort_key() + 1);
+    }
+
+    #[test]
+    fn impossible_days_and_reversed_ranges() {
+        let last_of_february = gregorian_to_jd(1900, 2, 28);
+        let d = GedDate::parse("31 FEB 1900");
+        assert!(d.is_valid() && !d.first.unwrap().exists(), "the year still counts");
+        assert_eq!(d.jd_range(), Some((last_of_february, last_of_february)));
+        assert!(!GedDate::parse("29 FEB 1900").first.unwrap().exists());
+        assert!(GedDate::parse("@#DJULIAN@ 29 FEB 1900").first.unwrap().exists());
+        assert!(!GedDate::parse("0").is_valid() && !GedDate::parse("1 JAN 0").is_valid());
+        assert_eq!(normalise_input("31.2.1900"), "31.2.1900", "not taken for a date");
+        let reversed = GedDate::parse("BET 1860 AND 1850");
+        assert!(reversed.is_reversed());
+        assert_eq!(reversed.jd_range(), GedDate::parse("BET 1850 AND 1860").jd_range());
+        assert!(!GedDate::parse("BET 1850 AND MAR 1850").is_reversed());
+        // From 5 B.C. to A.D. 5 it is nine years.
+        assert_eq!(years_between(&GedDate::parse("5 B.C."), &GedDate::parse("5")), Some(9));
     }
 
     #[test]

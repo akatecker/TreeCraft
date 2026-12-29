@@ -3,6 +3,8 @@
 //! Records are changed as GEDCOM nodes, so lines TreeCraft does not know stay where they are.
 //! Links between persons and families are always written on both sides.
 
+use std::collections::HashSet;
+
 use crate::gedcom::{self, Eol, Node};
 use crate::model::{RecordType, Sex, Tree, fold};
 use crate::tags;
@@ -14,11 +16,14 @@ struct Work<'a> {
     /// (xref, node, is new)
     nodes: Vec<(String, Node, bool)>,
     deleted: Vec<String>,
+    /// Records that cannot be found by a cross reference (the header, a second record with
+    /// the same reference), by their database id.
+    others: Vec<(i64, Node)>,
 }
 
 impl<'a> Work<'a> {
     fn new(tree: &'a Tree) -> Work<'a> {
-        Work { tree, nodes: Vec::new(), deleted: Vec::new() }
+        Work { tree, nodes: Vec::new(), deleted: Vec::new(), others: Vec::new() }
     }
 
     fn eol(&self) -> Eol {
@@ -49,7 +54,8 @@ impl<'a> Work<'a> {
     fn create(&mut self, rtype: RecordType) -> &mut Node {
         let taken: Vec<String> = self.nodes.iter().map(|(x, _, _)| x.clone()).collect();
         let xref = self.tree.new_xref(rtype, &taken);
-        let node = Node::record(&xref, rtype.tag()).with_eol(self.eol());
+        let tag = if rtype == RecordType::Note && self.tree.is_gedcom7() { "SNOTE" } else { rtype.tag() };
+        let node = Node::record(&xref, tag).with_eol(self.eol());
         self.nodes.push((xref, node, true));
         &mut self.nodes.last_mut().unwrap().1
     }
@@ -60,6 +66,71 @@ impl<'a> Work<'a> {
             self.deleted.push(xref.to_string());
         }
     }
+
+    /// Changes every record that points to `target`, wherever it stands.
+    fn for_linked(&mut self, target: &str, change: &dyn Fn(&mut Node)) -> Result<()> {
+        for xref in self.tree.backlinks(target) {
+            if xref != target && self.peek(xref).is_some() {
+                change(self.node(xref)?);
+            }
+        }
+        for record in &self.tree.records {
+            let hidden = self.tree.get(record.xref()).is_none_or(|r| r.id != record.id);
+            if hidden && crate::model::links_of(&record.node).iter().any(|(_, t)| t == target) {
+                let pos = self.others.iter().position(|(id, _)| *id == record.id).unwrap_or_else(|| {
+                    self.others.push((record.id, record.node.clone()));
+                    self.others.len() - 1
+                });
+                change(&mut self.others[pos].1);
+            }
+        }
+        Ok(())
+    }
+
+    fn need(&self, xref: &str, rtype: RecordType) -> Result<()> {
+        match self.peek(xref) {
+            Some(n) if RecordType::from_tag(&n.tag) == rtype => Ok(()),
+            Some(_) | None if rtype == RecordType::Family => Err(Error(format!("@{xref}@ ist keine Familie."))),
+            _ => Err(Error(format!("@{xref}@ ist keine Person."))),
+        }
+    }
+
+    fn name(&self, person: &str) -> String {
+        let name = self.peek(person).map(|n| crate::model::parse_name(&n.child_text("NAME"), n.child("NAME")).full).unwrap_or_default();
+        if name.is_empty() { crate::model::UNKNOWN_NAME.to_string() } else { name }
+    }
+}
+
+/// The parents of a person as the records (changed or not) say. `at` reads a record.
+fn parents_of<'n>(at: &dyn Fn(&str) -> Option<&'n Node>, person: &str) -> Vec<String> {
+    let families = at(person).into_iter().flat_map(|n| n.children_of("FAMC")).filter_map(|c| c.pointer()).filter_map(at);
+    families.flat_map(|f| f.children.iter().filter(|c| c.tag == "HUSB" || c.tag == "WIFE").filter_map(|c| c.pointer())).map(str::to_string).collect()
+}
+
+/// True if a person can be reached from itself by going up from parent to parent.
+fn is_own_ancestor<'n>(at: &dyn Fn(&str) -> Option<&'n Node>, person: &str) -> bool {
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut open = parents_of(at, person);
+    while let Some(x) = open.pop() {
+        if x == person {
+            return true;
+        }
+        if seen.insert(x.clone()) {
+            open.extend(parents_of(at, &x));
+        }
+    }
+    false
+}
+
+/// Refuses a step that would make somebody their own ancestor. A loop that was in the tree
+/// before does not count, so that it can still be repaired.
+fn refuse_loops(work: &Work<'_>, persons: &[&str]) -> Result<()> {
+    for person in persons {
+        if is_own_ancestor(&|x| work.peek(x), person) && !is_own_ancestor(&|x| work.tree.node(x), person) {
+            return Err(Error(format!("Das geht nicht: {} wäre dann ein eigener Vorfahre.", work.name(person))));
+        }
+    }
+    Ok(())
 }
 
 /// Adds a line below a record, in front of the change date.
@@ -110,10 +181,26 @@ impl NewPerson {
     }
 }
 
+/// Text for a line that has to stay one: line breaks, tabs and rows of blanks become one blank.
+fn one_line(text: &str) -> String {
+    let text: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Given names for a NAME line. A slash would start the surname.
+fn given_line(text: &str) -> String {
+    one_line(&text.replace('/', " "))
+}
+
+/// A surname for a NAME line; slashes at its ends are those of the line itself.
+fn surname_line(text: &str) -> String {
+    one_line(one_line(text).trim_matches('/'))
+}
+
 fn build_person(work: &mut Work<'_>, new: &NewPerson) -> String {
     let eol = work.eol();
     let node = work.create(RecordType::Individual);
-    let (given, surname) = (new.given.trim(), new.surname.trim());
+    let (given, surname) = (&given_line(&new.given), &surname_line(&new.surname));
     let name = node.add("NAME", format!("{given} /{surname}/").trim(), eol);
     if !given.is_empty() {
         name.add("GIVN", given, eol);
@@ -124,16 +211,16 @@ fn build_person(work: &mut Work<'_>, new: &NewPerson) -> String {
     node.add("SEX", sex_value(new.sex), eol);
     let mut cited = false;
     for (tag, date, place) in [("BIRT", &new.birth_date, &new.birth_place), ("DEAT", &new.death_date, &new.death_place)] {
-        let date = crate::date::normalise_input(date);
-        if date.is_empty() && place.trim().is_empty() {
+        let (date, place) = (crate::date::normalise_input(&one_line(date)), one_line(place));
+        if date.is_empty() && place.is_empty() {
             continue;
         }
         let event = node.add(tag, "", eol);
         if !date.is_empty() {
             event.add("DATE", &date, eol);
         }
-        if !place.trim().is_empty() {
-            event.add("PLAC", place.trim(), eol);
+        if !place.is_empty() {
+            event.add("PLAC", &place, eol);
         }
         if let Some(source) = &new.source {
             event.add("SOUR", &pointer_value(source), eol);
@@ -191,34 +278,75 @@ fn partner_roles<'x>(work: &Work<'_>, a: &'x str, b: Option<&'x str>) -> (Option
     }
 }
 
-/// Adds a person as partner to a family (free HUSB or WIFE place, by sex).
-fn join_as_partner(work: &mut Work<'_>, fam: &str, person: &str) -> Result<()> {
+/// True if the family has a partner in this place (a line that points to nobody is free).
+fn has_partner(family: &Node, tag: &str) -> bool {
+    family.children_of(tag).any(|c| c.pointer().is_some())
+}
+
+/// Some programs write a couple as two HUSB or two WIFE lines.
+fn is_couple(family: &Node) -> bool {
+    family.children.iter().filter(|c| matches!(c.tag.as_str(), "HUSB" | "WIFE") && c.pointer().is_some()).count() > 1
+}
+
+/// Puts a person into the HUSB or WIFE place of a family and links it back. HUSB comes
+/// first, WIFE behind it, both in front of the children.
+fn place_partner(work: &mut Work<'_>, fam: &str, tag: &str, person: &str) -> Result<()> {
     let eol = work.eol();
-    let sex = work.peek(person).map(|n| n.child_text("SEX").trim().to_uppercase()).unwrap_or_default();
     let family = work.node(fam)?;
-    let (has_husband, has_wife) = (family.child("HUSB").is_some(), family.child("WIFE").is_some());
-    let tag = match (has_husband, has_wife) {
-        (true, true) => return Err(Error("Die Familie hat schon zwei Partner.".into())),
-        (true, false) => "WIFE",
-        (false, true) => "HUSB",
-        (false, false) => {
-            if sex == "F" { "WIFE" } else { "HUSB" }
+    match family.children.iter().position(|c| c.tag == tag && c.pointer().is_none()) {
+        Some(pos) => family.children[pos].set_text(&pointer_value(person), eol),
+        None => {
+            let pos = if tag == "HUSB" { 0 } else { family.children.iter().rposition(|c| c.tag == "HUSB").map(|p| p + 1).unwrap_or(0) };
+            let mut line = Node::new(1, tag, "").with_eol(eol);
+            line.set_text(&pointer_value(person), eol);
+            if family.eol == Eol::None {
+                family.eol = eol;
+            }
+            family.children.insert(pos, line);
         }
-    };
-    // HUSB first, WIFE behind it, both in front of the children.
-    let pos = if tag == "HUSB" { 0 } else { family.children.iter().position(|c| c.tag == "HUSB").map(|p| p + 1).unwrap_or(0) };
-    let mut line = Node::new(1, tag, "").with_eol(eol);
-    line.set_text(&pointer_value(person), eol);
-    family.children.insert(pos, line);
+    }
     if !has_pointer(work.node(person)?, "FAMS", fam) {
         push_line(work.node(person)?, "FAMS", &pointer_value(fam), eol);
     }
     Ok(())
 }
 
+/// Adds a person as partner to a family (free HUSB or WIFE place, by sex).
+fn join_as_partner(work: &mut Work<'_>, fam: &str, person: &str) -> Result<()> {
+    work.need(fam, RecordType::Family)?;
+    work.need(person, RecordType::Individual)?;
+    let sex = work.peek(person).map(|n| n.child_text("SEX").trim().to_uppercase()).unwrap_or_default();
+    let family = work.node(fam)?;
+    if has_pointer(family, "HUSB", person) || has_pointer(family, "WIFE", person) {
+        if has_pointer(work.node(person)?, "FAMS", fam) {
+            return Err(Error(format!("{} ist in dieser Familie schon Partner.", work.name(person))));
+        }
+        // Only the family named the person: complete the other side.
+        let eol = work.eol();
+        push_line(work.node(person)?, "FAMS", &pointer_value(fam), eol);
+        return Ok(());
+    }
+    if is_couple(family) {
+        return Err(Error("Die Familie hat schon zwei Partner.".into()));
+    }
+    let tag = match (has_partner(family, "HUSB"), has_partner(family, "WIFE")) {
+        (true, _) => "WIFE",
+        (false, true) => "HUSB",
+        (false, false) => {
+            if sex == "F" { "WIFE" } else { "HUSB" }
+        }
+    };
+    place_partner(work, fam, tag, person)
+}
+
 fn join_as_child(work: &mut Work<'_>, fam: &str, child: &str) -> Result<()> {
+    work.need(fam, RecordType::Family)?;
+    work.need(child, RecordType::Individual)?;
     let eol = work.eol();
     let family = work.node(fam)?;
+    if family.eol == Eol::None {
+        family.eol = eol;
+    }
     if !has_pointer(family, "CHIL", child) {
         let pos = family.children.iter().rposition(|c| c.tag == "CHIL").map(|p| p + 1).or_else(|| family.children.iter().rposition(|c| c.tag == "HUSB" || c.tag == "WIFE").map(|p| p + 1));
         let mut line = Node::new(1, "CHIL", "").with_eol(eol);
@@ -230,6 +358,8 @@ fn join_as_child(work: &mut Work<'_>, fam: &str, child: &str) -> Result<()> {
     }
     if !has_pointer(work.node(child)?, "FAMC", fam) {
         push_line(work.node(child)?, "FAMC", &pointer_value(fam), eol);
+    } else if work.tree.node(fam).is_some_and(|n| has_pointer(n, "CHIL", child)) {
+        return Err(Error(format!("{} ist schon Kind dieser Familie.", work.name(child))));
     }
     Ok(())
 }
@@ -291,8 +421,8 @@ fn set_sub(fact: &mut Node, tag: &str, text: &str, eol: Eol) {
 pub fn set_part(fact: &mut Node, part: Part, text: &str, eol: Eol) {
     match part {
         Part::Value => fact.set_text(text.trim(), eol),
-        Part::Date => set_sub(fact, "DATE", &crate::date::normalise_input(text), eol),
-        Part::Place => set_sub(fact, "PLAC", text.trim(), eol),
+        Part::Date => set_sub(fact, "DATE", &crate::date::normalise_input(&one_line(text)), eol),
+        Part::Place => set_sub(fact, "PLAC", &one_line(text), eol),
     }
 }
 
@@ -320,7 +450,7 @@ pub fn uncite(fact: &mut Node, source: &str) -> bool {
 /// Sets given names and surname of the first name of a person. What stands after the surname
 /// ("jun.") and all other lines of the name stay.
 pub fn set_name(record: &mut Node, given: &str, surname: &str, eol: Eol) {
-    let (given, surname) = (given.split_whitespace().collect::<Vec<_>>().join(" "), surname.split_whitespace().collect::<Vec<_>>().join(" "));
+    let (given, surname) = (given_line(given), surname_line(surname));
     let (pos, is_new) = match record.children.iter().position(|c| c.tag == "NAME") {
         Some(pos) => (pos, false),
         None => {
@@ -383,12 +513,38 @@ pub fn guess_sex(tree: &Tree, given: &str) -> Sex {
 
 // ----- public operations -----
 
-/// Saves an edited record (found by its database id, so the cross reference may change).
+/// Saves an edited record (found by its database id, so the cross reference may change; then
+/// everything that points to the record follows).
 pub fn save_record(store: &Store, tree: &mut Tree, id: i64, node: Node, label: &str) -> Result<bool> {
     if let Some(other) = tree.records.iter().find(|r| r.id != id && !node.xref.is_empty() && r.node.xref == node.xref) {
         return Err(Error(format!("Die Kennung @{}@ gehört schon zu „{}“.", node.xref, tree.title(other.xref()))));
     }
-    store.commit(tree, label, vec![Change::Update { id, node }])
+    let old = tree.records.iter().find(|r| r.id == id).map(|r| r.xref().to_string()).unwrap_or_default();
+    if old == node.xref || old.is_empty() || tree.get(&old).is_none_or(|r| r.id != id) {
+        return store.commit(tree, label, vec![Change::Update { id, node }]);
+    }
+    if node.xref.is_empty() {
+        return Err(Error(format!("Dem Datensatz fehlt die Kennung (@{old}@).")));
+    }
+    let new = node.xref.clone();
+    let mut work = Work::new(tree);
+    let eol = work.eol();
+    work.for_linked(&old, &|n| redirect(n, &old, &new, eol))?;
+    // The record may point to itself.
+    let mut node = node;
+    redirect(&mut node, &old, &new, eol);
+    let mut changes = vec![Change::Update { id, node }];
+    changes.extend(work_changes(work));
+    store.commit(tree, label, changes)
+}
+
+/// Turns every line that points to `from` so that it points to `to`.
+fn redirect(node: &mut Node, from: &str, to: &str, eol: Eol) {
+    node.walk_mut(&mut |n| {
+        if n.pointer() == Some(from) {
+            n.set_text(&pointer_value(to), eol);
+        }
+    });
 }
 
 /// Changes one record in place; `change` gets a copy of its lines. Returns false if the
@@ -432,6 +588,7 @@ fn work_changes(work: Work<'_>) -> Vec<Change> {
             changes.push(Change::Update { id: record.id, node });
         }
     }
+    changes.extend(work.others.into_iter().map(|(id, node)| Change::Update { id, node }));
     for xref in work.deleted {
         if let Some(record) = work.tree.get(&xref) {
             changes.push(Change::Delete { id: record.id });
@@ -468,6 +625,23 @@ pub enum Who<'a> {
     Existing(&'a str),
 }
 
+/// Refuses to link somebody as what they are already: it would make a second family of the
+/// same persons.
+fn refuse_known_relative(tree: &Tree, anchor: &str, relation: Relation, other: &str) -> Result<()> {
+    let parents = |x: &str| tree.parent_families(x).into_iter().flat_map(|(_, a, b)| [a, b]).flatten().collect::<Vec<_>>();
+    let has = |list: &[String], x: &str| list.iter().any(|y| y == x);
+    let known = match relation {
+        Relation::Father | Relation::Mother => has(&parents(anchor), other).then_some("Elternteil"),
+        Relation::Child => has(&parents(other), anchor).then_some("Kind"),
+        Relation::Partner => tree.partner_families(anchor).iter().any(|(_, p)| p.as_deref() == Some(other)).then_some("Partner"),
+        Relation::Sibling => None,
+    };
+    match known {
+        Some(what) => Err(Error(format!("{} ist schon als {what} von {} eingetragen.", tree.person_name(other), tree.person_name(anchor)))),
+        None => Ok(()),
+    }
+}
+
 /// Links a person as father, mother, partner, child or sibling of `anchor`.
 /// `family` names the family to use for a child (one of the anchor's partner families) or
 /// for a parent/sibling (one of the anchor's parent families); `None` picks or creates one.
@@ -487,9 +661,13 @@ pub fn add_relative(store: &Store, tree: &mut Tree, anchor: &str, relation: Rela
             if tree.person(x).is_none() {
                 return Err(Error("Die gewählte Person existiert nicht.".into()));
             }
+            refuse_known_relative(tree, anchor, relation, x)?;
             x.to_string()
         }
     };
+    if let Some(family) = family {
+        work.need(family, RecordType::Family)?;
+    }
     match relation {
         Relation::Father | Relation::Mother => {
             let tag = if relation == Relation::Father { "HUSB" } else { "WIFE" };
@@ -497,17 +675,9 @@ pub fn add_relative(store: &Store, tree: &mut Tree, anchor: &str, relation: Rela
                 Some(f) => vec![f.to_string()],
                 None => tree.person(anchor).map(|p| p.famc.clone()).unwrap_or_default(),
             };
-            let free = candidates.into_iter().find(|f| work.peek(f).map(|n| n.child(tag).is_none()).unwrap_or(false));
+            let free = candidates.into_iter().find(|f| work.peek(f).is_some_and(|n| n.tag == "FAM" && !has_partner(n, tag) && !is_couple(n)));
             match free {
-                Some(fam) => {
-                    let eol = work.eol();
-                    let node = work.node(&fam)?;
-                    let pos = if tag == "HUSB" { 0 } else { node.children.iter().position(|c| c.tag == "HUSB").map(|p| p + 1).unwrap_or(0) };
-                    let mut line = Node::new(1, tag, "").with_eol(eol);
-                    line.set_text(&pointer_value(&other), eol);
-                    node.children.insert(pos, line);
-                    push_line(work.node(&other)?, "FAMS", &pointer_value(&fam), eol);
-                }
+                Some(fam) => place_partner(&mut work, &fam, tag, &other)?,
                 None => {
                     let (h, w) = if tag == "HUSB" { (Some(other.as_str()), None) } else { (None, Some(other.as_str())) };
                     build_family(&mut work, h, w, &[anchor])?;
@@ -544,8 +714,8 @@ pub fn add_relative(store: &Store, tree: &mut Tree, anchor: &str, relation: Rela
             }
         }
     }
-    let other_name = work.peek(&other).map(|n| crate::model::parse_name(&n.child_text("NAME"), n.child("NAME")).full).unwrap_or_default();
-    let label = format!("{} von {anchor_name}: {other_name}", relation.label());
+    refuse_loops(&work, &[anchor, &other])?;
+    let label = format!("{} von {anchor_name}: {}", relation.label(), work.name(&other));
     let changes = work_changes(work);
     store.commit(tree, &label, changes)?;
     Ok(other)
@@ -556,6 +726,8 @@ pub fn join_family(store: &Store, tree: &mut Tree, fam: &str, person: &str, as_c
     let label = format!("{} in Familie {}: {}", if as_child { "Kind" } else { "Partner" }, tree.title(fam), tree.person_name(person));
     let mut work = Work::new(tree);
     if as_child { join_as_child(&mut work, fam, person)? } else { join_as_partner(&mut work, fam, person)? }
+    let children = tree.family(fam).map(|f| f.children.clone()).unwrap_or_default();
+    refuse_loops(&work, &children.iter().map(String::as_str).chain([person]).collect::<Vec<_>>())?;
     let changes = work_changes(work);
     store.commit(tree, &label, changes)
 }
@@ -575,12 +747,7 @@ fn drop_empty_family(work: &mut Work<'_>, fam: &str) -> Result<()> {
     if node.tag != "FAM" || member_count(node) > 1 || has_family_facts(node) {
         return Ok(());
     }
-    let members: Vec<String> = node.children.iter().filter(|c| matches!(c.tag.as_str(), "HUSB" | "WIFE" | "CHIL")).filter_map(|c| c.pointer().map(str::to_string)).collect();
-    for member in members {
-        if work.peek(&member).is_some() {
-            remove_links(work.node(&member)?, fam);
-        }
-    }
+    work.for_linked(fam, &|n| remove_links(n, fam))?;
     work.delete(fam);
     Ok(())
 }
@@ -590,7 +757,10 @@ pub fn unlink_from_family(store: &Store, tree: &mut Tree, fam: &str, person: &st
     let label = format!("Verknüpfung gelöst: {} – {}", tree.person_name(person), tree.title(fam));
     let mut work = Work::new(tree);
     work.node(fam)?.children.retain(|c| !(matches!(c.tag.as_str(), "HUSB" | "WIFE" | "CHIL") && c.pointer() == Some(person)));
-    work.node(person)?.children.retain(|c| !(matches!(c.tag.as_str(), "FAMS" | "FAMC") && c.pointer() == Some(fam)));
+    // The family may name somebody who is not in the tree.
+    if work.peek(person).is_some() {
+        work.node(person)?.children.retain(|c| !(matches!(c.tag.as_str(), "FAMS" | "FAMC") && c.pointer() == Some(fam)));
+    }
     drop_empty_family(&mut work, fam)?;
     let changes = work_changes(work);
     store.commit(tree, &label, changes)
@@ -600,15 +770,19 @@ pub fn unlink_from_family(store: &Store, tree: &mut Tree, fam: &str, person: &st
 pub fn delete_record(store: &Store, tree: &mut Tree, xref: &str) -> Result<bool> {
     let Some(record) = tree.get(xref) else { return Err(Error("Der Datensatz existiert nicht.".into())) };
     let label = format!("{} gelöscht: {}", record.rtype.label(), tree.title(xref));
-    let linked: Vec<String> = tree.backlinks(xref).to_vec();
-    let mut work = Work::new(tree);
-    for other in &linked {
-        if other != xref {
-            remove_links(work.node(other)?, xref);
-        }
+    // With a second record of the same reference the links stay: they mean that one now.
+    let doubled = tree.records.iter().any(|r| r.id != record.id && r.xref() == xref);
+    if doubled {
+        let id = record.id;
+        return store.commit(tree, &label, vec![Change::Delete { id }]);
     }
+    let linked: Vec<String> = tree.backlinks(xref).to_vec();
+    let is_person = record.rtype == RecordType::Individual;
+    let mut work = Work::new(tree);
+    work.for_linked(xref, &|n| remove_links(n, xref))?;
     work.delete(xref);
-    for other in &linked {
+    // A family does not lose its sense because a source or a picture is gone.
+    for other in linked.iter().filter(|_| is_person) {
         drop_empty_family(&mut work, other)?;
     }
     let changes = work_changes(work);
@@ -638,13 +812,22 @@ pub fn merge_records(store: &Store, tree: &mut Tree, keep: &str, drop: &str) -> 
     if keep == drop || a.node.tag != b.node.tag {
         return Err(Error("Nur zwei verschiedene Datensätze derselben Art lassen sich zusammenführen.".into()));
     }
+    if a.rtype == RecordType::Individual && tree.partner_families(keep).iter().any(|(_, p)| p.as_deref() == Some(drop)) {
+        return Err(Error(format!("{} und {} sind ein Paar und können nicht dieselbe Person sein.", tree.person_name(keep), tree.person_name(drop))));
+    }
     let label = format!("Zusammengeführt: {} ← {}", tree.title(keep), tree.title(drop));
     let extra: Vec<Node> = b.node.children.iter().filter(|c| c.tag != "CHAN" && !c.is_junk()).cloned().collect();
-    let linked: Vec<String> = tree.backlinks(drop).to_vec();
+    let is_family = a.rtype == RecordType::Family;
     let mut work = Work::new(tree);
     let eol = work.eol();
     let target = work.node(keep)?;
+    target.fix_eol(eol);
+    let is_partner = |line: &Node| matches!(line.tag.as_str(), "HUSB" | "WIFE");
     for mut line in extra {
+        // The same person can be the husband in one record and the wife in the other.
+        if is_family && is_partner(&line) && target.children.iter().any(|c| is_partner(c) && c.pointer().is_some() && c.pointer() == line.pointer()) {
+            continue;
+        }
         line.fix_eol(eol);
         let text = gedcom::write_record(&line);
         if !target.children.iter().any(|c| gedcom::write_record(c) == text) {
@@ -652,44 +835,43 @@ pub fn merge_records(store: &Store, tree: &mut Tree, keep: &str, drop: &str) -> 
             target.children.insert(pos, line);
         }
     }
-    let (from, to) = (pointer_value(drop), pointer_value(keep));
-    for other in linked {
-        if other == drop {
-            continue;
-        }
-        let node = work.node(&other)?;
-        node.walk_mut(&mut |n| {
-            if n.value == from {
-                n.set_text(&to, eol);
-            }
-        });
-        dedupe_pointers(node);
+    work.for_linked(drop, &|n| {
+        redirect(n, drop, keep, eol);
+        dedupe_pointers(n, keep);
+    })?;
+    // The kept record may now point to itself, also with lines it took over: drop those.
+    let node = work.node(keep)?;
+    redirect(node, drop, keep, eol);
+    remove_links(node, keep);
+    let targets: HashSet<String> = crate::model::links_of(node).into_iter().map(|(_, t)| t).collect();
+    for target in targets {
+        dedupe_pointers(node, &target);
     }
-    // The kept record may now point to itself (e.g. two partners merged): drop such lines.
-    remove_links(work.node(keep)?, keep);
-    dedupe_pointers(work.node(keep)?);
     work.delete(drop);
+    if is_family {
+        let node = work.peek(keep).ok_or_else(|| Error("Der Datensatz existiert nicht.".into()))?;
+        let members = |tags: &[&str]| -> Vec<String> { node.children.iter().filter(|c| tags.contains(&c.tag.as_str())).filter_map(|c| c.pointer().map(str::to_string)).collect() };
+        let children = members(&["CHIL"]);
+        refuse_loops(&work, &children.iter().map(String::as_str).collect::<Vec<_>>())?;
+        let partners: HashSet<String> = members(&["HUSB", "WIFE"]).into_iter().collect();
+        let before = |x: &str| tree.family(x).map(|f| [&f.husband, &f.wife].into_iter().flatten().count()).unwrap_or(0);
+        if partners.len() > 2.max(before(keep)) {
+            return Err(Error("Die beiden Familien haben zusammen mehr als zwei Partner. Führe zuerst die Personen zusammen, die dieselben sind.".into()));
+        }
+    } else if tree.person(keep).is_some() {
+        refuse_loops(&work, &[keep])?;
+    }
     let changes = work_changes(work);
     store.commit(tree, &label, changes)
 }
 
-/// Removes a second identical pointer line below the same parent ("1 CHIL @I1@" twice).
-fn dedupe_pointers(node: &mut Node) {
-    let mut seen: Vec<(String, String)> = Vec::new();
-    node.children.retain(|c| {
-        if c.pointer().is_none() || !c.children.is_empty() {
-            return true;
-        }
-        let key = (c.tag.clone(), c.value.clone());
-        if seen.contains(&key) {
-            false
-        } else {
-            seen.push(key);
-            true
-        }
-    });
+/// Removes a second pointer line to `target` below the same parent ("1 CHIL @I1@" twice).
+/// A line with something below it wins over a bare one.
+fn dedupe_pointers(node: &mut Node, target: &str) {
+    let mut seen: HashSet<String> = node.children.iter().filter(|c| !c.children.is_empty() && c.pointer() == Some(target)).map(|c| c.tag.clone()).collect();
+    node.children.retain(|c| c.pointer() != Some(target) || !c.children.is_empty() || seen.insert(c.tag.clone()));
     for child in &mut node.children {
-        dedupe_pointers(child);
+        dedupe_pointers(child, target);
     }
 }
 

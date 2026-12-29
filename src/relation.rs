@@ -122,8 +122,12 @@ fn by_sex(sex: Sex, male: &str, female: &str, neutral: &str) -> String {
 
 /// German name of a blood relation `up` generations up and `down` generations down.
 fn blood_name(up: usize, down: usize, sex: Sex) -> String {
-    // "Ur", "Urur", "Ururur" …
-    let ur = |n: usize| if n == 0 { String::new() } else { format!("Ur{}", "ur".repeat(n - 1)) };
+    // "Ur", "Urur", "Ururur" …; a long row of them is counted: "12×Urgroßvater".
+    let ur = |n: usize| match n {
+        0 => String::new(),
+        1..=5 => format!("Ur{}", "ur".repeat(n - 1)),
+        n => format!("{n}×Ur"),
+    };
     // Lower case after a prefix: "Urgroßvater".
     let great = |n: usize, male: &str, female: &str, neutral: &str| {
         let base = by_sex(sex, male, female, neutral);
