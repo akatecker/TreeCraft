@@ -104,6 +104,7 @@ impl App {
         if self.cache.log.is_none() {
             self.cache.log = Some(self.store.log(tree.info.id, LOG_LIMIT).unwrap_or_default());
         }
+        let anniversaries = &mut self.cache.anniversaries;
         let findings = self.cache.findings.as_ref().unwrap();
         let log = self.cache.log.as_ref().unwrap();
         let actions = &mut self.actions;
@@ -142,7 +143,7 @@ impl App {
                 });
                 ui.add_space(8.0);
                 let (_, (year, month, day)) = crate::date::today();
-                let today = crate::stats::anniversaries(tree, month, Some(day), year);
+                let today = anniversaries.entry((year, month, Some(day))).or_insert_with(|| crate::stats::anniversaries(tree, month, Some(day), year));
                 widgets::card(ui, &format!("Heute, {day}. {}", MONTHS_DE[(month - 1) as usize]), |ui| {
                     if today.is_empty() {
                         ui.weak("Keine Jahrestage.");
@@ -325,7 +326,7 @@ impl App {
             ui.checkbox(&mut state.living_only, "nur Personen, die noch leben könnten").on_hover_text("Lässt alle weg, die gestorben sind oder es ihrem Alter nach sein müssten");
         });
         ui.add_space(4.0);
-        let list = crate::stats::anniversaries(tree, state.month, None, state.year);
+        let list = self.cache.anniversaries.entry((state.year, state.month, None)).or_insert_with(|| crate::stats::anniversaries(tree, state.month, None, state.year));
         let all = list.len();
         let list: Vec<_> = list.iter().filter(|a| !state.living_only || a.living).collect();
         let actions = &mut self.actions;
@@ -367,6 +368,7 @@ impl App {
     pub(super) fn checks_view(&mut self, ui: &mut egui::Ui) {
         let Some(tree) = &self.tree else { return };
         let findings = self.cache.findings.get_or_insert_with(|| crate::checks::check(tree));
+        let hay = self.cache.findings_hay.get_or_insert_with(|| findings.iter().map(|f| fold(&format!("{} {} {} {}", f.kind, f.text, f.xref, tree.title(&f.xref)))).collect());
         let state = &mut self.checks;
         let mut reset = false;
         ui.horizontal_wrapped(|ui| {
@@ -390,11 +392,9 @@ impl App {
         let words: Vec<String> = fold(&state.filter).split_whitespace().map(str::to_string).collect();
         let shown: Vec<&crate::checks::Finding> = findings
             .iter()
-            .filter(|f| state.show[f.severity as usize])
-            .filter(|f| {
-                let hay = fold(&format!("{} {} {} {}", f.kind, f.text, f.xref, tree.title(&f.xref)));
-                words.iter().all(|w| hay.contains(w.as_str()))
-            })
+            .zip(hay.iter())
+            .filter(|(f, hay)| state.show[f.severity as usize] && words.iter().all(|w| hay.contains(w.as_str())))
+            .map(|(f, _)| f)
             .collect();
         if findings.is_empty() {
             ui.label(RichText::new("Keine Auffälligkeiten gefunden.").color(style::OK));

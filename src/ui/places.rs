@@ -252,7 +252,7 @@ impl App {
         let state = &mut self.places;
         let actions = &mut self.actions;
         let words: Vec<String> = fold(&state.filter).split_whitespace().map(str::to_string).collect();
-        let shown: Vec<&Place> = places.iter().filter(|p| words.iter().all(|w| fold(&p.full).contains(w.as_str()))).filter(|p| !state.only_missing || coords_of(p, locations).is_none()).collect();
+        let shown: Vec<&Place> = places.iter().filter(|p| words.is_empty() || words.iter().all(|w| fold(&p.full).contains(w.as_str()))).filter(|p| !state.only_missing || coords_of(p, locations).is_none()).collect();
         let with = places.iter().filter(|p| coords_of(p, locations).is_some_and(|c| c.1)).count();
         ui.horizontal_wrapped(|ui| {
             ui.add(egui::TextEdit::singleline(&mut state.filter).hint_text("Orte filtern").desired_width(220.0));
@@ -351,8 +351,8 @@ impl App {
                             _ => {}
                         }
                         let mut enter = false;
+                        let width = (ui.available_width() - 60.0).clamp(100.0, 200.0);
                         egui::Grid::new("coords").num_columns(2).show(ui, |ui| {
-                            let width = (ui.available_width() - 60.0).clamp(100.0, 200.0);
                             let label = ui.label("Breite");
                             let field = ui.add(egui::TextEdit::singleline(&mut state.lat).hint_text("z. B. 48.30639").desired_width(width)).labelled_by(label.id);
                             enter |= field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));

@@ -211,6 +211,10 @@ pub struct Cache {
     pub locations: Option<crate::places::Locations>,
     pub stats: Option<crate::stats::Stats>,
     pub findings: Option<Vec<crate::checks::Finding>>,
+    /// The folded text of each finding the filter looks in.
+    pub findings_hay: Option<Vec<String>>,
+    /// The anniversaries of (year, month, day or whole month).
+    pub anniversaries: HashMap<(i32, u32, Option<u32>), Vec<crate::stats::Anniversary>>,
     pub duplicates: Option<Vec<crate::checks::Duplicate>>,
     pub search: Option<(String, Vec<(RecordType, Vec<String>)>)>,
     pub scene: Option<(String, crate::chart::Scene)>,
@@ -1382,7 +1386,12 @@ impl App {
     fn script_request(&mut self, ctx: &egui::Context, request: script::Request) {
         use script::Request;
         match request {
-            Request::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Request::Quit => {
+                // Nobody is there to answer a question.
+                self.editor = None;
+                self.raw = None;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
             Request::Shot(path) => ctx.request_screenshot(move |img| script::save_png(&path, &img)),
             Request::Tree(name) => {
                 if let Some(id) = self.trees.iter().find(|t| t.name == name || t.title == name).map(|t| t.id) {
