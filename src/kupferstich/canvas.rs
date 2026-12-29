@@ -20,6 +20,7 @@
 
 use std::fmt::Write;
 
+use crate::chart::esc;
 use crate::fonts::Face;
 
 /// A point in mm.
@@ -115,10 +116,6 @@ fn num(out: &mut String, v: f64) {
     }
 }
 
-fn escape(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
-}
-
 fn path_of(pts: &[P], d: &mut String) {
     for (i, p) in pts.iter().enumerate() {
         d.push(if i == 0 { 'M' } else { ' ' });
@@ -144,7 +141,7 @@ impl Canvas {
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}mm\" height=\"{h}mm\" viewBox=\"0 0 {w} {h}\">\n<title>{t}</title>\n",
             w = width,
             h = height,
-            t = escape(title)
+            t = esc(title)
         );
         let transform = if scale == 1.0 { String::new() } else { format!(" transform=\"scale({scale:.6})\"") };
         let _ = write!(svg, "<g fill=\"none\" stroke=\"{}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"{transform}>\n", INK.hex());
@@ -387,7 +384,7 @@ impl Canvas {
             None => self.out.push_str(" stroke=\"none\""),
         }
         self.out.push('>');
-        self.out.push_str(&escape(&line.text));
+        self.out.push_str(&esc(&line.text));
         self.out.push_str("</text>\n");
     }
 

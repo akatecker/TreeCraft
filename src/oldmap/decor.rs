@@ -88,7 +88,12 @@ impl Renderer {
         if tw > inner {
             ts *= inner / tw;
         }
-        let ss = ts * 0.36;
+        // (Beyond the module: a long subtitle is set smaller too, it ran over the frame.)
+        let mut ss = ts * 0.36;
+        let sw = text_w(subtitle, Face::Italic, ss, 0.0);
+        if sw > inner {
+            ss *= inner / sw;
+        }
         let mut y = y0 + 3.2 * su + ts * 0.3528 * 0.82;
         self.put(title, Face::Script, ts, cx, y, 'C', INK, 0.0);
         y += ss * 0.3528 * 1.5;

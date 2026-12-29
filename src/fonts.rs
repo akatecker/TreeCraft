@@ -50,8 +50,12 @@ impl Face {
     /// so the drawn text can be a little narrower.
     pub fn width(self, text: &str, size: f32) -> f32 {
         let face = self.parsed();
-        let units: u32 = text.chars().map(|c| face.glyph_index(c).and_then(|g| face.glyph_hor_advance(g)).unwrap_or(face.units_per_em() / 2) as u32).sum();
-        units as f32 * size / face.units_per_em() as f32
+        let known = |c: char| face.glyph_index(c).and_then(|g| face.glyph_hor_advance(g));
+        let units: u32 = text.chars().filter_map(known).map(u32::from).sum();
+        let width = units as f32 * size / face.units_per_em() as f32;
+        // With a letter the font does not have, the renderer sets the whole text in another
+        // font if that one has all of it: about as wide as in the charts.
+        if text.chars().all(|c| known(c).is_some()) { width } else { width.max(crate::chart::text_width(text, size, false)) }
     }
 
     /// Whether the font has a glyph for this character.
@@ -82,6 +86,9 @@ mod tests {
         // TCPDF gives 200/1000 for a blank and 692/1000 for "A" in EB Garamond Regular.
         assert!((Face::Regular.width(" ", 1000.0) - 200.0).abs() < 0.5);
         assert!((Face::Regular.width("A", 1000.0) - 692.0).abs() < 0.5);
+        // Letters that come from another font count with their real width, not half of it.
+        assert!(Face::Script.width("歐陽歐陽", 100.0) >= 400.0);
+        assert!(Face::Script.width("Familie 歐陽", 100.0) > 200.0 + Face::Script.width("Familie ", 100.0));
         let (up, down, cap) = Face::Regular.metrics(1000.0);
         assert!(up > 900.0 && down > 200.0 && (cap - 658.0).abs() < 20.0, "{up} {down} {cap}");
     }

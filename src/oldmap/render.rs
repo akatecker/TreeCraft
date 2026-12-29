@@ -1096,7 +1096,9 @@ impl Renderer {
             tsize *= max_w / tw;
             tw = max_w;
         }
-        let sw = text_w(&data.subtitle, Face::Italic, tsize * 0.36, 0.0);
+        // (Beyond the module: a long subtitle is set smaller instead of pushing the cartouche
+        // over the edge of the sheet.)
+        let sw = text_w(&data.subtitle, Face::Italic, tsize * 0.36, 0.0).min((self.mx1 - self.mx0) * 0.62);
         let h = tsize * 0.3528 * 1.05 + tsize * 0.36 * 0.3528 * 2.6 + 15.0 * su;
         let w = tw.max(sw) + 14.0 * su + 2.0 * (0.25 * h * 0.75 + 2.0 * su);
         let spot = self.best_spot(w, h, [-6.0, -6.0, 0.0, 0.0]);

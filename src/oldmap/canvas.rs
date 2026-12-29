@@ -4,6 +4,7 @@
 
 use std::fmt::Write;
 
+use crate::chart::esc;
 use crate::fonts::Face;
 
 pub(super) type Pt = (f64, f64);
@@ -42,21 +43,6 @@ fn num(out: &mut String, v: f64) {
 pub(super) fn hex(c: Rgb) -> String {
     let b = |v: f64| v.round().clamp(0.0, 255.0) as u8;
     format!("#{:02x}{:02x}{:02x}", b(c[0]), b(c[1]), b(c[2]))
-}
-
-fn escape(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            c if (c as u32) < 0x20 => out.push(' '),
-            c => out.push(c),
-        }
-    }
-    out
 }
 
 /// The part of a segment inside a rectangle (Liang–Barsky).
@@ -398,7 +384,7 @@ impl Canvas {
         if text.starts_with(' ') || text.ends_with(' ') {
             self.out.push_str(" xml:space=\"preserve\"");
         }
-        let _ = write!(self.out, ">{}</text>\n", escape(text));
+        let _ = write!(self.out, ">{}</text>\n", esc(text));
     }
 
     /// Everything until `end` is clipped to a rectangle (TCPDF `Rect(…, 'CNZ')` inside

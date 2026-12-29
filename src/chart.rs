@@ -3,9 +3,9 @@
 //! A chart is laid out once into a `Scene`. The same scene is painted on screen and written
 //! as SVG (and from there as PDF or PNG), so what is printed is what is shown.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
-use crate::model::{Sex, Tree};
+use crate::model::{Name, Sex, Tree};
 use crate::relation::{Path, Step};
 
 pub type Rgb = (u8, u8, u8);
@@ -13,6 +13,7 @@ pub type Rgb = (u8, u8, u8);
 pub const TEXT: Rgb = (28, 28, 28);
 pub const WEAK: Rgb = (96, 96, 96);
 pub const LINE: Rgb = (140, 140, 140);
+const WARNING: Rgb = (176, 58, 46);
 const MALE: (Rgb, Rgb) = ((222, 235, 250), (118, 158, 208));
 const FEMALE: (Rgb, Rgb) = ((252, 229, 236), (214, 140, 166));
 const NEUTRAL: (Rgb, Rgb) = ((238, 238, 238), (160, 160, 160));
@@ -21,6 +22,14 @@ pub const BOX_W: f32 = 210.0;
 pub const BOX_H: f32 = 56.0;
 const H_GAP: f32 = 44.0;
 const V_GAP: f32 = 14.0;
+
+/// The most generations a pedigree or descendant chart shows.
+pub const MAX_GENERATIONS: usize = 12;
+/// The most boxes of a descendant chart. Beyond that no sheet and no screen can show it; a
+/// line above the chart says what was left out.
+pub const MAX_BOXES: usize = 10_000;
+/// Names in titles are cut here: the title is also the name of the file.
+const MAX_TITLE_NAME: usize = 80;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Anchor {
@@ -91,11 +100,17 @@ pub fn text_width(text: &str, size: f32, bold: bool) -> f32 {
         .map(|c| match c {
             'i' | 'j' | 'l' | 'I' | '.' | ',' | ':' | ';' | '|' | '!' | '\'' | ' ' => 0.28,
             'f' | 't' | 'r' | '-' | '(' | ')' | '*' => 0.34,
-            'm' | 'w' | 'M' | 'W' => 0.86,
+            'm' | 'w' | 'M' => 0.86,
+            'W' | '@' | '%' => 0.95,
             '–' | '…' => 0.6,
             c if c.is_ascii_uppercase() => 0.68,
             c if c.is_ascii_digit() => 0.56,
             c if c.is_ascii_lowercase() => 0.54,
+            c if joins(c) => 0.0,
+            // Chinese, Japanese, Korean; symbols and emoji.
+            '\u{1100}'..='\u{11FF}' | '\u{2E80}'..='\u{D7FF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FF60}' | '\u{20000}'..='\u{3FFFF}' => 1.02,
+            '\u{2600}'..='\u{27BF}' | '\u{1F000}'..='\u{1FAFF}' => 1.3,
+            '\u{0600}'..='\u{10FF}' | '\u{1200}'..='\u{1CFF}' | '\u{FB50}'..='\u{FDFF}' | '\u{10000}'..='\u{1EFFF}' => 0.85,
             c if c.is_uppercase() => 0.7,
             _ => 0.56,
         })
@@ -103,16 +118,43 @@ pub fn text_width(text: &str, size: f32, bold: bool) -> f32 {
     em * size * if bold { 1.06 } else { 1.0 }
 }
 
+/// Signs that stand on or join the letter before them and take no room of their own.
+fn joins(c: char) -> bool {
+    matches!(c, '\u{0300}'..='\u{036F}' | '\u{0591}'..='\u{05C7}' | '\u{064B}'..='\u{065F}' | '\u{0670}' | '\u{1AB0}'..='\u{1AFF}' | '\u{1DC0}'..='\u{1DFF}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}' | '\u{20D0}'..='\u{20FF}' | '\u{FE00}'..='\u{FE0F}' | '\u{FE20}'..='\u{FE2F}' | '\u{1F3FB}'..='\u{1F3FF}') || c.is_control()
+}
+
 /// Cuts a text so that it fits the width ("Maximilian Baumgar…").
 pub fn fit(text: &str, size: f32, bold: bool, max_width: f32) -> String {
-    if text_width(text, size, bold) <= max_width {
-        return text.to_string();
+    // As far as the text fits with the dots behind it, and whether all of it fits. A letter
+    // keeps its accents. The rest of an endless text is not looked at.
+    let (mut width, mut end) = (0.0, 0);
+    let dots = text_width("…", size, bold);
+    for (at, c) in text.char_indices() {
+        width += text_width(c.encode_utf8(&mut [0; 4]), size, bold);
+        if width > max_width {
+            return format!("{}…", text[..end].trim_end_matches('\u{200D}').trim_end());
+        }
+        if width + dots <= max_width && (!joins(c) || end == at) {
+            end = at + c.len_utf8();
+        }
     }
-    let mut out: String = text.to_string();
-    while !out.is_empty() && text_width(&out, size, bold) + size * 0.6 > max_width {
-        out.pop();
-    }
-    format!("{}…", out.trim_end())
+    text.to_string()
+}
+
+/// The name of a person for the title of a chart, on one line and not endless.
+fn title_name(tree: &Tree, xref: &str) -> String {
+    shortened(tree.person_name(xref), MAX_TITLE_NAME)
+}
+
+/// The first name of a person; somebody without one is "N. N." here too.
+fn name_of(tree: &Tree, xref: &str) -> Name {
+    let name = tree.person(xref).and_then(|p| p.names.first().cloned()).unwrap_or_default();
+    if name.given.is_empty() && name.surname.is_empty() { Name { surname: tree.person_name(xref), ..name } } else { name }
+}
+
+/// A text of at most this many letters ("Maximilia…").
+pub(crate) fn shortened(text: String, max: usize) -> String {
+    if text.chars().count() <= max { text } else { format!("{}…", text.chars().take(max).collect::<String>().trim_end()) }
 }
 
 /// "* 1850 Linz" / "† 1920 Wien" (the smallest part of the place).
@@ -123,7 +165,7 @@ fn life_lines(tree: &Tree, xref: &str) -> (String, String) {
             let place = e.place.split(',').next().unwrap_or("").trim();
             let date = if e.date.first.map(|d| d.day > 0).unwrap_or(false) && e.date.kind == crate::date::Kind::Exact {
                 let d = e.date.first.unwrap();
-                format!("{}.{}.{}", d.day, d.month, d.year)
+                if d.year < 0 { format!("{}.{}.{} v. Chr.", d.day, d.month, -d.year) } else { format!("{}.{}.{}", d.day, d.month, d.year) }
             } else {
                 e.date.short()
             };
@@ -258,114 +300,161 @@ pub fn ancestors(tree: &Tree, root: &str, generations: usize) -> Scene {
     let mut items = Vec::new();
     if tree.person(root).is_some() {
         let mut y = 0.0;
-        place_ancestor(tree, root, 1, 0, generations.max(1), &mut y, &mut items, &mut Vec::new());
+        place_ancestor(tree, root, 1, 0, generations.clamp(1, MAX_GENERATIONS), &mut y, &mut items, &mut Vec::new());
     }
-    finish(format!("Ahnentafel von {}", tree.person_name(root)), items)
+    finish(format!("Ahnentafel von {}", title_name(tree, root)), items)
 }
 
 // ----- descendants -----
 
 const PARTNER_GAP: f32 = 4.0;
 
+/// A person of the descendant chart with partners and children, and the height it all takes.
+struct DescNode {
+    xref: String,
+    /// Partner, the text at the partner's box ("∞ 1875") and the children.
+    families: Vec<(Option<String>, String, Vec<DescNode>)>,
+    height: f32,
+}
+
+impl DescNode {
+    /// The height of the person's box with the boxes of the partners below.
+    fn own(&self) -> f32 {
+        BOX_H + self.families.iter().filter(|f| f.0.is_some()).count() as f32 * (BOX_H + PARTNER_GAP)
+    }
+
+    fn below(&self) -> f32 {
+        let (sum, n) = self.families.iter().flat_map(|f| &f.2).fold((0.0, 0), |(sum, n), child| (sum + child.height, n + 1));
+        sum + if n > 1 { (n - 1) as f32 * V_GAP } else { 0.0 }
+    }
+}
+
 struct DescLayout<'a> {
     tree: &'a Tree,
     max: usize,
+    /// How many boxes may still be drawn.
+    room: usize,
+    /// Somebody was left out because there was no room.
+    cut: bool,
     items: Vec<Item>,
 }
 
 impl DescLayout<'_> {
-    fn families(&self, xref: &str, on_path: &HashSet<String>) -> Vec<(String, Option<String>)> {
-        if on_path.contains(xref) { Vec::new() } else { self.tree.partner_families(xref) }
-    }
-
-    fn children(&self, fam: &str, generation: usize) -> Vec<String> {
-        if generation + 1 >= self.max { Vec::new() } else { self.tree.family(fam).map(|f| f.children.clone()).unwrap_or_default() }
-    }
-
-    fn height(&self, xref: &str, generation: usize, on_path: &mut HashSet<String>) -> f32 {
-        let families = self.families(xref, on_path);
-        let partners = families.iter().filter(|(_, p)| p.is_some()).count();
-        let own = BOX_H + partners as f32 * (BOX_H + PARTNER_GAP);
-        on_path.insert(xref.to_string());
-        let mut kids = 0.0;
-        let mut n = 0;
-        for (fam, _) in &families {
-            for child in self.children(fam, generation) {
-                kids += self.height(&child, generation + 1, on_path);
-                n += 1;
+    /// Gathers the person with partners and descendants, as long as there is room.
+    fn gather(&mut self, xref: &str, generation: usize, on_path: &mut HashSet<String>) -> DescNode {
+        let tree = self.tree;
+        self.room = self.room.saturating_sub(1);
+        let mut node = DescNode { xref: xref.to_string(), families: Vec::new(), height: 0.0 };
+        // Somebody who is his own ancestor is not followed again.
+        if on_path.insert(xref.to_string()) {
+            let mut seen: HashSet<&str> = HashSet::new();
+            let mut families: HashSet<String> = HashSet::new();
+            for (fam, partner) in tree.partner_families(xref) {
+                if !families.insert(fam.clone()) {
+                    continue;
+                }
+                if self.room == 0 {
+                    self.cut = true;
+                    break;
+                }
+                let family = tree.family(&fam);
+                if partner.is_some() {
+                    self.room -= 1;
+                }
+                let married = family.and_then(|f| f.marriage.as_ref()).map(|m| m.date.short()).unwrap_or_default();
+                let mut children = Vec::new();
+                if generation + 1 < self.max {
+                    for child in family.map(|f| f.children.as_slice()).unwrap_or_default() {
+                        if self.room == 0 {
+                            self.cut = true;
+                            break;
+                        }
+                        if seen.insert(child) {
+                            children.push(self.gather(child, generation + 1, on_path));
+                        }
+                    }
+                }
+                node.families.push((partner, format!("∞ {married}").trim().to_string(), children));
             }
+            on_path.remove(xref);
         }
-        on_path.remove(xref);
-        if n > 1 {
-            kids += (n - 1) as f32 * V_GAP;
-        }
-        own.max(kids)
+        node.height = node.own().max(node.below());
+        node
     }
 
     /// Places the person with partners and descendants; returns the middle of the own box.
-    fn place(&mut self, xref: &str, generation: usize, top: f32, on_path: &mut HashSet<String>) -> f32 {
+    fn place(&mut self, node: &DescNode, generation: usize, top: f32) -> f32 {
         let tree = self.tree;
-        let families = self.families(xref, on_path);
-        let partners = families.iter().filter(|(_, p)| p.is_some()).count();
-        let own = BOX_H + partners as f32 * (BOX_H + PARTNER_GAP);
-        let block = self.height(xref, generation, on_path);
         let x = generation as f32 * (BOX_W + H_GAP);
-        let own_top = top + (block - own) / 2.0;
-        person_box(tree, xref, x, own_top, "", &mut self.items);
-        on_path.insert(xref.to_string());
-        let mut kids_height = 0.0;
-        let mut n = 0;
-        for (fam, _) in &families {
-            for child in self.children(fam, generation) {
-                kids_height += self.height(&child, generation + 1, on_path);
-                n += 1;
-            }
-        }
-        if n > 1 {
-            kids_height += (n - 1) as f32 * V_GAP;
-        }
-        let mut child_top = top + (block - kids_height) / 2.0;
+        let own_top = top + (node.height - node.own()) / 2.0;
+        person_box(tree, &node.xref, x, own_top, "", &mut self.items);
+        let mut child_top = top + (node.height - node.below()) / 2.0;
         let mut partner_y = own_top + BOX_H + PARTNER_GAP;
-        for (fam, partner) in &families {
+        for (partner, married, children) in &node.families {
             // Children hang on the partner's box, or on the person's own box without one.
             let source_y = match partner {
                 Some(p) => {
-                    person_box(tree, p, x, partner_y, "", &mut self.items);
-                    let married = tree.family(fam).and_then(|f| f.marriage.as_ref()).map(|m| m.date.short()).unwrap_or_default();
-                    self.items.push(Item::Text { x: x + BOX_W - 6.0, y: partner_y + 11.0, text: format!("∞ {married}").trim().to_string(), size: 9.0, bold: false, color: WEAK, anchor: Anchor::End, angle: 0.0 });
+                    person_box(tree, p, x, partner_y, married, &mut self.items);
                     let y = partner_y + BOX_H / 2.0;
                     partner_y += BOX_H + PARTNER_GAP;
                     y
                 }
                 None => own_top + BOX_H / 2.0,
             };
-            for child in self.children(fam, generation) {
-                let h = self.height(&child, generation + 1, on_path);
-                let center = self.place(&child, generation + 1, child_top, on_path);
+            for child in children {
+                let center = self.place(child, generation + 1, child_top);
                 self.items.push(elbow((x + BOX_W, source_y), (x + BOX_W + H_GAP, center)));
-                child_top += h + V_GAP;
+                child_top += child.height + V_GAP;
             }
         }
-        on_path.remove(xref);
         own_top + BOX_H / 2.0
     }
 }
 
 /// Descendants from left to right; partners stand below the person, children to the right.
+/// Where there are too many of them (`MAX_BOXES`), fewer generations are shown, all of them
+/// complete, and a line above the chart says so.
 pub fn descendants(tree: &Tree, root: &str, generations: usize) -> Scene {
-    let mut layout = DescLayout { tree, max: generations.max(1), items: Vec::new() };
-    if tree.person(root).is_some() {
-        layout.place(root, 0, 0.0, &mut HashSet::new());
+    let generations = generations.clamp(1, MAX_GENERATIONS);
+    let title = format!("Nachkommen von {}", title_name(tree, root));
+    if tree.person(root).is_none() {
+        return finish(title, Vec::new());
     }
-    finish(format!("Nachkommen von {}", tree.person_name(root)), layout.items)
+    let mut max = generations;
+    loop {
+        let mut layout = DescLayout { tree, max, room: MAX_BOXES, cut: false, items: Vec::new() };
+        let node = layout.gather(root, 0, &mut HashSet::new());
+        // The children at least are always shown, as many as there is room for.
+        if layout.cut && max > 2 {
+            max -= 1;
+            continue;
+        }
+        layout.place(&node, 0, 0.0);
+        let note = match (layout.cut, max < generations) {
+            (true, _) => format!("Zu viele Personen für ein Diagramm: Gezeigt sind nur die ersten {MAX_BOXES}."),
+            (false, true) => format!("Zu viele Personen für ein Diagramm: Gezeigt sind {max} von {generations} Generationen."),
+            _ => String::new(),
+        };
+        if !note.is_empty() {
+            // The invisible line makes room for the text.
+            let width = text_width(&note, 15.0, true) + 8.0;
+            layout.items.push(Item::Line { points: vec![(0.0, -40.0), (width, -40.0)], color: (255, 255, 255), width: 0.0 });
+            layout.items.push(Item::Text { x: 0.0, y: -28.0, text: note, size: 15.0, bold: true, color: WARNING, anchor: Anchor::Start, angle: 0.0 });
+        }
+        return finish(title, layout.items);
+    }
 }
 
 // ----- fan -----
 
+fn opening(spread: f32) -> f32 {
+    if spread.is_nan() { 360.0 } else { spread.clamp(90.0, 360.0) }
+}
+
 /// Fan chart of the ancestors. `spread` is the opening in degrees (180, 240, 360 …).
 pub fn fan(tree: &Tree, root: &str, generations: usize, spread: f32) -> Scene {
     let generations = generations.clamp(2, 9);
-    let spread = spread.clamp(90.0, 360.0).to_radians();
+    let spread = opening(spread).to_radians();
     let centre_r = 78.0;
     // Inner rings carry text along the arc, outer rings text along the radius.
     let ring = |g: usize| if g <= 4 { 86.0 } else { 150.0 };
@@ -385,7 +474,7 @@ pub fn fan(tree: &Tree, root: &str, generations: usize, spread: f32) -> Scene {
             let years = tree.lifespan(xref);
             if g == 0 {
                 items.push(Item::Wedge { cx, cy, r0: 0.0, r1: centre_r, a0: 0.0, a1: std::f32::consts::TAU, fill, stroke, link: Some(xref.clone()) });
-                let p = tree.person(xref).and_then(|p| p.names.first().cloned()).unwrap_or_default();
+                let p = name_of(tree, xref);
                 items.push(Item::Text { x: cx, y: cy - 16.0, text: fit(&p.given, 13.0, true, centre_r * 1.7), size: 13.0, bold: true, color: TEXT, anchor: Anchor::Middle, angle: 0.0 });
                 items.push(Item::Text { x: cx, y: cy, text: fit(&p.surname, 13.0, true, centre_r * 1.9), size: 13.0, bold: true, color: TEXT, anchor: Anchor::Middle, angle: 0.0 });
                 items.push(Item::Text { x: cx, y: cy + 17.0, text: years, size: 11.0, bold: false, color: WEAK, anchor: Anchor::Middle, angle: 0.0 });
@@ -402,7 +491,7 @@ pub fn fan(tree: &Tree, root: &str, generations: usize, spread: f32) -> Scene {
                     // Along the arc; turned so that it is never upside down.
                     let flip = sin > 0.01;
                     let angle = mid.to_degrees() + if flip { -90.0 } else { 90.0 };
-                    let p = tree.person(xref).and_then(|p| p.names.first().cloned()).unwrap_or_default();
+                    let p = name_of(tree, xref);
                     let lines: Vec<(String, f32, bool, Rgb)> = if arc > 150.0 {
                         vec![(name.clone(), 12.0, true, TEXT), (years.clone(), 10.5, false, WEAK)]
                     } else {
@@ -414,7 +503,12 @@ pub fn fan(tree: &Tree, root: &str, generations: usize, spread: f32) -> Scene {
                         // First line outermost (or innermost when flipped).
                         let offset = total / 2.0 - i as f32 * step;
                         let r = (r0 + r1) / 2.0 + if flip { -offset } else { offset };
-                        let width = (a1 - a0) * r - 8.0;
+                        // The text is straight: its ends must not run over the outer edge,
+                        // nor over the sides of the piece.
+                        let (half, inner) = ((a1 - a0) / 2.0, r - size / 2.0);
+                        let side = if half < 1.5 { 2.0 * inner * half.tan() } else { f32::MAX };
+                        let edge = 2.0 * (r1 * r1 - (r + size / 2.0).powi(2)).max(0.0).sqrt();
+                        let width = ((a1 - a0) * r).min(side).min(edge) - 8.0;
                         items.push(Item::Text { x: cx + cos * r, y: cy + sin * r, text: fit(&text, size, bold, width), size, bold, color, anchor: Anchor::Middle, angle });
                     }
                 } else {
@@ -443,7 +537,7 @@ pub fn fan(tree: &Tree, root: &str, generations: usize, spread: f32) -> Scene {
         }
         current = next;
     }
-    finish(format!("Fächer der Ahnen von {}", tree.person_name(root)), items)
+    finish(format!("Fächer der Ahnen von {}", title_name(tree, root)), items)
 }
 
 // ----- compact ancestors -----
@@ -468,7 +562,7 @@ pub fn compact(tree: &Tree, root: &str) -> Scene {
     let column = |c: usize| (c / 2) as f32 * (BOX_W + gap) + if c % 2 == 1 { BOX_W + (gap - BOX_W) / 2.0 } else { 0.0 };
     // Rows: persons, short rows for the lines, two narrow rows around the middle.
     let row = |r: usize| -> f32 { (0..r).map(|i| if i % 2 == 0 { BOX_H } else if i == 5 || i == 7 { 18.0 } else { 30.0 }).sum() };
-    let mut persons: HashMap<u64, String> = HashMap::new();
+    let mut persons: BTreeMap<u64, String> = BTreeMap::new();
     if tree.person(root).is_some() {
         persons.insert(1, root.to_string());
         for number in 1..16u64 {
@@ -507,10 +601,13 @@ pub fn compact(tree: &Tree, root: &str) -> Scene {
             person_box(tree, xref, x, y, &if more { format!("{number} ▲") } else { number.to_string() }, &mut items);
         }
     }
-    finish(format!("Kompakte Ahnentafel von {}", tree.person_name(root)), items)
+    finish(format!("Kompakte Ahnentafel von {}", title_name(tree, root)), items)
 }
 
 // ----- time fan -----
+
+/// The most generations of the time fan: already these are 1023 persons.
+const TIME_FAN_GENERATIONS: usize = 10;
 
 /// How well the birth of a person in the time fan is known.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -545,6 +642,7 @@ pub fn time_fan_persons(tree: &Tree, root: &str, generations: usize) -> Vec<Time
     // Parents are at least this much older than their child; without a date a generation.
     const MINIMUM_GAP: f64 = 12.0;
     const GENERATION: f64 = 30.0;
+    let generations = generations.min(TIME_FAN_GENERATIONS);
     let mut persons: Vec<TimeFanPerson> = Vec::new();
     let mut level: Vec<(String, u64, Option<f64>)> = if tree.person(root).is_some() { vec![(root.to_string(), 0, None)] } else { Vec::new() };
     for generation in 0..generations {
@@ -596,10 +694,10 @@ pub fn time_fan(tree: &Tree, root: &str, generations: usize, spread: f32, rings:
     const FONT: f32 = 11.0;
     const MALE_LINE: Rgb = (63, 111, 176);
     const FEMALE_LINE: Rgb = (200, 70, 122);
-    let generations = generations.clamp(2, 10);
-    let degree = spread.clamp(90.0, 360.0);
+    let generations = generations.clamp(2, TIME_FAN_GENERATIONS);
+    let degree = opening(spread);
     let persons = time_fan_persons(tree, root, generations);
-    let title = format!("Zeitfächer der Ahnen von {}", tree.person_name(root));
+    let title = format!("Zeitfächer der Ahnen von {}", title_name(tree, root));
     let Some(first) = persons.first() else { return finish(title, Vec::new()) };
     let depth = persons.iter().map(|p| p.generation).max().unwrap_or(0) + 1;
     let outer = 260.0 + 45.0 * depth.max(4) as f32;
@@ -611,7 +709,7 @@ pub fn time_fan(tree: &Tree, root: &str, generations: usize, spread: f32, rings:
     let radians = |a: f32| (a - 90.0).to_radians();
     let year_of = |generation: usize, slot: u64| persons.iter().find(|p| p.generation == generation && p.slot == slot).map(|p| p.year);
     let names = |xref: &str| {
-        let name = tree.person(xref).and_then(|p| p.names.first().cloned()).unwrap_or_default();
+        let name = name_of(tree, xref);
         (name.given.split_whitespace().next().unwrap_or("").to_string(), name.surname)
     };
     let fit_name = |xref: &str, room: f32, size: f32| -> String {
@@ -762,16 +860,38 @@ pub fn relationship(tree: &Tree, path: &Path) -> Scene {
         person_box(tree, person, x, y, "", &mut items);
     }
     let title = match path.steps.last() {
-        Some((_, last)) => format!("{} ist {} von {}", tree.person_name(last), crate::relation::describe(tree, path), tree.person_name(&path.start)),
-        None => tree.person_name(&path.start),
+        Some((_, last)) => format!("{} ist {} von {}", title_name(tree, last), shortened(crate::relation::describe(tree, path), 160), title_name(tree, &path.start)),
+        None => title_name(tree, &path.start),
     };
     finish(title, items)
 }
 
 // ----- SVG -----
 
-fn esc(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+/// A text as it may stand in an SVG file. Signs that XML does not allow (control characters
+/// from a broken import) are left out: with one of them no program could read the file.
+pub(crate) fn esc(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut picture = false;
+    for c in text.chars() {
+        // Emoji joined to one picture are written one by one: the program that makes the PDF
+        // cannot count them otherwise and loses the letters around.
+        if (picture && c == '\u{200D}') || matches!(c, '\u{FE0F}' | '\u{1F3FB}'..='\u{1F3FF}') {
+            continue;
+        }
+        picture = matches!(c, '\u{2600}'..='\u{27BF}' | '\u{1F000}'..='\u{1FAFF}');
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\t' | '\n' | '\r' | '\u{85}' | '\u{2028}' | '\u{2029}' => out.push(' '),
+            // The last two turn the direction of writing, also of what follows the name.
+            c if c.is_control() || matches!(c, '\u{FFFE}' | '\u{FFFF}' | '\u{202D}' | '\u{202E}') => {}
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 fn rgb(c: Rgb) -> String {
@@ -781,12 +901,18 @@ fn rgb(c: Rgb) -> String {
 /// Paper sizes for printing (name, width and height in millimetres, portrait).
 pub const PAPER: [(&str, f32, f32); 5] = [("A4", 210.0, 297.0), ("A3", 297.0, 420.0), ("A2", 420.0, 594.0), ("A1", 594.0, 841.0), ("A0", 841.0, 1189.0)];
 
+/// A sheet becomes at most this wide for the sake of its title.
+const TITLE_ROOM: f32 = 760.0;
+
 /// Writes the scene as SVG. With `page` (width, height in mm) the chart is scaled to fit
 /// that page; without it the drawing keeps its own size (96 px = 1 inch).
 pub fn to_svg(scene: &Scene, page: Option<(f32, f32)>, background: bool, with_title: bool) -> String {
     let margin = 24.0;
     let title_h = if with_title && !scene.title.is_empty() { 34.0 } else { 0.0 };
-    let (w, h) = (scene.width + 2.0 * margin, scene.height + 2.0 * margin + title_h);
+    // A small chart gets a sheet wide enough for its title; what is longer is cut.
+    let title_w = if title_h > 0.0 { text_width(&scene.title, 18.0, true).min(TITLE_ROOM) } else { 0.0 };
+    let title = fit(&scene.title, 18.0, true, scene.width.max(TITLE_ROOM));
+    let (w, h) = (scene.width.max(title_w) + 2.0 * margin, scene.height + 2.0 * margin + title_h);
     let size = match page {
         Some((pw, ph)) => format!("width=\"{pw}mm\" height=\"{ph}mm\""),
         None => format!("width=\"{w}\" height=\"{h}\""),
@@ -800,7 +926,7 @@ pub fn to_svg(scene: &Scene, page: Option<(f32, f32)>, background: bool, with_ti
         out.push_str(&format!("<rect x=\"{}\" y=\"{}\" width=\"{w}\" height=\"{h}\" fill=\"#ffffff\"/>\n", -margin, -margin - title_h));
     }
     if title_h > 0.0 {
-        out.push_str(&format!("<text x=\"0\" y=\"{}\" font-size=\"18\" font-weight=\"bold\" fill=\"{}\">{}</text>\n", -margin - 6.0, rgb(TEXT), esc(&scene.title)));
+        out.push_str(&format!("<text x=\"0\" y=\"{}\" font-size=\"18\" font-weight=\"bold\" fill=\"{}\">{}</text>\n", -margin - 6.0, rgb(TEXT), esc(&title)));
     }
     for item in &scene.items {
         match item {
@@ -991,4 +1117,96 @@ mod tests {
         assert!(time_fan(&tree, "nobody", 5, 210.0, true).items.is_empty());
     }
 
+
+    /// A tree from GEDCOM text.
+    fn tree_from(text: &str) -> Tree {
+        let store = Store::open_in_memory().unwrap();
+        let id = store.import("t", "T", text.as_bytes(), "").unwrap().tree_id;
+        store.load(id).unwrap()
+    }
+
+    fn texts(scene: &Scene) -> Vec<&str> {
+        scene.items.iter().filter_map(|i| if let Item::Text { text, .. } = i { Some(text.as_str()) } else { None }).collect()
+    }
+
+    #[test]
+    fn a_text_is_cut_to_its_width_and_keeps_its_accents() {
+        assert_eq!(fit("Anna", 12.0, false, 100.0), "Anna");
+        for name in ["Wolfgang Amadeus ".repeat(20), "歐陽".repeat(50), "e\u{301}\u{323}".repeat(100), "🎄".repeat(100), "مُحَمَّد ".repeat(50)] {
+            let short = fit(&name, 12.0, true, 100.0);
+            assert!(short.ends_with('…') && text_width(&short, 12.0, true) <= 100.0 && short.chars().count() > 4, "{short}");
+        }
+        // The accents of the last letter are not torn off.
+        assert!(fit(&"e\u{301}\u{323}".repeat(100), 12.0, true, 100.0).ends_with("e\u{301}\u{323}…"));
+        // Endless texts: the rest is not even looked at.
+        let endless = "W".repeat(5_000_000);
+        let start = std::time::Instant::now();
+        fit(&endless, 12.0, false, 100.0);
+        assert!(start.elapsed().as_millis() < 500);
+    }
+
+    #[test]
+    fn letters_that_xml_does_not_know_are_left_out() {
+        assert_eq!(esc("a\u{0}b\u{1}\u{8}c\u{FFFE}\u{FFFF}d"), "abcd");
+        assert_eq!(esc("<A & \"B\">"), "&lt;A &amp; &quot;B&quot;&gt;");
+        assert_eq!(esc("one\ntwo"), "one two");
+        // An override of the direction would turn the rest of the sheet around.
+        assert_eq!(esc("a\u{202E}b"), "ab");
+    }
+
+    #[test]
+    fn a_loop_among_the_descendants_ends_and_a_child_is_drawn_once() {
+        // I1 and I2 are each other's father; I2 is named twice as a child and I1 has the
+        // link to the family twice.
+        let tree = tree_from("0 @I1@ INDI\n1 NAME A /X/\n1 FAMS @F1@\n1 FAMS @F1@\n1 FAMC @F2@\n0 @I2@ INDI\n1 NAME B /X/\n1 FAMC @F1@\n1 FAMS @F2@\n0 @F1@ FAM\n1 HUSB @I1@\n1 CHIL @I2@\n1 CHIL @I2@\n0 @F2@ FAM\n1 HUSB @I2@\n1 CHIL @I1@\n");
+        let scene = descendants(&tree, "I1", usize::MAX);
+        assert_no_overlap(&scene);
+        let links: Vec<String> = boxes(&scene).into_iter().map(|b| b.2).collect();
+        assert_eq!(links.iter().filter(|l| *l == "I2").count(), 1, "{links:?}");
+        assert!(links.len() <= 3, "{links:?}");
+    }
+
+    #[test]
+    fn too_many_descendants_are_cut_with_a_note() {
+        let mut ged = String::from("0 @I1@ INDI\n1 NAME Adam /Viele/\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I1@\n");
+        for n in 2..MAX_BOXES + 50 {
+            ged.push_str(&format!("1 CHIL @I{n}@\n"));
+        }
+        for n in 2..MAX_BOXES + 50 {
+            ged.push_str(&format!("0 @I{n}@ INDI\n1 NAME Kind /Viele/\n1 FAMC @F1@\n"));
+        }
+        let tree = tree_from(&ged);
+        let scene = descendants(&tree, "I1", 5);
+        assert_eq!(boxes(&scene).len(), MAX_BOXES);
+        assert!(texts(&scene).iter().any(|t| t.contains("nur die ersten 10000")));
+        assert!(!texts(&descendants(&demo(), "I1", 9)).iter().any(|t| t.contains("Zu viele")));
+    }
+
+    #[test]
+    fn a_long_title_stays_on_the_sheet() {
+        let tree = tree_from(&format!("0 @I1@ INDI\n1 NAME {} /Lang/\n", "Maximiliana ".repeat(800)));
+        let scene = ancestors(&tree, "I1", 2);
+        assert!(scene.title.chars().count() < 120, "{}", scene.title);
+        let svg = to_svg(&scene, None, true, true);
+        let width: f32 = svg.split("viewBox=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').nth(2).unwrap().parse().unwrap();
+        // The SVG holds the title once as a text; it is not wider than the sheet.
+        let title = svg.split("</text>").map(|t| t.rsplit('>').next().unwrap()).find(|t| t.starts_with("Vorfahren") || t.starts_with("Ahnen")).unwrap();
+        assert!(text_width(title, 18.0, true) <= width - 48.0, "{title} on {width}");
+    }
+
+    #[test]
+    fn a_person_without_a_name_and_a_year_before_christ() {
+        let tree = tree_from("0 @I1@ INDI\n1 SEX M\n1 BIRT\n2 DATE 15 MAR 100 B.C.\n");
+        assert!(texts(&fan(&tree, "I1", 3, 240.0)).contains(&"N. N."));
+        let scene = ancestors(&tree, "I1", 2);
+        assert!(texts(&scene).iter().any(|t| t.contains("v. Chr.")), "{:?}", texts(&scene));
+        assert!(!texts(&scene).iter().any(|t| t.contains("-100")));
+    }
+
+    #[test]
+    fn an_opening_that_is_no_number_gives_a_full_circle() {
+        let tree = demo();
+        assert_eq!(fan(&tree, "I30", 4, f32::NAN), fan(&tree, "I30", 4, 360.0));
+        assert_eq!(fan(&tree, "I30", usize::MAX, 5.0), fan(&tree, "I30", 9, 90.0));
+    }
 }

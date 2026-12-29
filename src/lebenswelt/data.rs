@@ -1,6 +1,8 @@
 //! Reading the tree the way the original module reads it through webtrees: which date counts
 //! as birth or death, ages, the order of facts, estimated births, "presumably dead".
 
+use std::collections::HashSet;
+
 use crate::date::{self, GedDate};
 use crate::gedcom::Node;
 use crate::model::Tree;
@@ -447,13 +449,9 @@ pub(super) fn spouse(tree: &Tree, fam: &str, xref: &str) -> Option<String> {
 }
 
 pub(super) fn children(tree: &Tree, fam: &str) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for child in tree.family(fam).map(|f| f.children.as_slice()).unwrap_or(&[]) {
-        if tree.person(child).is_some() && !out.contains(child) {
-            out.push(child.clone());
-        }
-    }
-    out
+    let mut seen = HashSet::new();
+    let children = tree.family(fam).map(|f| f.children.as_slice()).unwrap_or(&[]);
+    children.iter().filter(|child| tree.person(child).is_some() && seen.insert(child.as_str())).cloned().collect()
 }
 
 /// Families in which the person is a partner, in the order of the record.
