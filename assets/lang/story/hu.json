@@ -1,1 +1,274 @@
-{}
+{
+    "genitive": [
+        {
+            "as": "{1}"
+        }
+    ],
+    "who_ref": "{2} ({1})",
+    "who": "{2} {1}",
+    "who_age": "{2} {1} ({3})",
+    "who_ref_age": "{2} ({1}, {3})",
+    "h_me": "Én",
+    "h_parents": "Szülők és testvérek",
+    "h_relatives": "Nagyszülők és további rokonok",
+    "h_descendants": "Gyermekek és unokák",
+    "h_family": "Mi történt a családban az utóbbi {1} évben",
+    "h_world": "Mi történt a világban az utóbbi {1} évben",
+    "intro": "Most {1} van. {2} vagyok, {3}.",
+    "intro_noage": "Most {1} van. {2} vagyok.",
+    "unborn_me": "Most {1} van. Még nem születtem meg – majd csak ekkor jövök világra: {2}.",
+    "dead_me": "Most {1} van. Már nem élek, halálom éve: {2}.",
+    "age_0": "egyévesnél fiatalabb",
+    "age_1": "1 éves",
+    "age_n": "{1} éves",
+    "approx": "kb. {1}",
+    "baby": "csecsemő",
+    "live_in": "Lakóhelyem: {1}.",
+    "born_in": "Születési helyem: {1}.",
+    "last_place": "Életem utolsó ismert helye: {1} ({2}, {3}).",
+    "occupation": "Foglalkozásom: {1}.",
+    "married": "{2} óta házas vagyok, házastársam: {1}.",
+    "partner": "Legalább {2} óta párkapcsolatban élek, társam: {1}.",
+    "divorced": "{2} óta elvált vagyok, volt házastársam: {1}.",
+    "widowed": "Özvegy vagyok, {1} halálának éve: {2}.",
+    "single": "Egyedülálló vagyok.",
+    "engaged": "Jegyesem: {1}, az esküvő tervezett éve: {2}.",
+    "engaged_now": "Jegyesem: {1}, még ebben az évben összeházasodunk.",
+    "together": "Párom: {1}.",
+    "kids": "{1}: {2}.",
+    "kids_1": "Egy gyermekem van",
+    "kids_n": "{1} gyermekem van",
+    "my": [
+        "Az én",
+        "Az én",
+        "Az én"
+    ],
+    "is_age": "{1} {2}.",
+    "is_age_occ": "{1} {2}, foglalkozása: {3}.",
+    "no_dates": "{1} életadatai nem ismertek.",
+    "died": "{1} már nem él († {2}, {3}{4}).",
+    "died_unknown": "{1} már nem él, halálának ideje nem ismert.",
+    "died_0": "csecsemőként",
+    "died_1": "1 évesen",
+    "died_n": "{1} évesen",
+    "when_i": ", amikor {1} éves voltam",
+    "when_i_0": ", életem első évében",
+    "before_me": ", még a születésem előtt",
+    "parents_married": "Szüleim {1} óta házasok.",
+    "parents_divorced": "Szüleim válásának éve: {1}.",
+    "step_0": "Apám házastársa: {1}.",
+    "step_1": "Anyám házastársa: {1}.",
+    "siblings": "Testvéreim: {1}.",
+    "siblings_none": "Nincs testvérem.",
+    "detail": "{1}: {2}.",
+    "grandparents": "Nagyszüleim közül még élnek: {1}.",
+    "grandparents_1": "Nagyszüleim közül még él: {1}.",
+    "grandparents_none": "Nagyszüleim már nem élnek.",
+    "side": "{1}: {2}.",
+    "side_0": "Apai ágon",
+    "side_1": "Anyai ágon",
+    "also": "továbbá {1}",
+    "cousins_range": "{1} unokatestvér, {2} és {3} éves kor között",
+    "nephews_list": "Unokaöcséim és unokahúgaim: {1}.",
+    "nephews_range": "{1} unokaöcsém és unokahúgom van, {2} és {3} éves kor között.",
+    "h_partner": "{1} családja",
+    "pf_parents": "{1} szülei: {2}.",
+    "pf_siblings": "{1} testvérei: {2}.",
+    "pf_grandparents": "{1} nagyszülei: {2}.",
+    "pf_aunts": "{1} nagybátyjai és nagynénjei: {2}.",
+    "pf_nephews": "{1} unokaöccsei és unokahúgai: {2}.",
+    "pf_cousin_kids": "{1} unokatestvéreinek gyermekei: {2}.",
+    "with": "és párja,",
+    "pf_cousins": "{1} unokatestvérei: {2}.",
+    "pf_children": "{1} gyermekei egy másik kapcsolatból: {2}.",
+    "pf_range": "{1} fő, {2} és {3} éves kor között",
+    "partner_word": "társ",
+    "grandkids_list": "Unokáim: {1}.",
+    "grandkids_range": "{1} unokám van, {2} és {3} éves kor között.",
+    "ggkids_list": "Dédunokáim: {1}.",
+    "ev_birth": "{1} megszületett.",
+    "ev_birth_me": "Megszülettem.",
+    "ev_death": "{1} {2} meghalt.",
+    "ev_death_noage": "{1} meghalt.",
+    "ev_marr": "{1} és {2} házasságot kötött.",
+    "ev_marr_me": "Házasságot kötöttem, házastársam: {1}.",
+    "ev_div": "{1} és {2} elvált.",
+    "ev_div_me": "Elváltam, volt házastársam: {1}.",
+    "ev_own": "{1}.",
+    "i_was": "{1} éves voltam",
+    "i_was_0": "életem első éve",
+    "before_birth": "a születésem előtt",
+    "family_none": "Ezekből az évekből a családban semmi sincs feljegyezve.",
+    "and": " és ",
+    "rel.focus": [
+        "én",
+        "én",
+        "én"
+    ],
+    "rel.parent": [
+        "apám",
+        "anyám",
+        "szülőm"
+    ],
+    "rel.stepparent": [
+        "mostohaapám",
+        "mostohaanyám",
+        "mostohaszülőm"
+    ],
+    "rel.grandparent": [
+        "nagyapám",
+        "nagyanyám",
+        "nagyszülőm"
+    ],
+    "rel.sibling": [
+        "fiútestvérem",
+        "lánytestvérem",
+        "testvérem"
+    ],
+    "rel.half_sibling": [
+        "féltestvérem",
+        "féltestvérem",
+        "féltestvérem"
+    ],
+    "rel.sibling_spouse": [
+        "sógorom",
+        "sógornőm",
+        "sógorom/sógornőm"
+    ],
+    "rel.aunt": [
+        "nagybátyám",
+        "nagynéném",
+        "nagybátyám/nagynéném"
+    ],
+    "rel.aunt_spouse": [
+        "nagybátyám",
+        "nagynéném",
+        "nagybátyám/nagynéném"
+    ],
+    "rel.cousin": [
+        "unokatestvérem",
+        "unokatestvérem",
+        "unokatestvérem"
+    ],
+    "rel.nephew": [
+        "unokaöcsém",
+        "unokahúgom",
+        "unokaöcsém/unokahúgom"
+    ],
+    "rel.spouse": [
+        "férjem",
+        "feleségem",
+        "házastársam"
+    ],
+    "rel.fiance": [
+        "vőlegényem",
+        "menyasszonyom",
+        "jegyesem"
+    ],
+    "rel.partner": [
+        "társam",
+        "társam",
+        "társam"
+    ],
+    "rel.inlaw": [
+        "apósom",
+        "anyósom",
+        "apósom/anyósom"
+    ],
+    "rel.inlaw_pending": [
+        "{1} apja",
+        "{1} anyja",
+        "{1} szülője"
+    ],
+    "rel.partner_sibling": [
+        "sógorom",
+        "sógornőm",
+        "sógorom/sógornőm"
+    ],
+    "rel.partner_sibling_pending": [
+        "{1} fiútestvére",
+        "{1} lánytestvére",
+        "{1} testvére"
+    ],
+    "rel.partner_sibling_spouse": [
+        "{1} férje",
+        "{1} felesége",
+        "{1} házastársa"
+    ],
+    "rel.partner_sibling_spouse_pending": [
+        "{1} társa",
+        "{1} társa",
+        "{1} társa"
+    ],
+    "rel.partner_nephew": [
+        "{1} unokaöccse",
+        "{1} unokahúga",
+        "{1} unokaöccse/unokahúga"
+    ],
+    "rel.partner_cousin_spouse": [
+        "{1} férje",
+        "{1} felesége",
+        "{1} házastársa"
+    ],
+    "rel.partner_cousin_spouse_pending": [
+        "{1} társa",
+        "{1} társa",
+        "{1} társa"
+    ],
+    "rel.partner_cousin_child": [
+        "{1} fia",
+        "{1} lánya",
+        "{1} gyermeke"
+    ],
+    "rel.partner_grandparent": [
+        "{1} nagyapja",
+        "{1} nagyanyja",
+        "{1} nagyszülője"
+    ],
+    "rel.partner_aunt": [
+        "{1} nagybátyja",
+        "{1} nagynénje",
+        "{1} nagybátyja/nagynénje"
+    ],
+    "rel.partner_cousin": [
+        "{1} unokatestvére",
+        "{1} unokatestvére",
+        "{1} unokatestvére"
+    ],
+    "rel.stepchild": [
+        "mostohafiam",
+        "mostohalányom",
+        "mostohagyermekem"
+    ],
+    "rel.stepchild_pending": [
+        "{1} fia",
+        "{1} lánya",
+        "{1} gyermeke"
+    ],
+    "rel.child": [
+        "fiam",
+        "lányom",
+        "gyermekem"
+    ],
+    "rel.child_spouse": [
+        "vejem",
+        "menyem",
+        "vejem/menyem"
+    ],
+    "rel.grandchild": [
+        "unokám",
+        "unokám",
+        "unokám"
+    ],
+    "rel.grandchild_spouse": [
+        "unokavejem",
+        "unokamenyem",
+        "unokavejem/unokamenyem"
+    ],
+    "rel.greatgrandchild": [
+        "dédunokám",
+        "dédunokám",
+        "dédunokám"
+    ],
+    "later": "később"
+}

@@ -827,7 +827,7 @@ impl<'a> Ctx<'a> {
         node.state = State::Alive;
         node.age = Some(age);
         node.mark = format!("{}{age}", if node.approx { "~" } else { "" });
-        node.headline = format!("{}{}", if node.approx { "ca. " } else { "" }, data::age(&birth, &self.target).text());
+        node.headline = if node.approx { tf!("ca. {}", data::age(&birth, &self.target).text()) } else { data::age(&birth, &self.target).text() };
         if recorded_dead && death.is_none() {
             node.detail = t!("Sterbedatum unbekannt").to_string();
         }

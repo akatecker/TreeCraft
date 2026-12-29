@@ -652,6 +652,13 @@ impl App {
             self.actions.push(Action::Forward);
         }
         if !typing {
+            // These are on every keyboard.
+            if hit(ctx, Modifiers::ALT, Key::ArrowLeft) {
+                self.actions.push(Action::Back);
+            }
+            if hit(ctx, Modifiers::ALT, Key::ArrowRight) {
+                self.actions.push(Action::Forward);
+            }
             if hit(ctx, Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) {
                 self.actions.push(Action::Redo);
             } else if hit(ctx, Modifiers::COMMAND, Key::Z) {
@@ -739,10 +746,10 @@ impl App {
     fn topbar(&mut self, ui: &mut egui::Ui) {
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            if ui.add_enabled(!self.back.is_empty(), egui::Button::new("◀")).on_hover_text(t!("Zur vorigen Ansicht (⌘Ö)")).on_disabled_hover_text(t!("Es gibt keine vorige Ansicht.")).clicked() {
+            if ui.add_enabled(!self.back.is_empty(), egui::Button::new("◀")).on_hover_text(format!("{} ({})", t!("Zur vorigen Ansicht"), if crate::i18n::lang() == Lang::De { "⌘Ö" } else { "⌥←" })).on_disabled_hover_text(t!("Es gibt keine vorige Ansicht.")).clicked() {
                 self.actions.push(Action::Back);
             }
-            if ui.add_enabled(!self.forward.is_empty(), egui::Button::new("▶")).on_hover_text(t!("Wieder vorwärts (⌘Ä)")).on_disabled_hover_text(t!("Vorwärts geht es erst, nachdem du zurückgegangen bist.")).clicked() {
+            if ui.add_enabled(!self.forward.is_empty(), egui::Button::new("▶")).on_hover_text(format!("{} ({})", t!("Wieder vorwärts"), if crate::i18n::lang() == Lang::De { "⌘Ä" } else { "⌥→" })).on_disabled_hover_text(t!("Vorwärts geht es erst, nachdem du zurückgegangen bist.")).clicked() {
                 self.actions.push(Action::Forward);
             }
             ui.add_space(4.0);

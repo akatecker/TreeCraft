@@ -153,7 +153,7 @@ impl Api {
         if api.only.is_some() {
             // A misspelt name shows at the start, not with the first call. Only the user reads
             // this; the AI is not told the names of the other trees.
-            let names: Vec<String> = api.store.trees()?.iter().map(|t| format!("„{}“", t.name)).collect();
+            let names: Vec<String> = api.store.trees()?.iter().map(|t| ta!("„{}“", t.name)).collect();
             api.select(None).map_err(|e| store::Error(ta!("{} Vorhanden: {}.", e.message, names.join(", "))))?;
         }
         Ok(api)
@@ -236,7 +236,7 @@ impl Api {
                 _ => Ok(id),
             };
         }
-        let names = || trees.iter().map(|t| format!("„{}“", t.name)).collect::<Vec<_>>().join(", ");
+        let names = || trees.iter().map(|t| ta!("„{}“", t.name)).collect::<Vec<_>>().join(", ");
         match wanted {
             Some(name) => by_name(name).ok_or_else(|| ApiError::not_found(ta!("Den Stammbaum „{name}“ gibt es nicht. Vorhanden: {}. Die Namen liefert list_trees.", names()))),
             None => match trees.as_slice() {
@@ -352,7 +352,7 @@ pub fn validate(schema: &Value, value: &Value, path: &str) -> std::result::Resul
     }
     if let Some(number) = value.as_f64() {
         if schema["minimum"].as_f64().is_some_and(|m| number < m) || schema["maximum"].as_f64().is_some_and(|m| number > m) {
-            let end = |key: &str| schema[key].as_i64().map(|v| v.to_string()).unwrap_or_else(|| "beliebig".into());
+            let end = |key: &str| schema[key].as_i64().map(|v| v.to_string()).unwrap_or_else(|| ta!("beliebig").into());
             return Err(ta!("{name} muss zwischen {} und {} liegen.", end("minimum"), end("maximum")));
         }
     }

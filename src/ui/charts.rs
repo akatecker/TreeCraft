@@ -330,7 +330,7 @@ impl App {
         let siblings: Vec<String> = family.as_ref().and_then(|f| tree.family(&f.0)).map(|f| f.children.iter().filter(|c| *c != root).cloned().collect()).unwrap_or_default();
         let partners: Vec<String> = tree.partner_families(root).into_iter().filter_map(|f| f.1).collect();
         let first = if kind == ChartKind::Descendants { (t!("Eltern"), family.into_iter().flat_map(|f| [f.1, f.2]).flatten().collect()) } else { (t!("Kinder"), tree.children(root)) };
-        let groups: Vec<(&'static str, Vec<String>)> = [first, (t!("Partner"), partners), (t!("Geschwister"), siblings)].into_iter().map(|(name, list): (&str, Vec<String>)| (name, list.into_iter().filter(|x| tree.person(x).is_some()).collect())).filter(|g: &(&str, Vec<String>)| !g.1.is_empty()).collect();
+        let groups: Vec<(&'static str, Vec<String>)> = [first, (t!("Partner"), partners), (t!("Geschwister##mehrere"), siblings)].into_iter().map(|(name, list): (&str, Vec<String>)| (name, list.into_iter().filter(|x| tree.person(x).is_some()).collect())).filter(|g: &(&str, Vec<String>)| !g.1.is_empty()).collect();
         if !groups.is_empty() {
             let at = match kind {
                 ChartKind::Ancestors | ChartKind::Descendants => boxes.iter().filter(|b| b.0 == root).min_by(|a, b| a.1.total_cmp(&b.1)).map(|b| (b.1, b.2 + b.4 / 2.0, Vec2::new(-1.0, 0.0))),

@@ -128,7 +128,8 @@ fn by_sex(sex: Sex, words: Words) -> &'static str {
 }
 
 /// The name of a blood relation in another language than German: words for the near ones and
-/// a pattern for those further away ({n} counts the "Ur", {k} is the degree).
+/// a pattern for those further away ({n} counts the "Ur", {k} is the degree; a translation can use {c}, the degree less one:
+/// an "Onkel 3. Grades" is a second cousin once removed).
 fn blood_name_translated(up: usize, down: usize, sex: Sex) -> String {
     const ANCESTORS: [Words; 4] = [
         PARENT,
@@ -158,7 +159,7 @@ fn blood_name_translated(up: usize, down: usize, sex: Sex) -> String {
         [mark!("Cousin 3. Grades"), mark!("Cousine 3. Grades"), mark!("Cousin/Cousine 3. Grades")],
     ];
     let near = |words: &[Words], at: usize| words.get(at).map(|w| by_sex(sex, *w).to_string());
-    let far = |words: Words, n: usize, k: usize| i18n::fill(by_sex_key(sex, words), &[("n", n.to_string()), ("k", k.to_string())]);
+    let far = |words: Words, n: usize, k: usize| i18n::fill(by_sex_key(sex, words), &[("n", n.to_string()), ("k", k.to_string()), ("c", k.saturating_sub(1).to_string())]);
     match (up, down) {
         (0, 0) => t!("dieselbe Person").to_string(),
         (0, d) => near(&DESCENDANTS, d - 1).unwrap_or_else(|| far([mark!("{n}×Urenkel"), mark!("{n}×Urenkelin"), mark!("{n}×Urenkelkind")], d - 2, 0)),

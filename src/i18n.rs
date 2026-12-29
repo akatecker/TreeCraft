@@ -251,6 +251,24 @@ pub fn tr(key: &'static str) -> &'static str {
     }
 }
 
+/// The text in this language, whatever the language of the program is.
+pub fn tr_in(lang: Lang, key: &'static str) -> &'static str {
+    match table(lang).get(key) {
+        Some(Entry::Text(text)) if lang != De => text,
+        _ => german(key),
+    }
+}
+
+/// "Ancêtres de" and "Anna" make "Ancêtres d’Anna".
+fn elide(before: &mut String, value: &str) {
+    let de = before.len() >= 3 && (before.ends_with(" de ") || before == "de " || before == "De ");
+    let vowel = value.chars().next().and_then(|c| c.to_lowercase().next()).is_some_and(|c| "aàâäeéèêëiîïoôöuùûüyœæ".contains(c));
+    if de && vowel {
+        before.truncate(before.len() - 2);
+        before.push('’');
+    }
+}
+
 fn put(text: &str, values: &[(&str, String)]) -> String {
     let mut out = String::with_capacity(text.len() + 32);
     let mut rest = text;
@@ -263,6 +281,9 @@ fn put(text: &str, values: &[(&str, String)]) -> String {
             rest = after;
         } else if let Some((name, after)) = rest.split_once('}').filter(|_| brace == "{") {
             if let Some((_, value)) = values.iter().find(|(n, _)| *n == name) {
+                if lang() == Fr {
+                    elide(&mut out, value);
+                }
                 out.push_str(value);
             }
             rest = after;
@@ -330,6 +351,14 @@ mod tests {
         assert_eq!((orte(1), orte(0), orte(21)), ("1 Ort".into(), "0 Orte".into(), "21 Orte".into()));
         assert_eq!(put("{1} vor {0}", &[("0", "a".into()), ("1", "b".into())]), "b vor a");
         assert_eq!(t!("Titel##Adel"), "Titel");
+    }
+
+    #[test]
+    fn french_loses_the_vowel() {
+        set_lang_here(Some(Fr));
+        let of = |name: &str| put("Ancêtres de {0}", &[("0", name.into())]);
+        assert_eq!([of("Anna"), of("Émile"), of("Karl")], ["Ancêtres d’Anna", "Ancêtres d’Émile", "Ancêtres de Karl"]);
+        set_lang_here(None);
     }
 
     #[test]

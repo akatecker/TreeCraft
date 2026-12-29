@@ -312,7 +312,7 @@ impl App {
                     state.month -= 1;
                 }
             }
-            ui.label(RichText::new(format!("{} {}", month_name(state.month), state.year)).font(style::semibold(16.0)));
+            ui.label(RichText::new(tf!("{month} {year}", month = month_name(state.month), year = state.year)).font(style::semibold(16.0)));
             if ui.button("▶").on_hover_text(t!("Nächster Monat")).clicked() {
                 if state.month == 12 {
                     state.month = 1;

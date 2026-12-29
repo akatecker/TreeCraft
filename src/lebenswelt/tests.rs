@@ -695,3 +695,17 @@ fn writes_demo_output() {
         }
     }
 }
+
+#[test]
+fn every_language_says_my_father_its_own_way() {
+    use crate::i18n::{Lang, set_lang_here};
+    let store = crate::store::Store::open_in_memory().unwrap();
+    let id = store.import("t", "T", crate::ui::DEMO_GEDCOM, "").unwrap().tree_id;
+    let tree = store.load(id).unwrap();
+    for (lang, sentence) in [(Lang::De, "Mein Vater Franz"), (Lang::En, "My father Franz"), (Lang::Fr, "Mon père Franz"), (Lang::Es, "Mi padre Franz"), (Lang::It, "Mio padre Franz"), (Lang::Ro, "Tatăl meu Franz")] {
+        set_lang_here(Some(lang));
+        let text = build(&tree, "I10", &Options { when: When::Year(1860), ..Options::default() }).unwrap().text();
+        assert!(text.contains(sentence), "{lang:?}: {text}");
+    }
+    set_lang_here(None);
+}

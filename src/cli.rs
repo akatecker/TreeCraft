@@ -62,7 +62,7 @@ fn open(options: &Options, prefix: &'static str) -> Result<Api, String> {
     };
     let store = Store::open(&path).map_err(|e| ta!("Die Datenbank {} konnte nicht geöffnet werden: {e}", path.display()))?;
     i18n::set_lang(i18n::chosen(store.setting(i18n::SETTING).as_deref()));
-    Ok(Api::new(store, options.tree.clone(), options.read_only).map_err(|e| e.0)?.with_label_prefix(prefix))
+    Ok(Api::new(store, options.tree.clone(), options.read_only).map_err(|e| e.0)?.with_label_prefix(tr(prefix)))
 }
 
 /// Writes to the output; a reader that has gone away is no error.
@@ -106,7 +106,7 @@ fn mcp(args: &[String]) -> Result<(), String> {
     if let Some(extra) = options.rest.first() {
         { let help = tr(HELP); return Err(ta!("„{extra}“ gehört nicht hierher.\n\n{help}")) };
     }
-    let mut server = crate::mcp::Server::new(open(&options, "KI: ")?);
+    let mut server = crate::mcp::Server::new(open(&options, mark!("KI: "))?);
     match server.run(std::io::stdin().lock(), std::io::stdout().lock()) {
         Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => Err(ta!("Die Verbindung ist abgebrochen: {e}")),
         _ => Ok(()),
@@ -147,7 +147,7 @@ fn tools(args: &[String]) -> Result<(), String> {
         let mark = if tool.access == Access::Read { " " } else { "*" };
         text.push_str(&format!("{mark} {:<18} {}\n", tool.name, tool.title));
     }
-    text.push_str("\n* ändert etwas. Einzelheiten: treecraft tools <Werkzeug>\n");
+    text.push_str(ta!("\n* ändert etwas. Einzelheiten: treecraft tools <Werkzeug>\n"));
     show(&text);
     Ok(())
 }

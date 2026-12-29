@@ -102,6 +102,7 @@ fn charts_and_prints_speak_every_language() {
         let dir = tempfile::tempdir().unwrap();
         let look = |name: String, svg: String| {
             if let Some(out) = std::env::var_os("TREECRAFT_TEST_OUT") {
+                std::fs::create_dir_all(&out).unwrap();
                 std::fs::write(std::path::Path::new(&out).join(format!("{}-{name}.svg", lang.code())), &svg).unwrap();
             }
             if lang == Lang::Uk {
@@ -122,6 +123,9 @@ fn charts_and_prints_speak_every_language() {
                 look(format!("{kind:?}"), std::fs::read_to_string(&path).unwrap());
             }
         }
+        let options = treecraft::lebenswelt::Options { when: treecraft::lebenswelt::When::Age(40), ..Default::default() };
+        let account = treecraft::lebenswelt::build(app(&harness).tree.as_ref().unwrap(), "I10", &options).unwrap().text();
+        look("Text".into(), account.lines().map(|l| format!("<text>{l}</text>\n")).collect());
         for kind in PrintKind::ALL {
             act(&mut harness, Action::Go(View::Print(kind, "I10".into())));
             let path = dir.path().join("b.svg");
@@ -146,7 +150,7 @@ fn dates_are_understood_as_they_are_shown() {
         let months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
         for month in months {
             for (before, after) in [("", ""), ("ABT ", ""), ("BEF ", ""), ("AFT ", ""), ("FROM ", ""), ("TO ", ""), ("BET ", " AND 1 JAN 1901"), ("FROM ", " TO 1 JAN 1901")] {
-                for date in [format!("12 {month} 1850"), format!("{month} 1850"), "1850".to_string()] {
+                for date in [format!("12 {month} 1850"), format!("1 {month} 1850"), format!("{month} 1850"), "1850".to_string()] {
                     // The date as the program shows it.
                     let gedcom = format!("{before}{date}{after}");
                     check(GedDate::parse(&gedcom).display(), &gedcom);

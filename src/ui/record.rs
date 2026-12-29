@@ -242,7 +242,7 @@ fn person_family(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec<A
             let children = tree.family(fam).map(|f| f.children.clone()).unwrap_or_default();
             if children.len() > 1 {
                 ui.add_space(4.0);
-                ui.label(RichText::new(t!("Geschwister")).small().weak());
+                ui.label(RichText::new(t!("Geschwister##mehrere")).small().weak());
                 for child in children.iter().filter(|c| c.as_str() != xref) {
                     widgets::person_line(ui, tree, child, actions);
                 }

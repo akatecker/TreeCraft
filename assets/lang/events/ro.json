@@ -1,1 +1,678 @@
-{}
+{
+ "ABGB tritt in Kraft": [
+  "Intră în vigoare Codul civil",
+  "Codul civil general austriac (ABGB) se aplică în țările ereditare."
+ ],
+ "Allgemeine Schulordnung": [
+  "Regulamentul școlar general",
+  "Maria Terezia introduce învățământul obligatoriu pentru copiii între 6 și 12 ani."
+ ],
+ "Allgemeines Krankenhaus Wien": [
+  "Spitalul General din Viena",
+  "Iosif al II-lea deschide cel mai mare spital din Europa acelei vremi."
+ ],
+ "Allgemeines Männerwahlrecht": [
+  "Vot universal pentru bărbați",
+  "Toți bărbații de la 24 de ani pot alege Consiliul Imperial."
+ ],
+ "Amerikanischer Bürgerkrieg": [
+  "Războiul Civil American",
+  "Război între Nord și Sud (până în 1865); apoi este abolită sclavia."
+ ],
+ "Annexion Bosniens": [
+  "Anexarea Bosniei",
+  "Austro-Ungaria anexează Bosnia și Herțegovina."
+ ],
+ "Anschläge auf das World Trade Center": [
+  "Atentatele de la World Trade Center",
+  "Atentate teroriste la New York și Washington, cu aproape 3.000 de morți."
+ ],
+ "Atlantikflug": [
+  "Zborul peste Atlantic",
+  "Charles Lindbergh zboară singur, fără escală, de la New York la Paris."
+ ],
+ "Atombombe auf Hiroshima": [
+  "Bomba atomică la Hiroshima",
+  "La 9 august urmează Nagasaki; Japonia capitulează."
+ ],
+ "Attentat auf Hitler": [
+  "Atentatul asupra lui Hitler",
+  "Tentativa de lovitură de stat din jurul lui Stauffenberg eșuează."
+ ],
+ "Attentat von Sarajevo": [
+  "Atentatul de la Sarajevo",
+  "Moștenitorul tronului, Franz Ferdinand, și soția sa Sophie sunt asasinați."
+ ],
+ "Aufhebung der Leibeigenschaft": [
+  "Desființarea șerbiei",
+  "În Boemia și Moravia, țăranii se pot acum căsători, muta și își pot alege o meserie."
+ ],
+ "Ausschaltung des Parlaments": [
+  "Înlăturarea parlamentului",
+  "Dollfuß guvernează fără Consiliul Național; ia naștere statul corporatist."
+ ],
+ "Aussiedlung aus der Tschechoslowakei": [
+  "Expulzarea din Cehoslovacia",
+  "Aproape trei milioane de vorbitori de germană sunt strămutați."
+ ],
+ "Automobil": [
+  "Automobilul",
+  "Carl Benz cere brevet pentru vehiculul său cu motor."
+ ],
+ "Bau der Berliner Mauer": [
+  "Construirea Zidului Berlinului",
+  "RDG izolează Berlinul de Vest."
+ ],
+ "Bauernbefreiung": [
+  "Eliberarea țăranilor",
+  "Se desființează dependența feudală și robota."
+ ],
+ "Befreiung von Auschwitz": [
+  "Eliberarea lagărului Auschwitz",
+  "Armata Roșie eliberează lagărul de exterminare."
+ ],
+ "Beginn des Ersten Weltkriegs": [
+  "Începe Primul Război Mondial",
+  "Austro-Ungaria declară război Serbiei; milioane de bărbați sunt înrolați."
+ ],
+ "Beginn des Zweiten Weltkriegs": [
+  "Începe al Doilea Război Mondial",
+  "Germania atacă Polonia."
+ ],
+ "Berlin-Blockade": [
+  "Blocada Berlinului",
+  "Sectoarele de vest sunt aprovizionate aproape un an printr-un pod aerian."
+ ],
+ "Bombenkrieg über Wien": [
+  "Bombe asupra Vienei",
+  "Atacuri aeriene grele lovesc Viena și zonele industriale."
+ ],
+ "Brünner Todesmarsch": [
+  "Marșul morții de la Brno",
+  "Populația de limbă germană din Brno este alungată spre Austria."
+ ],
+ "Bundesrepublik Deutschland": [
+  "Republica Federală Germania",
+  "Intră în vigoare Legea fundamentală; în octombrie urmează RDG."
+ ],
+ "Bundesverfassung": [
+  "Constituția federală",
+  "Este adoptată Legea constituțională federală."
+ ],
+ "Burgenland kommt zu Österreich": [
+  "Burgenland trece la Austria",
+  "Teritoriul cu populație germană din vestul Ungariei devine land austriac."
+ ],
+ "Börsenkrach in New York": [
+  "Crahul bursei din New York",
+  "Începe marea criză economică mondială; urmează șomajul în masă."
+ ],
+ "COVID-19-Pandemie": [
+  "Pandemia de COVID-19",
+  "OMS declară pandemia; la 16 martie începe primul lockdown în Austria."
+ ],
+ "Charta 77": [
+  "Charta 77",
+  "Militanți în jurul lui Václav Havel cer respectarea drepturilor omului."
+ ],
+ "Cholera in Mitteleuropa": [
+  "Holera în Europa Centrală",
+  "Prima epidemie de holeră ajunge la Viena, Praga și Brno."
+ ],
+ "Deutsch-Französischer Krieg": [
+  "Războiul franco-prusac",
+  "Franța declară război Prusiei; în 1871 ia naștere Imperiul German."
+ ],
+ "Deutsche Wiedervereinigung": [
+  "Reunificarea Germaniei",
+  "RDG se alătură Republicii Federale."
+ ],
+ "Deutsches Kaiserreich": [
+  "Imperiul German",
+  "Wilhelm I este proclamat împărat german la Versailles."
+ ],
+ "Dezemberverfassung": [
+  "Constituția din decembrie",
+  "Legea fundamentală privind drepturile generale ale cetățenilor."
+ ],
+ "EU-Osterweiterung": [
+  "Extinderea UE spre est",
+  "Cehia și alte nouă state aderă la UE."
+ ],
+ "Einsturz der Reichsbrücke": [
+  "Prăbușirea podului Reichsbrücke",
+  "Podul vienez peste Dunăre se prăbușește dis-de-dimineață."
+ ],
+ "Eiserner Vorhang durchschnitten": [
+  "Cortina de Fier, tăiată",
+  "Miniștrii de externe Mock și Horn taie gardul de la frontieră."
+ ],
+ "Ende der Sowjetunion": [
+  "Sfârșitul Uniunii Sovietice",
+  "URSS se destramă."
+ ],
+ "Ende des Ersten Weltkriegs": [
+  "Sfârșitul Primului Război Mondial",
+  "Armistițiul de la Compiègne; Austro-Ungaria capitulase deja la 3 noiembrie."
+ ],
+ "Ende des Heiligen Römischen Reiches": [
+  "Sfârșitul Sfântului Imperiu Roman",
+  "Francisc al II-lea renunță la coroana imperială romano-germană."
+ ],
+ "Ende des Prager Frühlings": [
+  "Sfârșitul Primăverii de la Praga",
+  "Trupele Pactului de la Varșovia invadează Cehoslovacia."
+ ],
+ "Erdbeben von Lissabon": [
+  "Cutremurul de la Lisabona",
+  "Cutremurul, tsunamiul și incendiile distrug Lisabona și zguduie gândirea iluministă."
+ ],
+ "Erste Dampfeisenbahn Österreichs": [
+  "Primul tren cu abur din Austria",
+  "Calea Ferată de Nord „Împăratul Ferdinand” circulă de la Floridsdorf la Deutsch-Wagram."
+ ],
+ "Erste Herztransplantation": [
+  "Primul transplant de inimă",
+  "Christiaan Barnard transplantează o inimă la Cape Town."
+ ],
+ "Erste öffentliche Eisenbahn": [
+  "Prima cale ferată publică",
+  "Între Stockton și Darlington circulă primul tren cu abur pentru călători."
+ ],
+ "Erster Mai": [
+  "Întâi Mai",
+  "Prima mare manifestație de 1 Mai a mișcării muncitorești, în Praterul vienez."
+ ],
+ "Erster Mensch im All": [
+  "Primul om în spațiu",
+  "Iuri Gagarin înconjoară Pământul."
+ ],
+ "Erster Motorflug": [
+  "Primul zbor cu motor",
+  "Frații Wright zboară lângă Kitty Hawk."
+ ],
+ "Eröffnung der Ringstraße": [
+  "Inaugurarea Ringstraße",
+  "Bulevardul de fală al Vienei este deschis solemn."
+ ],
+ "Euro-Bargeld": [
+  "Euro în numerar",
+  "Euro înlocuiește șilingul și marca germană."
+ ],
+ "Fall der Berliner Mauer": [
+  "Căderea Zidului Berlinului",
+  "Se deschide granița dintre Est și Vest."
+ ],
+ "Februarkämpfe": [
+  "Luptele din februarie",
+  "Război civil între guvern și social-democrați."
+ ],
+ "Fernsehen in Österreich": [
+  "Televiziunea în Austria",
+  "Încep emisiunile experimentale de televiziune."
+ ],
+ "Fluchtbewegung über die Balkanroute": [
+  "Refugiați pe ruta balcanică",
+  "Zeci de mii de refugiați ajung prin Ungaria în Austria și Germania."
+ ],
+ "Fotografie": [
+  "Fotografia",
+  "Procedeul dagherotipiei este prezentat public la Paris."
+ ],
+ "Franz Joseph I. wird Kaiser": [
+  "Franz Joseph I devine împărat",
+  "La 18 ani urcă pe tron la Olomouc și domnește 68 de ani."
+ ],
+ "Frauen wählen": [
+  "Femeile votează",
+  "Primele alegeri din Austria cu drept de vot pentru femei."
+ ],
+ "Fukushima": [
+  "Fukushima",
+  "Cutremur, tsunami și catastrofă nucleară în Japonia."
+ ],
+ "Glühlampe": [
+  "Becul electric",
+  "Thomas Edison realizează un bec durabil; lumina electrică se răspândește."
+ ],
+ "Google": [
+  "Google",
+  "Se înființează compania motorului de căutare."
+ ],
+ "Gründung der Tschechoslowakei": [
+  "Se înființează Cehoslovacia",
+  "La Praga este proclamat statul cehoslovac independent."
+ ],
+ "Hainfelder Parteitag": [
+  "Congresul de la Hainfeld",
+  "Se înființează la Hainfeld Partidul Muncitoresc Social-Democrat."
+ ],
+ "Hitler wird Reichskanzler": [
+  "Hitler devine cancelar",
+  "Începutul dictaturii național-socialiste în Germania."
+ ],
+ "Hochzeit von Franz Joseph und Elisabeth": [
+  "Nunta lui Franz Joseph cu Elisabeta",
+  "Împăratul se căsătorește la Viena cu Elisabeta de Bavaria („Sisi”)."
+ ],
+ "Hungerkrise": [
+  "Criză și foamete",
+  "Recoltele proaste și mana cartofului aduc în 1846/47 foamete și scumpete în toată Europa."
+ ],
+ "Hungersnot in Böhmen": [
+  "Foamete în Boemia",
+  "Recoltele proaste duc în 1771/72 la una dintre cele mai grele foamete din Boemia."
+ ],
+ "Hyperinflation in Deutschland": [
+  "Hiperinflație în Germania",
+  "Banii își pierd valoarea; o pâine costă miliarde de mărci."
+ ],
+ "Immerwährende Neutralität": [
+  "Neutralitate permanentă",
+  "Consiliul Național adoptă legea neutralității."
+ ],
+ "Italien tritt in den Krieg ein": [
+  "Italia intră în război",
+  "Încep bătăliile de pe Isonzo, pe frontul de sud-vest."
+ ],
+ "Jahr ohne Sommer": [
+  "Anul fără vară",
+  "După erupția vulcanului Tambora urmează recolte proaste și foamete în Europa Centrală."
+ ],
+ "Jahrhunderthochwasser": [
+  "Inundațiile secolului",
+  "Vltava, Kamp și Dunărea ies din matcă; Praga și Austria Inferioară sunt sub apă."
+ ],
+ "Jahrhunderthochwasser in Mähren": [
+  "Inundațiile secolului în Moravia",
+  "Inundații pe râurile Morava și Oder."
+ ],
+ "Jugoslawienkriege": [
+  "Războaiele iugoslave",
+  "Slovenia și Croația își declară independența; urmează războaie."
+ ],
+ "Juliputsch": [
+  "Puciul din iulie",
+  "Național-socialiștii îl asasinează pe cancelarul Dollfuß."
+ ],
+ "Justizpalastbrand": [
+  "Incendiul Palatului de Justiție",
+  "După verdictul de la Schattendorf, Palatul de Justiție arde; mor 89 de oameni."
+ ],
+ "Kaiserin Elisabeth ermordet": [
+  "Împărăteasa Elisabeta, asasinată",
+  "Sisi este înjunghiată mortal de un anarhist la Geneva."
+ ],
+ "Kaisertum Österreich": [
+  "Imperiul Austriac",
+  "Francisc al II-lea ia titlul de împărat al Austriei."
+ ],
+ "Kampf um Wien endet": [
+  "Se încheie bătălia pentru Viena",
+  "Armata Roșie cucerește Viena."
+ ],
+ "Kennedy ermordet": [
+  "Kennedy, asasinat",
+  "Președintele SUA John F. Kennedy este împușcat la Dallas."
+ ],
+ "Kino": [
+  "Cinematograful",
+  "Frații Lumière prezintă la Paris primele filme în fața unui public plătitor."
+ ],
+ "Kommunistische Machtübernahme": [
+  "Comuniștii preiau puterea",
+  "KSČ preia puterea în Cehoslovacia."
+ ],
+ "Koreakrieg": [
+  "Războiul din Coreea",
+  "În Coreea, Războiul Rece devine fierbinte."
+ ],
+ "Kriegsende in Europa": [
+  "Sfârșitul războiului în Europa",
+  "Capitularea necondiționată a Wehrmachtului."
+ ],
+ "Kubakrise": [
+  "Criza rachetelor din Cuba",
+  "Lumea se află în pragul unui război nuclear."
+ ],
+ "Landung in der Normandie": [
+  "Debarcarea din Normandia",
+  "Aliații deschid frontul de vest („Ziua Z”)."
+ ],
+ "Letzte große Pest in Wien": [
+  "Ultima mare ciumă la Viena",
+  "Drept mulțumire, împăratul făgăduiește ridicarea bisericii Sfântul Carol (Karlskirche)."
+ ],
+ "Lidice": [
+  "Lidice",
+  "După atentatul asupra lui Heydrich, satul Lidice este nimicit."
+ ],
+ "Maria Theresia übernimmt die Herrschaft": [
+  "Maria Terezia preia domnia",
+  "După moartea lui Carol al VI-lea conduce Monarhia Habsburgică (până în 1780)."
+ ],
+ "Marshallplan": [
+  "Planul Marshall",
+  "SUA anunță ajutor pentru reconstrucția Europei."
+ ],
+ "Mondlandung": [
+  "Aselenizarea",
+  "Neil Armstrong este primul om care pășește pe Lună."
+ ],
+ "Mozart geboren": [
+  "Se naște Mozart",
+  "Wolfgang Amadeus Mozart vine pe lume la Salzburg."
+ ],
+ "Märzrevolution": [
+  "Revoluția din martie",
+  "Răscoală la Viena; Metternich demisionează, se promit libertatea presei și o constituție."
+ ],
+ "Münchner Abkommen": [
+  "Acordul de la München",
+  "Cehoslovacia trebuie să cedeze Germaniei regiunea sudetă."
+ ],
+ "Napoleon wird Kaiser": [
+  "Napoleon devine împărat",
+  "Napoleon Bonaparte se încoronează la Paris ca împărat al francezilor."
+ ],
+ "Napoleons Russlandfeldzug": [
+  "Campania lui Napoleon în Rusia",
+  "Marea Armată intră în Rusia și se prăpădește în timpul iernii."
+ ],
+ "Neue Matrikenführung": [
+  "Noi registre parohiale",
+  "Dispoziție iosefină: registrele de botezuri, cununii și decese se țin sub formă de tabel."
+ ],
+ "Nordbahn erreicht Brünn": [
+  "Calea ferată ajunge la Brno",
+  "Viena și Brno sunt legate prin calea ferată."
+ ],
+ "Novemberpogrom": [
+  "Pogromul din noiembrie",
+  "Sinagogile ard; evreii sunt arestați, maltratați și uciși."
+ ],
+ "Oktoberrevolution": [
+  "Revoluția din octombrie",
+  "Bolșevicii preiau puterea în Rusia."
+ ],
+ "Olympische Spiele": [
+  "Jocurile Olimpice",
+  "La Atena încep primele Jocuri Olimpice moderne."
+ ],
+ "Pearl Harbor": [
+  "Pearl Harbor",
+  "Japonia atacă flota SUA; Statele Unite intră în război."
+ ],
+ "Penicillin": [
+  "Penicilina",
+  "Alexander Fleming descoperă primul antibiotic."
+ ],
+ "Personal Computer": [
+  "Calculatorul personal",
+  "IBM prezintă PC-ul; calculatoarele intră în birouri și locuințe."
+ ],
+ "Pest in Wien": [
+  "Ciuma la Viena",
+  "Una dintre cele mai grave epidemii de ciumă lovește Viena (vremea „dragului Augustin”)."
+ ],
+ "Pockenimpfung": [
+  "Vaccinul contra variolei",
+  "Edward Jenner vaccinează pentru prima dată cu variola vacilor; metoda se răspândește repede."
+ ],
+ "Prager Aufstand": [
+  "Insurecția de la Praga",
+  "Praghezii se ridică împotriva ocupației germane."
+ ],
+ "Pragmatische Sanktion": [
+  "Pragmatica Sancțiune",
+  "Țările habsburgice urmează să fie moștenite neîmpărțit, inclusiv de fiice."
+ ],
+ "Preußen fällt in Schlesien ein": [
+  "Prusia invadează Silezia",
+  "Începutul Primului Război Silezian și al Războiului de Succesiune Austriacă."
+ ],
+ "Protektorat Böhmen und Mähren": [
+  "Protectoratul Boemiei și Moraviei",
+  "Germania ocupă ceea ce mai rămăsese din Cehia."
+ ],
+ "Radio in Österreich": [
+  "Radioul în Austria",
+  "RAVAG începe emisiuni radio regulate."
+ ],
+ "Reichsvolksschulgesetz": [
+  "Legea școlilor primare",
+  "Opt ani de școală obligatorie și supravegherea școlilor de către stat."
+ ],
+ "Relativitätstheorie": [
+  "Teoria relativității",
+  "Albert Einstein publică teoria relativității restrânse."
+ ],
+ "Republik Deutschösterreich": [
+  "Republica Austria Germană",
+  "Proclamarea republicii în fața parlamentului din Viena."
+ ],
+ "Ringtheaterbrand": [
+  "Incendiul de la Ringtheater",
+  "În incendiul teatrului vienez Ringtheater mor peste 380 de oameni."
+ ],
+ "Russischer Angriff auf die Ukraine": [
+  "Atacul rusesc asupra Ucrainei",
+  "Război în Europa; milioane de oameni fug."
+ ],
+ "Römische Verträge": [
+  "Tratatele de la Roma",
+  "Se înființează Comunitatea Economică Europeană."
+ ],
+ "Röntgenstrahlen": [
+  "Razele X",
+  "Wilhelm Conrad Röntgen descoperă razele care îi poartă numele."
+ ],
+ "Samtene Revolution": [
+  "Revoluția de Catifea",
+  "Căderea pașnică a regimului comunist în Cehoslovacia."
+ ],
+ "Schilling statt Krone": [
+  "Șilingul înlocuiește coroana",
+  "După inflație, șilingul este introdus ca monedă nouă."
+ ],
+ "Schlacht am Kahlenberg": [
+  "Bătălia de la Kahlenberg",
+  "O armată de ajutor pune capăt celui de-al doilea asediu otoman al Vienei."
+ ],
+ "Schlacht bei Aspern": [
+  "Bătălia de la Aspern",
+  "Prima mare înfrângere a lui Napoleon; Viena rămâne totuși ocupată."
+ ],
+ "Schlacht bei Austerlitz": [
+  "Bătălia de la Austerlitz",
+  "Napoleon învinge Austria și Rusia la Slavkov, lângă Brno."
+ ],
+ "Schlacht bei Königgrätz": [
+  "Bătălia de la Königgrätz",
+  "Prusia învinge Austria la Hradec Králové; Austria iese din Germania."
+ ],
+ "Schlacht bei Solferino": [
+  "Bătălia de la Solferino",
+  "Austria pierde Lombardia; suferința răniților duce la înființarea Crucii Roșii."
+ ],
+ "Schlacht bei Waterloo": [
+  "Bătălia de la Waterloo",
+  "Înfrângerea definitivă a lui Napoleon."
+ ],
+ "Schlesien an Preußen": [
+  "Silezia revine Prusiei",
+  "Prin pacea de la Breslau, Austria pierde cea mai mare parte a Sileziei."
+ ],
+ "Seelenkonskription und Hausnummern": [
+  "Conscripție și numere de casă",
+  "Pentru prima dată în Monarhia Habsburgică, toate casele sunt numerotate și locuitorii numărați."
+ ],
+ "Siebenjähriger Krieg": [
+  "Războiul de Șapte Ani",
+  "Prusia intră în Saxonia; război în Europa și peste mări până în 1763."
+ ],
+ "Spanische Grippe": [
+  "Gripa spaniolă",
+  "Pandemia de gripă face zeci de milioane de morți în lume (până în 1920)."
+ ],
+ "Sputnik": [
+  "Sputnik",
+  "Primul satelit artificial înconjoară Pământul."
+ ],
+ "Staat Israel": [
+  "Statul Israel",
+  "David Ben-Gurion proclamă statul Israel."
+ ],
+ "Staatsbankrott": [
+  "Falimentul statului",
+  "Austria devalorizează banii de hârtie la o cincime; multe economii se pierd."
+ ],
+ "Staatsvertrag": [
+  "Tratatul de stat austriac",
+  "„Austria este liberă!” – ocupația ia sfârșit."
+ ],
+ "Stalingrad": [
+  "Stalingrad",
+  "Capitularea Armatei a 6-a; cotitură în război."
+ ],
+ "Sturm auf die Bastille": [
+  "Căderea Bastiliei",
+  "Începutul Revoluției Franceze."
+ ],
+ "Telefon": [
+  "Telefonul",
+  "Alexander Graham Bell poartă prima convorbire telefonică."
+ ],
+ "Tod Kaiser Franz Josephs": [
+  "Moartea împăratului Franz Joseph",
+  "După 68 de ani de domnie urmează Carol I."
+ ],
+ "Tod Maria Theresias": [
+  "Moartea Mariei Terezia",
+  "Iosif al II-lea domnește acum singur și accelerează reformele."
+ ],
+ "Tod Stalins": [
+  "Moartea lui Stalin",
+  "Sfârșitul erei staliniste în Uniunea Sovietică."
+ ],
+ "Toleranzpatent": [
+  "Edictul de toleranță",
+  "Protestanții, ortodocșii și mai târziu evreii primesc libertatea cultului în cadru privat."
+ ],
+ "Tragödie von Mayerling": [
+  "Tragedia de la Mayerling",
+  "Prințul moștenitor Rudolf moare împreună cu Mary Vetsera."
+ ],
+ "Tschechien und Slowakei": [
+  "Cehia și Slovacia",
+  "Cehoslovacia se împarte pașnic în două state."
+ ],
+ "Tschernobyl": [
+  "Cernobîl",
+  "Accident nuclear; ploi radioactive și peste Austria."
+ ],
+ "Tsunami im Indischen Ozean": [
+  "Tsunamiul din Oceanul Indian",
+  "Mor circa 230.000 de oameni."
+ ],
+ "Tuberkulose-Erreger entdeckt": [
+  "Descoperirea bacilului tuberculozei",
+  "Robert Koch identifică bacteria care provoacă tuberculoza."
+ ],
+ "USA im Krieg": [
+  "SUA intră în război",
+  "Statele Unite declară război Germaniei."
+ ],
+ "Unabhängigkeit der USA": [
+  "Independența SUA",
+  "Cele treisprezece colonii își declară independența față de Marea Britanie."
+ ],
+ "Ungarischer Volksaufstand": [
+  "Revoluția ungară",
+  "După înăbușirea ei, circa 180.000 de oameni fug în Austria."
+ ],
+ "Untergang der Titanic": [
+  "Scufundarea Titanicului",
+  "Peste 1.500 de oameni mor în Atlanticul de Nord."
+ ],
+ "Vereinte Nationen": [
+  "Națiunile Unite",
+  "Intră în vigoare Carta ONU."
+ ],
+ "Vertrag von Saint-Germain": [
+  "Tratatul de la Saint-Germain",
+  "Austria devine un stat mic; unirea cu Germania este interzisă."
+ ],
+ "Vietnamkrieg": [
+  "Războiul din Vietnam",
+  "SUA trimit trupe de luptă în Vietnam."
+ ],
+ "Volksabstimmung Zwentendorf": [
+  "Referendumul de la Zwentendorf",
+  "Austria votează împotriva punerii în funcțiune a centralei nucleare."
+ ],
+ "Wannseekonferenz": [
+  "Conferința de la Wannsee",
+  "Organizarea genocidului împotriva evreilor din Europa."
+ ],
+ "Weltausstellung in Wien": [
+  "Expoziția Mondială de la Viena",
+  "Viena se prezintă lumii în Prater."
+ ],
+ "Weltfinanzkrise": [
+  "Criza financiară mondială",
+  "Falimentul Lehman Brothers zguduie economia mondială."
+ ],
+ "Wiener Börsenkrach": [
+  "Crahul bursei din Viena",
+  "„Vinerea neagră” declanșează o lungă criză economică."
+ ],
+ "Wiener Kongress": [
+  "Congresul de la Viena",
+  "Puterile europene reorganizează la Viena continentul (până în iunie 1815)."
+ ],
+ "Wiener Stadtmauer fällt": [
+  "Cad zidurile Vienei",
+  "Împăratul dispune demolarea fortificațiilor și construirea bulevardului Ringstraße."
+ ],
+ "World Wide Web": [
+  "World Wide Web",
+  "Tim Berners-Lee prezintă public WWW."
+ ],
+ "Zusammenbruch der Creditanstalt": [
+  "Prăbușirea băncii Creditanstalt",
+  "Cea mai mare bancă a Austriei intră în incapacitate de plată."
+ ],
+ "Zweite Republik": [
+  "A Doua Republică",
+  "Declarația de independență a Austriei."
+ ],
+ "iPhone": [
+  "iPhone",
+  "Telefonul inteligent schimbă viața de zi cu zi."
+ ],
+ "Ära Kreisky": [
+  "Era Kreisky",
+  "Bruno Kreisky devine cancelar federal (până în 1983)."
+ ],
+ "Ölkrise": [
+  "Criza petrolului",
+  "Șocul prețului petrolului; în Austria urmează „ziua fără mașină”."
+ ],
+ "Österreich in der EU": [
+  "Austria în UE",
+  "Austria aderă la Uniunea Europeană."
+ ],
+ "Österreich-Ungarn": [
+  "Austro-Ungaria",
+  "Prin compromisul dualist ia naștere dubla monarhie."
+ ],
+ "Überfall auf die Sowjetunion": [
+  "Atacul asupra Uniunii Sovietice",
+  "Războiul din est face milioane de victime."
+ ],
+ "„Anschluss“ Österreichs": [
+  "„Anschluss”-ul Austriei",
+  "Trupele germane intră în țară; Austria devine parte a Reichului German."
+ ]
+}

@@ -460,7 +460,7 @@ fn rebase(now: Fields, orig: &Fields, fresh: Fields) -> (Fields, Fields, Vec<Str
     let (mut shown, mut base) = (fresh.clone(), fresh);
     let mut text = |label: &str, typed: &str, before: &str, field: &mut String| {
         if typed != before && *field != typed {
-            if *field == before { *field = typed.to_string() } else { lost.push(format!("{label} „{typed}“")) }
+            if *field == before { *field = typed.to_string() } else { lost.push(format!("{label} {}", tf!("„{typed}“"))) }
         }
     };
     text(t!("Vornamen"), &now.given, &orig.given, &mut shown.given);
@@ -478,7 +478,7 @@ fn rebase(now: Fields, orig: &Fields, fresh: Fields) -> (Fields, Fields, Vec<Str
             Some(field) if said(field) == said(&typed) => {}
             _ => {
                 let words: Vec<&str> = [&typed.value, &typed.date, &typed.place].into_iter().chain(typed.sources.iter().flat_map(|c| [&c.said.page, &c.said.text])).map(|t| t.trim()).filter(|t| !t.is_empty()).collect();
-                lost.push(format!("{} „{}“", if typed.label.is_empty() { t!("Quelle") } else { typed.label.as_str() }, words.join(", ")));
+                lost.push(format!("{} {}", if typed.label.is_empty() { t!("Quelle") } else { typed.label.as_str() }, tf!("„{typed}“", typed = words.join(", "))));
             }
         }
     };
@@ -1315,7 +1315,7 @@ impl App {
             if ui.add_enabled(ws.up < 4, egui::Button::new("+")).on_hover_text(t!("Eine Generation Ahnen mehr zeigen")).on_disabled_hover_text(t!("Mehr Generationen zeigt die Ahnentafel unter „Diagramme“.")).clicked() {
                 ws.up += 1;
             }
-            ui.checkbox(&mut ws.siblings, t!("Geschwister")).on_hover_text(t!("Die Geschwister der Person in der Mitte zeigen"));
+            ui.checkbox(&mut ws.siblings, t!("Geschwister##mehrere")).on_hover_text(t!("Die Geschwister der Person in der Mitte zeigen"));
             if !wide {
                 ui.end_row();
             }
@@ -1934,7 +1934,7 @@ impl App {
             }
         }
         let siblings: Vec<String> = fam.and_then(|f| tree.family(f)).map(|f| f.children.iter().filter(|c| **c != xref).cloned().collect()).unwrap_or_default();
-        heading(ui, t!("Geschwister"));
+        heading(ui, t!("Geschwister##mehrere"));
         for sibling in &siblings {
             person_chip(ui, tree, sibling, env.actions);
         }

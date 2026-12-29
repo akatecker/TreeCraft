@@ -745,7 +745,7 @@ impl Renderer {
         let water = geo::water();
         for r in water.rivers.iter().filter(|r| hit(&r.bbox)) {
             let pts = self.project_all(&geo::decode(r.points));
-            self.rivers.push((map_name(r.name), r.class, pts));
+            self.rivers.push((map_name(if r.name == "Eger" { "Eger##Fluss" } else { r.name }), r.class, pts));
         }
         for l in water.lakes.iter().filter(|l| hit(&l.bbox)) {
             let pts = self.project_all(&geo::decode(l.points));

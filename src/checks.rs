@@ -196,7 +196,7 @@ pub fn check(tree: &Tree) -> Vec<Finding> {
         }
         if record.xref().is_empty() && RecordType::MAIN.contains(&record.rtype) {
             let name = ["NAME", "TITL"].iter().map(|t| record.node.child_text(t)).find(|t| !t.is_empty()).unwrap_or_default();
-            let name = if name.is_empty() { String::new() } else { format!(" „{}“", name.replace('/', "").trim()) };
+            let name = if name.is_empty() { String::new() } else { format!(" {}", tf!("„{}“", name.replace('/', "").trim())) };
             add(Severity::Error, t!("Kennung"), "", tf!("{}{name} steht ohne Kennung (@…@) in der Datei und lässt sich deshalb weder öffnen noch verknüpfen.", record.rtype.label()));
         }
     }

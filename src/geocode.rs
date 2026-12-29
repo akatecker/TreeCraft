@@ -102,7 +102,7 @@ fn kind(value: &str) -> String {
         "municipality" => t!("Gemeinde"),
         "suburb" | "quarter" | "neighbourhood" | "city_district" | "borough" => t!("Stadtteil"),
         "county" | "district" => t!("Bezirk"),
-        "state" | "province" | "region" => t!("Land"),
+        "state" | "province" | "region" => t!("Land##Region, Provinz"),
         "country" => t!("Staat"),
         "road" | "residential" => t!("Straße"),
         "house" | "building" => t!("Gebäude"),

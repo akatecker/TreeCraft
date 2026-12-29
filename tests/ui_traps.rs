@@ -519,6 +519,13 @@ fn back_and_forward_work_on_a_german_keyboard() {
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Quote);
     h.run_steps(3);
     assert_eq!(app(&h).view, View::Stats);
+    // And the arrows, which every keyboard has.
+    h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowLeft);
+    h.run_steps(3);
+    assert_eq!(app(&h).view, first);
+    h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::ArrowRight);
+    h.run_steps(3);
+    assert_eq!(app(&h).view, View::Stats);
 }
 
 #[test]

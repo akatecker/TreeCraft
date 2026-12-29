@@ -855,8 +855,15 @@ pub fn merge_records(cx: &mut Cx<'_>, args: &Args) -> Result<Value> {
 
 // ----- undo -----
 
+/// Whether the step came over this interface. The language, and with it the mark of an AI,
+/// may have changed since.
+fn is_own(label: &str, prefix: &str) -> bool {
+    const AI: [&str; 2] = ["KI: ", "AI: "];
+    label.starts_with(prefix) || (AI.contains(&prefix) && AI.iter().any(|p| label.starts_with(p)))
+}
+
 fn step_back(cx: &mut Cx<'_>, args: &Args, backwards: bool) -> Result<Value> {
-    let word = if backwards { ta!("zurücknehmen") } else { "wiederholen" };
+    let word = if backwards { ta!("zurücknehmen") } else { ta!("wiederholen") };
     let Some((step, label)) = cx.store.next_step(cx.tree.info.id, backwards)? else {
         return Err(ApiError::refused(ta!("Es gibt keinen Schritt, den man {word} könnte.")));
     };
@@ -864,7 +871,7 @@ fn step_back(cx: &mut Cx<'_>, args: &Args, backwards: bool) -> Result<Value> {
         Some(wanted) if wanted != step => {
             return Err(ApiError::refused(ta!("Als Nächstes lässt sich Schritt {step} („{label}“) {word}, nicht Schritt {wanted}. Es geht nur der Reihe nach; die Schritte zeigt change_log.")));
         }
-        None if !label.starts_with(cx.store.label_prefix) => {
+        None if !is_own(&label, cx.store.label_prefix) => {
             return Err(ApiError::refused(ta!("Schritt {step} („{label}“) stammt nicht aus dieser Sitzung, sondern vom Nutzer oder von einem anderen Programm. Frage den Nutzer; wenn er es will, rufe das Werkzeug mit step={step} auf.")));
         }
         _ => {}

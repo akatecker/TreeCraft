@@ -496,7 +496,7 @@ impl App {
             Ok((read, added, other)) => {
                 self.info(tf!("{read} Orte gelesen, {added} neu aufgenommen."));
                 if !other.is_empty() {
-                    let examples: Vec<String> = other.iter().take(3).map(|(path, _)| format!("„{}“", path.iter().rev().cloned().collect::<Vec<_>>().join(", "))).collect();
+                    let examples: Vec<String> = other.iter().take(3).map(|(path, _)| tf!("„{}“", path.iter().rev().cloned().collect::<Vec<_>>().join(", "))).collect();
                     self.actions.push(Action::Confirm {
                         title: t!("Vorhandene Koordinaten ersetzen?").into(),
                         text: tf!("{} Orte der Datei haben hier schon andere Koordinaten, zum Beispiel {}. Ersetzen lässt sich nicht zurücknehmen.", other.len(), examples.join(", ")),

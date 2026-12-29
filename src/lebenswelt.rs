@@ -456,7 +456,7 @@ impl View {
         let mut out = vec![self.title.clone()];
         out.extend(self.notice.clone());
         out.push(self.summary.clone());
-        let mut story = vec![LABEL_STORY.to_string()];
+        let mut story = vec![tr(LABEL_STORY).to_string()];
         for section in &self.narrative {
             if section.paragraphs.is_empty() && section.items.is_empty() {
                 continue;
@@ -466,7 +466,7 @@ impl View {
             story.extend(section.items.iter().map(|i| format!("- {}", i.text())));
         }
         out.push(story.join("\n"));
-        let mut table = vec![LABEL_TABLE.to_string()];
+        let mut table = vec![tr(LABEL_TABLE).to_string()];
         for group in &self.table {
             table.push(format!("\n{}", group.title));
             for row in &group.rows {
@@ -477,20 +477,20 @@ impl View {
             }
         }
         out.push(table.join("\n"));
-        let mut epoch = vec![format!("{LABEL_TIMELINE} {}–{}", self.timeline.from, self.timeline.to)];
+        let mut epoch = vec![format!("{} {}–{}", tr(LABEL_TIMELINE), self.timeline.from, self.timeline.to)];
         if self.timeline.events.is_empty() {
-            epoch.push(LABEL_NO_EVENTS.to_string());
+            epoch.push(tr(LABEL_NO_EVENTS).to_string());
         }
         let today = self.timeline.today_index();
         for (i, event) in self.timeline.events.iter().enumerate() {
             if i == today {
-                epoch.push(format!("- {LABEL_TODAY}: {}", self.now));
+                epoch.push(format!("- {}: {}", tr(LABEL_TODAY), self.now));
             }
             let text = if event.text.is_empty() { String::new() } else { format!(" – {}", event.text) };
             epoch.push(format!("- {}: {}{text}", event.date_line(&self.given), event.title));
         }
         if today == self.timeline.events.len() && today > 0 {
-            epoch.push(format!("- {LABEL_TODAY}: {}", self.now));
+            epoch.push(format!("- {}: {}", tr(LABEL_TODAY), self.now));
         }
         out.push(epoch.join("\n"));
         out.join("\n\n")

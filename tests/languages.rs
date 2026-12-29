@@ -98,6 +98,8 @@ fn keys() -> BTreeMap<String, Found> {
                     let Some((text, _)) = literal(rest) else { panic!("{file}: {}", rest.chars().take(80).collect::<String>()) };
                     if matches!(name, "tf!(" | "ta!(") { key::key_of(&text, &mut next, &mut holes) } else { text }
                 };
+                // Tables of texts for programs.
+                let kind = if name == "mark!(" && (file.ends_with("mcp.rs") || file.ends_with("cli.rs")) { Kind::Technical } else { kind };
                 if key.is_empty() {
                     continue;
                 }
@@ -153,6 +155,8 @@ fn problem(lang: Lang, key: &str, kind: Kind, value: &Value) -> Option<String> {
         return None;
     }
     let Some(text) = value.as_str() else { return Some("is no text".into()) };
+    // Other languages count the degrees of cousins from one less (see `relation.rs`).
+    let text = &text.replace("{c}", "{k}");
     if text.trim().is_empty() {
         return Some("is empty".into());
     }
@@ -194,6 +198,7 @@ fn story_and_events(lang: Lang) -> Vec<String> {
                 }
             }
             Some(own) if key.starts_with("rel.") && own.as_array().map(Vec::len) != Some(3) => say(format!("story: {key} needs three words")),
+            Some(own) if key == "my" && own.as_array().is_some_and(|w| w.len() >= 3) => {}
             Some(own) if places(&own.to_string().replace(['[', ']'], "")) != places(&text.to_string()) => say(format!("story: {key} has other places: {own}")),
             _ => {}
         }

@@ -106,7 +106,19 @@ fn label(node: &Sit) -> String {
 
 /// "Mein Opa Karl"; "Marias Opa Karl" needs no "Mein".
 fn mine(node: &Sit) -> String {
-    if node.possessive { who(node) } else { format!("{} {}", texts::my(node.sex, &node.rel), who(node)) }
+    if node.possessive || node.role == Role::Focus {
+        return who(node);
+    }
+    let my = texts::my(node.sex, &node.rel);
+    let named = |rel: &str| link(&node.id, &say(if texts::has("who_mine") { "who_mine" } else { "who" }, &[rel, &node.given]));
+    // "Tatăl meu Karl": the word for "my" stands behind.
+    if my.contains("{1}") {
+        // It begins the sentence.
+        let words = my.replace("{1}", &node.rel);
+        let mut letters = words.chars();
+        let first = letters.next().into_iter().flat_map(char::to_uppercase);
+        named(&first.chain(letters).collect::<String>())
+    } else { format!("{my} {}", named(&node.rel)) }
 }
 
 /// One entry of the timeline.

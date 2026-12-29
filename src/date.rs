@@ -3,7 +3,7 @@
 //! A date value is never changed by TreeCraft; this module only interprets it. Text that is
 //! not a GEDCOM date is shown as it is.
 
-use crate::i18n::{mark, t, tf, tr};
+use crate::i18n::{self, Lang, mark, t, tf, tr, tr_in};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Calendar {
@@ -90,9 +90,14 @@ pub fn month_short(month: u32) -> &'static str {
     tr(MONTHS_SHORT[(month.clamp(1, 12) - 1) as usize])
 }
 
+/// The number of the day; the first of a month is "1er" in French.
+fn day_name(day: u32) -> String {
+    if day == 1 && i18n::lang() == Lang::Fr { "1er".into() } else { day.to_string() }
+}
+
 /// "12. März", without a year.
 pub fn day_and_month(day: u32, month: u32) -> String {
-    let month = in_case(month, Case::Genitive);
+    let (day, month) = (day_name(day), in_case(month, Case::Genitive));
     tf!("{day}. {month}")
 }
 
@@ -199,7 +204,10 @@ impl DatePart {
         let mut out = match (self.day, self.month) {
             (0, 0) => year,
             (0, _) => tf!("{month} {year}"),
-            _ => tf!("{day}. {month} {year}"),
+            _ => {
+                let day = day_name(self.day);
+                tf!("{day}. {month} {year}")
+            }
         };
         out.push_str(match self.calendar {
             Calendar::Julian => t!(" (jul.)"),
@@ -502,23 +510,34 @@ fn typed_range(text: &str, pattern: &str) -> Option<(String, String)> {
     inner.match_indices(&mid).find_map(|(at, _)| Some((simple_date(inner[..at].trim())?, simple_date(inner[at + mid.len()..].trim())?)))
 }
 
+/// The languages a date can be typed in. That of the user first: "do 1900" and the like can
+/// mean something else elsewhere.
+fn typing_languages() -> [Lang; 3] {
+    [i18n::lang(), Lang::De, Lang::En]
+}
+
 /// Turns what a user types into a GEDCOM date where that is safe: "12.3.1850", "3.1850",
 /// "12. März 1850", "um 1850", "vor 1900", "1850-1860". Anything else is returned unchanged.
-/// The words are those of the language of the program; the German ones always work.
+/// The words are those of the language of the program; German and English ones always work.
 pub fn normalise_input(input: &str) -> String {
     let text = input.trim();
-    if text.is_empty() || GedDate::parse(text).first.is_some() {
+    // Written as GEDCOM does it. ("before May 1850" is read too, but is not what the standard
+    // wants to see in a file.)
+    let numbers = text.contains('/') && !text.chars().any(char::is_alphabetic);
+    if text.is_empty() || (GedDate::parse(text).first.is_some() && !numbers && !text.chars().any(char::is_lowercase)) {
         return text.to_string();
     }
     if let Some(date) = iso_date(text) {
         return date;
     }
-    let lower = text.to_lowercase();
-    // The language of the user first: "do 1900" and the like can mean something else elsewhere.
-    for german in [false, true] {
+    let mut lower = text.to_lowercase();
+    if i18n::lang() == Lang::Fr {
+        // "d’avril 1850"
+        lower = lower.replace(['\'', '’'], "’").replace("d’", "de ");
+    }
+    for lang in typing_languages() {
         for (keyword, key) in TYPED {
-            let ways = if german { key.split("##").next().unwrap_or(key) } else { tr(key) };
-            for way in ways.split('|') {
+            for way in tr_in(lang, key).split('|') {
                 match keyword.split_once(' ') {
                     None => {
                         if let Some(date) = typed_single(&lower, way) {
@@ -608,18 +627,17 @@ fn typed_form(value: &str) -> Option<String> {
 /// The number of a month by its name in the language of the user (in any case, or its first
 /// letters if they fit no other month), in German or as in GEDCOM.
 fn month_by_name(name: &str) -> Option<u32> {
-    let number = |i: usize| i as u32 + 1;
-    let local = |case: usize, i: usize| tr(MONTH_NAMES[case][i]).to_lowercase();
-    if let Some(i) = (0..12).find(|i| (0..4).any(|case| local(case, *i) == name) || tr(MONTHS_SHORT[*i]).to_lowercase() == name) {
-        return Some(number(i));
-    }
     let long = name.chars().count() >= 3;
-    let mut fits = (0..12).filter(|i| long && (0..4).any(|case| local(case, *i).starts_with(name)));
-    if let (Some(i), None) = (fits.next(), fits.next()) {
-        return Some(number(i));
-    }
-    let german = |i: &usize| MONTH_NAMES[0][*i].to_lowercase();
-    (0..12).find(|i| german(i) == name || (long && german(i).starts_with(name))).or_else(|| MONTHS.iter().position(|m| m.to_lowercase() == name)).map(number)
+    let month = typing_languages().into_iter().find_map(|lang| {
+        let local = |case: usize, i: usize| tr_in(lang, MONTH_NAMES[case][i]).to_lowercase();
+        let exact = (0..12).find(|i| (0..4).any(|case| local(case, *i) == name) || tr_in(lang, MONTHS_SHORT[*i]).to_lowercase() == name);
+        exact.or_else(|| {
+            // The beginning of a name, if it fits only one.
+            let mut fits = (0..12).filter(|i| long && (0..4).any(|case| local(case, *i).starts_with(name)));
+            fits.next().filter(|_| fits.next().is_none())
+        })
+    });
+    month.or_else(|| MONTHS.iter().position(|m| m.to_lowercase() == name)).map(|i| i as u32 + 1)
 }
 
 /// "12.3.1850", "3.1850", "12. März 1850", "März 1850", "1850" as GEDCOM; also with the year

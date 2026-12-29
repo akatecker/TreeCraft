@@ -1,1 +1,678 @@
-{}
+{
+ "ABGB tritt in Kraft": [
+  "Hatályba lép az ABGB",
+  "Az Általános Polgári Törvénykönyv az örökös tartományokban érvényes."
+ ],
+ "Allgemeine Schulordnung": [
+  "Általános iskolai rendtartás",
+  "Mária Terézia bevezeti a tankötelezettséget a 6–12 éves gyermekek számára."
+ ],
+ "Allgemeines Krankenhaus Wien": [
+  "A bécsi közkórház",
+  "II. József megnyitja Európa akkori legnagyobb kórházát."
+ ],
+ "Allgemeines Männerwahlrecht": [
+  "Általános férfi választójog",
+  "Ausztriában minden 24. életévét betöltött férfi választhat a birodalmi tanácsba."
+ ],
+ "Amerikanischer Bürgerkrieg": [
+  "Amerikai polgárháború",
+  "Háború az északi és a déli államok között (1865-ig); utána eltörlik a rabszolgaságot."
+ ],
+ "Annexion Bosniens": [
+  "Bosznia annektálása",
+  "Ausztria–Magyarország annektálja Bosznia-Hercegovinát."
+ ],
+ "Anschläge auf das World Trade Center": [
+  "Támadás a World Trade Center ellen",
+  "Terrortámadások New Yorkban és Washingtonban, csaknem 3000 halottal."
+ ],
+ "Atlantikflug": [
+  "Átrepülik az Atlanti-óceánt",
+  "Charles Lindbergh egyedül, leszállás nélkül repül New Yorkból Párizsba."
+ ],
+ "Atombombe auf Hiroshima": [
+  "Atombomba Hirosimára",
+  "Augusztus 9-én Nagaszaki következik; Japán megadja magát."
+ ],
+ "Attentat auf Hitler": [
+  "Merénylet Hitler ellen",
+  "Kudarcot vall a Stauffenberg körüli összeesküvők államcsínykísérlete."
+ ],
+ "Attentat von Sarajevo": [
+  "A szarajevói merénylet",
+  "Meggyilkolják Ferenc Ferdinánd trónörököst és feleségét, Zsófiát."
+ ],
+ "Aufhebung der Leibeigenschaft": [
+  "A jobbágyság eltörlése",
+  "Cseh- és Morvaországban a parasztok már szabadon házasodhatnak, költözhetnek és választhatnak mesterséget."
+ ],
+ "Ausschaltung des Parlaments": [
+  "Kiiktatják a parlamentet",
+  "Dollfuß a Nemzeti Tanács nélkül kormányoz; létrejön a rendi állam."
+ ],
+ "Aussiedlung aus der Tschechoslowakei": [
+  "Kitelepítés Csehszlovákiából",
+  "Csaknem hárommillió német ajkút telepítenek ki."
+ ],
+ "Automobil": [
+  "Automobil",
+  "Carl Benz szabadalmaztatja motorkocsiját."
+ ],
+ "Bau der Berliner Mauer": [
+  "Felépül a berlini fal",
+  "Az NDK lezárja Nyugat-Berlint."
+ ],
+ "Bauernbefreiung": [
+  "Jobbágyfelszabadítás",
+  "Eltörlik az úrbéri alávetettséget és a robotot."
+ ],
+ "Befreiung von Auschwitz": [
+  "Auschwitz felszabadulása",
+  "A Vörös Hadsereg felszabadítja a megsemmisítő tábort."
+ ],
+ "Beginn des Ersten Weltkriegs": [
+  "Kitör az első világháború",
+  "Ausztria–Magyarország hadat üzen Szerbiának; férfiak millióit hívják be."
+ ],
+ "Beginn des Zweiten Weltkriegs": [
+  "Kitör a második világháború",
+  "Németország megtámadja Lengyelországot."
+ ],
+ "Berlin-Blockade": [
+  "Berlini blokád",
+  "A nyugati övezeteket csaknem egy évig légi hídon látják el."
+ ],
+ "Bombenkrieg über Wien": [
+  "Bombatámadások Bécs ellen",
+  "Súlyos légitámadások érik Bécset és az ipari területeket."
+ ],
+ "Brünner Todesmarsch": [
+  "A brünni halálmenet",
+  "Brünn német ajkú lakosságát Ausztria felé űzik."
+ ],
+ "Bundesrepublik Deutschland": [
+  "Német Szövetségi Köztársaság",
+  "Hatályba lép az alaptörvény; októberben követi az NDK."
+ ],
+ "Bundesverfassung": [
+  "Szövetségi alkotmány",
+  "Elfogadják a szövetségi alkotmánytörvényt."
+ ],
+ "Burgenland kommt zu Österreich": [
+  "Burgenland Ausztriáé lesz",
+  "Az addig magyar Nyugat-Magyarország német lakta része osztrák tartomány lesz."
+ ],
+ "Börsenkrach in New York": [
+  "A New York-i tőzsdekrach",
+  "Kezdődik a nagy gazdasági világválság; tömeges munkanélküliség követi."
+ ],
+ "COVID-19-Pandemie": [
+  "Covid19-világjárvány",
+  "A WHO világjárványt hirdet; március 16-án Ausztriában megkezdődik az első lezárás."
+ ],
+ "Charta 77": [
+  "Charta ’77",
+  "A Václav Havel körüli polgárjogi harcosok az emberi jogok betartását követelik."
+ ],
+ "Cholera in Mitteleuropa": [
+  "Kolera Közép-Európában",
+  "Az első kolerajárvány eléri Bécset, Prágát és Brünnt."
+ ],
+ "Deutsch-Französischer Krieg": [
+  "Francia–porosz háború",
+  "Franciaország hadat üzen Poroszországnak; 1871-ben létrejön a Német Császárság."
+ ],
+ "Deutsche Wiedervereinigung": [
+  "Német újraegyesítés",
+  "Az NDK csatlakozik a Szövetségi Köztársasághoz."
+ ],
+ "Deutsches Kaiserreich": [
+  "Német Császárság",
+  "I. Vilmost Versailles-ban német császárrá kiáltják ki."
+ ],
+ "Dezemberverfassung": [
+  "Decemberi alkotmány",
+  "Alaptörvény az állampolgárok általános jogairól."
+ ],
+ "EU-Osterweiterung": [
+  "Az EU keleti bővítése",
+  "Tíz állam, köztük Magyarország és Csehország, csatlakozik az EU-hoz."
+ ],
+ "Einsturz der Reichsbrücke": [
+  "Leszakad a Reichsbrücke",
+  "Kora reggel leomlik a bécsi Duna-híd."
+ ],
+ "Eiserner Vorhang durchschnitten": [
+  "Átvágják a vasfüggönyt",
+  "Mock és Horn külügyminiszter átvágja a határkerítést."
+ ],
+ "Ende der Sowjetunion": [
+  "A Szovjetunió vége",
+  "Felbomlik a Szovjetunió."
+ ],
+ "Ende des Ersten Weltkriegs": [
+  "Véget ér az első világháború",
+  "Compiègne-i fegyverszünet; Ausztria–Magyarország már november 3-án letette a fegyvert."
+ ],
+ "Ende des Heiligen Römischen Reiches": [
+  "A Német-római Birodalom vége",
+  "II. Ferenc lemond a német-római császári koronáról."
+ ],
+ "Ende des Prager Frühlings": [
+  "A prágai tavasz vége",
+  "A Varsói Szerződés csapatai bevonulnak Csehszlovákiába."
+ ],
+ "Erdbeben von Lissabon": [
+  "A lisszaboni földrengés",
+  "Földrengés, szökőár és tűzvész pusztítja el Lisszabont, és megrendíti a felvilágosodás gondolkodását."
+ ],
+ "Erste Dampfeisenbahn Österreichs": [
+  "Ausztria első gőzvasútja",
+  "A Ferdinánd császár Északi Vasút Floridsdorf és Deutsch-Wagram között közlekedik."
+ ],
+ "Erste Herztransplantation": [
+  "Az első szívátültetés",
+  "Christiaan Barnard Fokvárosban szívet ültet át."
+ ],
+ "Erste öffentliche Eisenbahn": [
+  "Az első közforgalmú vasút",
+  "Stockton és Darlington között közlekedik az első utasszállító gőzvasút."
+ ],
+ "Erster Mai": [
+  "Május elseje",
+  "A munkásmozgalom első nagy május elsejei felvonulása a bécsi Práterben."
+ ],
+ "Erster Mensch im All": [
+  "Az első ember az űrben",
+  "Jurij Gagarin megkerüli a Földet."
+ ],
+ "Erster Motorflug": [
+  "Az első motoros repülés",
+  "A Wright fivérek Kitty Hawknál repülnek."
+ ],
+ "Eröffnung der Ringstraße": [
+  "A Ringstraße megnyitása",
+  "Ünnepélyesen megnyitják Bécs díszes sugárútját."
+ ],
+ "Euro-Bargeld": [
+  "Euró-készpénz",
+  "Az euró felváltja a schillinget és a német márkát."
+ ],
+ "Fall der Berliner Mauer": [
+  "A berlini fal leomlása",
+  "Megnyílik a határ Kelet és Nyugat között."
+ ],
+ "Februarkämpfe": [
+  "Februári harcok",
+  "Polgárháború a kormány és a szociáldemokraták között."
+ ],
+ "Fernsehen in Österreich": [
+  "Televízió Ausztriában",
+  "Megkezdődik a kísérleti televízióadás."
+ ],
+ "Fluchtbewegung über die Balkanroute": [
+  "Menekültek a balkáni útvonalon",
+  "Menekültek tízezrei érkeznek Magyarországon át Ausztriába és Németországba."
+ ],
+ "Fotografie": [
+  "Fényképezés",
+  "Párizsban nyilvánosan bemutatják a dagerrotípia eljárását."
+ ],
+ "Franz Joseph I. wird Kaiser": [
+  "I. Ferenc József császár lesz",
+  "A 18 éves Ferenc József Olmützben lép trónra, és 68 évig uralkodik."
+ ],
+ "Frauen wählen": [
+  "A nők is választanak",
+  "Az első ausztriai választás női választójoggal."
+ ],
+ "Fukushima": [
+  "Fukusima",
+  "Földrengés, szökőár és reaktorkatasztrófa Japánban."
+ ],
+ "Glühlampe": [
+  "Izzólámpa",
+  "Thomas Edison tartós izzólámpát fejleszt ki; terjed a villanyvilágítás."
+ ],
+ "Google": [
+  "Google",
+  "Megalakul a keresőjéről ismert cég."
+ ],
+ "Gründung der Tschechoslowakei": [
+  "Megalakul Csehszlovákia",
+  "Prágában kikiáltják a független csehszlovák államot."
+ ],
+ "Hainfelder Parteitag": [
+  "A hainfeldi pártkongresszus",
+  "Hainfeldben megalakul a Szociáldemokrata Munkáspárt."
+ ],
+ "Hitler wird Reichskanzler": [
+  "Hitler birodalmi kancellár lesz",
+  "A nemzetiszocialista diktatúra kezdete Németországban."
+ ],
+ "Hochzeit von Franz Joseph und Elisabeth": [
+  "Ferenc József és Erzsébet esküvője",
+  "A császár Bécsben feleségül veszi Erzsébet bajor hercegnőt („Sisi”)."
+ ],
+ "Hungerkrise": [
+  "Éhínség",
+  "A rossz termés és a burgonyavész 1846/47-ben egész Európában éhezést és drágaságot okoz."
+ ],
+ "Hungersnot in Böhmen": [
+  "Éhínség Csehországban",
+  "A rossz termés 1771/72-ben Csehország egyik legsúlyosabb éhínségéhez vezet."
+ ],
+ "Hyperinflation in Deutschland": [
+  "Hiperinfláció Németországban",
+  "A pénz elértéktelenedik; egy kenyér több milliárd márka."
+ ],
+ "Immerwährende Neutralität": [
+  "Örökös semlegesség",
+  "Az osztrák Nemzeti Tanács elfogadja a semlegességi törvényt."
+ ],
+ "Italien tritt in den Krieg ein": [
+  "Olaszország belép a háborúba",
+  "Megkezdődnek az isonzói csaták a délnyugati fronton."
+ ],
+ "Jahr ohne Sommer": [
+  "Nyár nélküli év",
+  "A Tambora kitörése után rossz termés és éhínség Közép-Európában."
+ ],
+ "Jahrhunderthochwasser": [
+  "Évszázados árvíz",
+  "Kilép medréből a Moldva, a Kamp és a Duna; Prága és Alsó-Ausztria víz alatt áll."
+ ],
+ "Jahrhunderthochwasser in Mähren": [
+  "Évszázados árvíz Morvaországban",
+  "Áradások a Morva és az Odera mentén."
+ ],
+ "Jugoslawienkriege": [
+  "Délszláv háborúk",
+  "Szlovénia és Horvátország kikiáltja függetlenségét; háborúk követik."
+ ],
+ "Juliputsch": [
+  "Júliusi puccs",
+  "Nemzetiszocialisták meggyilkolják Dollfuß kancellárt."
+ ],
+ "Justizpalastbrand": [
+  "Leég a bécsi igazságügyi palota",
+  "A schattendorfi ítélet után ég az igazságügyi palota; 89 ember meghal."
+ ],
+ "Kaiserin Elisabeth ermordet": [
+  "Meggyilkolják Erzsébet királynét",
+  "Sisit Genfben egy anarchista leszúrja."
+ ],
+ "Kaisertum Österreich": [
+  "Osztrák Császárság",
+  "II. Ferenc felveszi az Ausztria császára címet."
+ ],
+ "Kampf um Wien endet": [
+  "Véget ér a harc Bécsért",
+  "A Vörös Hadsereg elfoglalja Bécset."
+ ],
+ "Kennedy ermordet": [
+  "Meggyilkolják Kennedyt",
+  "John F. Kennedy amerikai elnököt Dallasban lelövik."
+ ],
+ "Kino": [
+  "Mozi",
+  "A Lumière fivérek Párizsban először vetítenek filmet fizető közönségnek."
+ ],
+ "Kommunistische Machtübernahme": [
+  "Kommunista hatalomátvétel",
+  "Csehszlovákiában a kommunista párt (KSČ) átveszi a hatalmat."
+ ],
+ "Koreakrieg": [
+  "Koreai háború",
+  "A hidegháború Koreában fegyveres harccá válik."
+ ],
+ "Kriegsende in Europa": [
+  "Véget ér a háború Európában",
+  "A Wehrmacht feltétel nélkül megadja magát."
+ ],
+ "Kubakrise": [
+  "Kubai rakétaválság",
+  "A világ az atomháború szélén áll."
+ ],
+ "Landung in der Normandie": [
+  "Partraszállás Normandiában",
+  "A szövetségesek megnyitják a nyugati frontot („D-nap”)."
+ ],
+ "Letzte große Pest in Wien": [
+  "Az utolsó nagy bécsi pestis",
+  "Hálából fogadalmat tesznek a Karlskirche felépítésére."
+ ],
+ "Lidice": [
+  "Lidice",
+  "A Heydrich elleni merénylet után megsemmisítik Lidice falut."
+ ],
+ "Maria Theresia übernimmt die Herrschaft": [
+  "Mária Terézia trónra lép",
+  "VI. Károly (III. Károly magyar király) halála után ő uralkodik a Habsburg Monarchiában (1780-ig)."
+ ],
+ "Marshallplan": [
+  "Marshall-terv",
+  "Az USA újjáépítési segélyt jelent be Európának."
+ ],
+ "Mondlandung": [
+  "Holdra szállás",
+  "Neil Armstrong elsőként lép a Holdra."
+ ],
+ "Mozart geboren": [
+  "Megszületik Mozart",
+  "Wolfgang Amadeus Mozart Salzburgban jön világra."
+ ],
+ "Märzrevolution": [
+  "Márciusi forradalom",
+  "Felkelés Bécsben; Metternich lemond, sajtószabadságot és alkotmányt ígérnek."
+ ],
+ "Münchner Abkommen": [
+  "Müncheni egyezmény",
+  "Csehszlovákiának át kell adnia a Szudéta-vidéket Németországnak."
+ ],
+ "Napoleon wird Kaiser": [
+  "Napóleon császár lesz",
+  "Bonaparte Napóleon Párizsban a franciák császárává koronázza magát."
+ ],
+ "Napoleons Russlandfeldzug": [
+  "Napóleon oroszországi hadjárata",
+  "A Grande Armée bevonul Oroszországba, és a télen megsemmisül."
+ ],
+ "Neue Matrikenführung": [
+  "Új anyakönyvezés",
+  "II. József rendelete: a keresztelési, házassági és halotti anyakönyveket táblázatosan kell vezetni."
+ ],
+ "Nordbahn erreicht Brünn": [
+  "Az Északi Vasút eléri Brünnt",
+  "Vasút köti össze Bécset és Brünnt."
+ ],
+ "Novemberpogrom": [
+  "Novemberi pogrom",
+  "Égnek a zsinagógák; zsidókat tartóztatnak le, bántalmaznak és gyilkolnak meg."
+ ],
+ "Oktoberrevolution": [
+  "Októberi forradalom",
+  "Oroszországban a bolsevikok átveszik a hatalmat."
+ ],
+ "Olympische Spiele": [
+  "Olimpiai játékok",
+  "Athénban megkezdődnek az első újkori olimpiai játékok."
+ ],
+ "Pearl Harbor": [
+  "Pearl Harbor",
+  "Japán megtámadja az amerikai flottát; az USA belép a háborúba."
+ ],
+ "Penicillin": [
+  "Penicillin",
+  "Alexander Fleming felfedezi az első antibiotikumot."
+ ],
+ "Personal Computer": [
+  "Személyi számítógép",
+  "Az IBM bemutatja a PC-t; a számítógép bekerül az irodákba és otthonokba."
+ ],
+ "Pest in Wien": [
+  "Pestis Bécsben",
+  "Az egyik legsúlyosabb pestisjárvány sújtja Bécset (a „kedves Augustin” kora)."
+ ],
+ "Pockenimpfung": [
+  "Himlőoltás",
+  "Edward Jenner először olt tehénhimlővel; az oltás gyorsan elterjed."
+ ],
+ "Prager Aufstand": [
+  "A prágai felkelés",
+  "A prágaiak fellázadnak a német megszállás ellen."
+ ],
+ "Pragmatische Sanktion": [
+  "Pragmatica sanctio",
+  "A Habsburg-országok osztatlanul öröklődjenek, leányágon is."
+ ],
+ "Preußen fällt in Schlesien ein": [
+  "Poroszország betör Sziléziába",
+  "Kezdődik az első sziléziai háború és az osztrák örökösödési háború."
+ ],
+ "Protektorat Böhmen und Mähren": [
+  "Cseh–Morva Protektorátus",
+  "Németország megszállja a megmaradt cseh területeket."
+ ],
+ "Radio in Österreich": [
+  "Rádió Ausztriában",
+  "A RAVAG megkezdi a rendszeres rádióadást."
+ ],
+ "Reichsvolksschulgesetz": [
+  "Birodalmi népiskolai törvény",
+  "Nyolcéves tankötelezettség és állami iskolafelügyelet."
+ ],
+ "Relativitätstheorie": [
+  "Relativitáselmélet",
+  "Albert Einstein közzéteszi a speciális relativitáselméletet."
+ ],
+ "Republik Deutschösterreich": [
+  "Német-Ausztria köztársaság",
+  "A köztársaság kikiáltása a bécsi parlament előtt."
+ ],
+ "Ringtheaterbrand": [
+  "A Ringtheater leégése",
+  "A bécsi Ringtheater tüzében több mint 380 ember hal meg."
+ ],
+ "Russischer Angriff auf die Ukraine": [
+  "Oroszország megtámadja Ukrajnát",
+  "Háború Európában; emberek milliói menekülnek."
+ ],
+ "Römische Verträge": [
+  "Római szerződések",
+  "Az Európai Gazdasági Közösség megalapítása."
+ ],
+ "Röntgenstrahlen": [
+  "Röntgensugárzás",
+  "Wilhelm Conrad Röntgen felfedezi a róla elnevezett sugarakat."
+ ],
+ "Samtene Revolution": [
+  "Bársonyos forradalom",
+  "Csehszlovákiában békésen megdől a kommunista rendszer."
+ ],
+ "Schilling statt Krone": [
+  "Korona helyett schilling",
+  "Az infláció után bevezetik az új pénznemet, a schillinget."
+ ],
+ "Schlacht am Kahlenberg": [
+  "A kahlenbergi csata",
+  "Felmentő sereg vet véget Bécs második török ostromának."
+ ],
+ "Schlacht bei Aspern": [
+  "Az asperni csata",
+  "Napóleon első nagy veresége; Bécs mégis megszállva marad."
+ ],
+ "Schlacht bei Austerlitz": [
+  "Az austerlitzi csata",
+  "Napóleon a Brünn melletti Slavkovnál legyőzi Ausztriát és Oroszországot."
+ ],
+ "Schlacht bei Königgrätz": [
+  "A königgrätzi csata",
+  "Poroszország Hradec Královénál legyőzi Ausztriát; Ausztria kiválik Németországból."
+ ],
+ "Schlacht bei Solferino": [
+  "A solferinói csata",
+  "Ausztria elveszíti Lombardiát; a sebesültek nyomorúsága a Vöröskereszt megalapításához vezet."
+ ],
+ "Schlacht bei Waterloo": [
+  "A waterlooi csata",
+  "Napóleon végső veresége."
+ ],
+ "Schlesien an Preußen": [
+  "Szilézia Poroszországé",
+  "A boroszlói békében Ausztria elveszíti Szilézia legnagyobb részét."
+ ],
+ "Seelenkonskription und Hausnummern": [
+  "Lélekösszeírás és házszámok",
+  "A Habsburg Monarchiában először számozzák meg a házakat és írják össze a lakosokat."
+ ],
+ "Siebenjähriger Krieg": [
+  "Hétéves háború",
+  "Poroszország bevonul Szászországba; háború Európában és a tengerentúlon 1763-ig."
+ ],
+ "Spanische Grippe": [
+  "Spanyolnátha",
+  "Az influenzajárvány világszerte sok tízmillió halálos áldozatot követel (1920-ig)."
+ ],
+ "Sputnik": [
+  "Szputnyik",
+  "Az első mesterséges hold megkerüli a Földet."
+ ],
+ "Staat Israel": [
+  "Izrael állam",
+  "David Ben-Gurion kikiáltja Izrael államot."
+ ],
+ "Staatsbankrott": [
+  "Államcsőd",
+  "Ausztria ötödére értékeli le a papírpénzt; sok megtakarítás elvész."
+ ],
+ "Staatsvertrag": [
+  "Osztrák államszerződés",
+  "„Ausztria szabad!” – véget ér a megszállás."
+ ],
+ "Stalingrad": [
+  "Sztálingrád",
+  "A 6. hadsereg megadja magát; fordulat a háborúban."
+ ],
+ "Sturm auf die Bastille": [
+  "A Bastille ostroma",
+  "A francia forradalom kezdete."
+ ],
+ "Telefon": [
+  "Telefon",
+  "Alexander Graham Bell lefolytatja az első telefonbeszélgetést."
+ ],
+ "Tod Kaiser Franz Josephs": [
+  "Ferenc József halála",
+  "68 évnyi uralkodás után I. Károly (IV. Károly magyar király) követi."
+ ],
+ "Tod Maria Theresias": [
+  "Mária Terézia halála",
+  "II. József ezután egyedül uralkodik, és reformokat vezet be."
+ ],
+ "Tod Stalins": [
+  "Sztálin halála",
+  "Véget ér a sztálini korszak a Szovjetunióban."
+ ],
+ "Toleranzpatent": [
+  "Türelmi rendelet",
+  "A protestánsok, ortodoxok és később a zsidók magánkeretek között szabadon gyakorolhatják vallásukat."
+ ],
+ "Tragödie von Mayerling": [
+  "A mayerlingi tragédia",
+  "Rudolf trónörökös Vetsera Máriával együtt meghal."
+ ],
+ "Tschechien und Slowakei": [
+  "Csehország és Szlovákia",
+  "Csehszlovákia békésen két államra válik szét."
+ ],
+ "Tschernobyl": [
+  "Csernobil",
+  "Reaktorbaleset; Ausztriára is radioaktív csapadék hull."
+ ],
+ "Tsunami im Indischen Ozean": [
+  "Szökőár az Indiai-óceánon",
+  "Mintegy 230 000 ember hal meg."
+ ],
+ "Tuberkulose-Erreger entdeckt": [
+  "Felfedezik a tbc kórokozóját",
+  "Robert Koch kimutatja a gümőkór baktériumát."
+ ],
+ "USA im Krieg": [
+  "Az USA a háborúban",
+  "Az Egyesült Államok hadat üzen Németországnak."
+ ],
+ "Unabhängigkeit der USA": [
+  "Az USA függetlensége",
+  "A tizenhárom gyarmat kinyilvánítja függetlenségét Nagy-Britanniától."
+ ],
+ "Ungarischer Volksaufstand": [
+  "1956-os magyar forradalom",
+  "Leverése után mintegy 180 000 ember menekül Ausztriába."
+ ],
+ "Untergang der Titanic": [
+  "A Titanic elsüllyedése",
+  "Több mint 1500 ember hal meg az Atlanti-óceán északi részén."
+ ],
+ "Vereinte Nationen": [
+  "Egyesült Nemzetek",
+  "Hatályba lép az ENSZ alapokmánya."
+ ],
+ "Vertrag von Saint-Germain": [
+  "A saint-germaini szerződés",
+  "Ausztria kis állammá válik; tilos csatlakoznia Németországhoz."
+ ],
+ "Vietnamkrieg": [
+  "Vietnámi háború",
+  "Az USA harcoló csapatokat küld Vietnámba."
+ ],
+ "Volksabstimmung Zwentendorf": [
+  "Zwentendorfi népszavazás",
+  "Ausztria az atomerőmű üzembe helyezése ellen szavaz."
+ ],
+ "Wannseekonferenz": [
+  "Wannseei konferencia",
+  "Az európai zsidók elleni népirtás megszervezése."
+ ],
+ "Weltausstellung in Wien": [
+  "Bécsi világkiállítás",
+  "Bécs a Práterben mutatkozik be a világnak."
+ ],
+ "Weltfinanzkrise": [
+  "Pénzügyi világválság",
+  "A Lehman Brothers csődje megrendíti a világgazdaságot."
+ ],
+ "Wiener Börsenkrach": [
+  "A bécsi tőzsdekrach",
+  "A „fekete péntek” hosszú gazdasági válságot indít el."
+ ],
+ "Wiener Kongress": [
+  "Bécsi kongresszus",
+  "Az európai hatalmak Bécsben újrarendezik a földrészt (1815 júniusáig)."
+ ],
+ "Wiener Stadtmauer fällt": [
+  "Lebontják Bécs városfalait",
+  "A császár elrendeli az erődítések lebontását és a Ringstraße megépítését."
+ ],
+ "World Wide Web": [
+  "World Wide Web",
+  "Tim Berners-Lee nyilvánosan bemutatja a világhálót."
+ ],
+ "Zusammenbruch der Creditanstalt": [
+  "A Creditanstalt összeomlása",
+  "Ausztria legnagyobb bankja fizetésképtelen."
+ ],
+ "Zweite Republik": [
+  "Második köztársaság",
+  "Ausztria függetlenségi nyilatkozata."
+ ],
+ "iPhone": [
+  "iPhone",
+  "Az okostelefon megváltoztatja a mindennapokat."
+ ],
+ "Ära Kreisky": [
+  "A Kreisky-korszak",
+  "Bruno Kreisky lesz a szövetségi kancellár (1983-ig)."
+ ],
+ "Ölkrise": [
+  "Olajválság",
+  "Olajárrobbanás; Ausztriában bevezetik az „autómentes napot”."
+ ],
+ "Österreich in der EU": [
+  "Ausztria az EU-ban",
+  "Ausztria csatlakozik az Európai Unióhoz."
+ ],
+ "Österreich-Ungarn": [
+  "Osztrák–Magyar Monarchia",
+  "A kiegyezéssel létrejön a kettős monarchia."
+ ],
+ "Überfall auf die Sowjetunion": [
+  "Támadás a Szovjetunió ellen",
+  "A keleti háború milliók életét követeli."
+ ],
+ "„Anschluss“ Österreichs": [
+  "Ausztria bekebelezése („Anschluss”)",
+  "Bevonulnak a német csapatok; Ausztria a Német Birodalom része lesz."
+ ]
+}

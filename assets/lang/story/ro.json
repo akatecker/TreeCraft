@@ -1,1 +1,280 @@
-{}
+{
+    "genitive": [
+        {
+            "as": "persoanei {1}",
+            "end": "aăâáàä"
+        },
+        {
+            "as": "lui {1}"
+        }
+    ],
+    "who_ref": "{2} ({1})",
+    "who": "{1} {2}",
+    "who_age": "{1} {2} ({3})",
+    "who_ref_age": "{2} ({1}, {3})",
+    "h_me": "Eu",
+    "h_parents": "Părinți, frați și surori",
+    "h_relatives": "Bunici și alte rude",
+    "h_descendants": "Copii și nepoți",
+    "h_family": "Ce s-a întâmplat în familie (ultimii ani: {1})",
+    "h_world": "Ce s-a întâmplat în lume (ultimii ani: {1})",
+    "intro": "Suntem în anul {1}. Mă numesc {2}, vârsta mea: {3}.",
+    "intro_noage": "Suntem în anul {1}. Mă numesc {2}.",
+    "unborn_me": "Suntem în anul {1}. Încă nu sunt pe lume – nașterea mea: {2}.",
+    "dead_me": "Suntem în anul {1}. Nu mai trăiesc, am murit în {2}.",
+    "age_0": "sub un an",
+    "age_1": "un an",
+    "age_n": "{1}",
+    "approx": "circa {1}",
+    "baby": "bebeluș",
+    "live_in": "Locuiesc în {1}.",
+    "born_in": "M-am născut în {1}.",
+    "last_place": "Ultimul loc cunoscut din viața mea: {1} ({2} {3}).",
+    "occupation": "Ocupația mea: {1}.",
+    "married": "Căsnicia mea cu {1} durează din {2}.",
+    "partner": "Trăiesc împreună cu {1} cel târziu din {2}.",
+    "divorced": "Divorțul meu de {1} datează din {2}.",
+    "widowed": "Am rămas fără {1}: decesul a avut loc în {2}.",
+    "single": "Nu m-am căsătorit.",
+    "engaged": "M-am logodit cu {1}, vrem să ne căsătorim în {2}.",
+    "engaged_now": "M-am logodit cu {1}, vrem să ne căsătorim încă anul acesta.",
+    "together": "Am o relație cu {1}.",
+    "kids": "Am {1}: {2}.",
+    "kids_1": "un copil",
+    "kids_n": "{1} copii",
+    "my": [
+        "{1} meu",
+        "{1} mea",
+        "{1} meu"
+    ],
+    "is_age": "{1} – vârsta: {2}.",
+    "is_age_occ": "{1} – vârsta: {2}, ocupația: {3}.",
+    "no_dates": "Nu se cunosc date de viață pentru {1}.",
+    "died": "{1} a murit în {2} {3}{4}.",
+    "died_unknown": "{1} nu mai trăiește, data decesului nu se cunoaște.",
+    "died_0": "(sub un an)",
+    "died_1": "(vârsta: un an)",
+    "died_n": "(vârsta: {1})",
+    "when_i": ", vârsta mea atunci: {1}",
+    "when_i_0": ", în primul meu an de viață",
+    "when_i_1": ", când aveam un an",
+    "before_me": ", încă înainte de nașterea mea",
+    "parents_married": "Părinții mei sunt căsătoriți din {1}.",
+    "parents_divorced": "Părinții mei sunt divorțați din {1}.",
+    "step_0": "Tatăl meu este căsătorit cu {1}.",
+    "step_1": "Mama mea este căsătorită cu {1}.",
+    "siblings": "Frații și surorile mele: {1}.",
+    "siblings_none": "Nu am frați sau surori.",
+    "detail": "{1}: {2}.",
+    "grandparents": "Dintre bunicii mei mai trăiesc {1}.",
+    "grandparents_1": "Dintre bunicii mei mai trăiește {1}.",
+    "grandparents_none": "Bunicii mei nu mai trăiesc.",
+    "side": "{1}: {2}.",
+    "side_0": "Din partea tatălui meu",
+    "side_1": "Din partea mamei mele",
+    "also": "precum și {1}",
+    "cousins_range": "veri și verișoare ({1}), vârste {2}–{3}",
+    "nephews_list": "Copiii fraților și surorilor mele: {1}.",
+    "nephews_range": "Copiii fraților și surorilor mele ({1}): vârste {2}–{3}.",
+    "h_partner": "Familia: {1}",
+    "pf_parents": "Părinții {1}: {2}.",
+    "pf_siblings": "Frații și surorile {1}: {2}.",
+    "pf_grandparents": "Bunicii {1}: {2}.",
+    "pf_aunts": "Unchii și mătușile {1}: {2}.",
+    "pf_nephews": "Nepoții și nepoatele {1}: {2}.",
+    "pf_cousin_kids": "Copiii verilor și verișoarelor {1}: {2}.",
+    "with": "cu",
+    "pf_cousins": "Verii și verișoarele {1}: {2}.",
+    "pf_children": "Copiii {1} dintr-o altă relație: {2}.",
+    "pf_range": "în total {1}, vârste {2}–{3}",
+    "partner_word": "partener",
+    "grandkids_list": "Nepoții mei: {1}.",
+    "grandkids_range": "Nepoții mei ({1}): vârste {2}–{3}.",
+    "ggkids_list": "Strănepoții mei: {1}.",
+    "ev_birth": "{1} a venit pe lume.",
+    "ev_birth_me": "Am venit pe lume.",
+    "ev_death": "{1} a murit {2}.",
+    "ev_death_noage": "{1} a murit.",
+    "ev_marr": "{1} și {2} s-au căsătorit.",
+    "ev_marr_me": "M-am căsătorit cu {1}.",
+    "ev_div": "{1} și {2} au divorțat.",
+    "ev_div_me": "Am divorțat de {1}.",
+    "ev_own": "{1}.",
+    "i_was": "vârsta mea: {1}",
+    "i_was_0": "primul meu an de viață",
+    "i_was_1": "vârsta mea: un an",
+    "before_birth": "înainte de nașterea mea",
+    "family_none": "În acești ani nu este consemnat nimic în familie.",
+    "and": " și ",
+    "rel.focus": [
+        "eu",
+        "eu",
+        "eu"
+    ],
+    "rel.parent": [
+        "tatăl",
+        "mama",
+        "părintele"
+    ],
+    "rel.stepparent": [
+        "tatăl vitreg",
+        "mama vitregă",
+        "părintele vitreg"
+    ],
+    "rel.grandparent": [
+        "bunicul",
+        "bunica",
+        "bunicul/bunica"
+    ],
+    "rel.sibling": [
+        "fratele",
+        "sora",
+        "fratele/sora"
+    ],
+    "rel.half_sibling": [
+        "fratele vitreg",
+        "sora vitregă",
+        "fratele vitreg/sora vitregă"
+    ],
+    "rel.sibling_spouse": [
+        "cumnatul",
+        "cumnata",
+        "cumnatul/cumnata"
+    ],
+    "rel.aunt": [
+        "unchiul",
+        "mătușa",
+        "unchiul/mătușa"
+    ],
+    "rel.aunt_spouse": [
+        "unchiul",
+        "mătușa",
+        "unchiul/mătușa"
+    ],
+    "rel.cousin": [
+        "vărul",
+        "verișoara",
+        "vărul/verișoara"
+    ],
+    "rel.nephew": [
+        "nepotul",
+        "nepoata",
+        "nepotul/nepoata"
+    ],
+    "rel.spouse": [
+        "soțul",
+        "soția",
+        "soțul/soția"
+    ],
+    "rel.fiance": [
+        "logodnicul",
+        "logodnica",
+        "logodnicul/logodnica"
+    ],
+    "rel.partner": [
+        "partenerul",
+        "partenera",
+        "partenerul/partenera"
+    ],
+    "rel.inlaw": [
+        "socrul",
+        "soacra",
+        "socrul/soacra"
+    ],
+    "rel.inlaw_pending": [
+        "tatăl {1}",
+        "mama {1}",
+        "părintele {1}"
+    ],
+    "rel.partner_sibling": [
+        "cumnatul",
+        "cumnata",
+        "cumnatul/cumnata"
+    ],
+    "rel.partner_sibling_pending": [
+        "fratele {1}",
+        "sora {1}",
+        "fratele/sora {1}"
+    ],
+    "rel.partner_sibling_spouse": [
+        "soțul {1}",
+        "soția {1}",
+        "soțul/soția {1}"
+    ],
+    "rel.partner_sibling_spouse_pending": [
+        "partenerul {1}",
+        "partenera {1}",
+        "partenerul/partenera {1}"
+    ],
+    "rel.partner_nephew": [
+        "nepotul {1}",
+        "nepoata {1}",
+        "nepotul/nepoata {1}"
+    ],
+    "rel.partner_cousin_spouse": [
+        "soțul {1}",
+        "soția {1}",
+        "soțul/soția {1}"
+    ],
+    "rel.partner_cousin_spouse_pending": [
+        "partenerul {1}",
+        "partenera {1}",
+        "partenerul/partenera {1}"
+    ],
+    "rel.partner_cousin_child": [
+        "fiul {1}",
+        "fiica {1}",
+        "copilul {1}"
+    ],
+    "rel.partner_grandparent": [
+        "bunicul {1}",
+        "bunica {1}",
+        "bunicul/bunica {1}"
+    ],
+    "rel.partner_aunt": [
+        "unchiul {1}",
+        "mătușa {1}",
+        "unchiul/mătușa {1}"
+    ],
+    "rel.partner_cousin": [
+        "vărul {1}",
+        "verișoara {1}",
+        "vărul/verișoara {1}"
+    ],
+    "rel.stepchild": [
+        "fiul vitreg",
+        "fiica vitregă",
+        "copilul vitreg"
+    ],
+    "rel.stepchild_pending": [
+        "fiul {1}",
+        "fiica {1}",
+        "copilul {1}"
+    ],
+    "rel.child": [
+        "fiul",
+        "fiica",
+        "copilul"
+    ],
+    "rel.child_spouse": [
+        "ginerele",
+        "nora",
+        "ginerele/nora"
+    ],
+    "rel.grandchild": [
+        "nepotul",
+        "nepoata",
+        "nepotul/nepoata"
+    ],
+    "rel.grandchild_spouse": [
+        "nepotul prin alianță",
+        "nepoata prin alianță",
+        "nepotul/nepoata prin alianță"
+    ],
+    "rel.greatgrandchild": [
+        "strănepotul",
+        "strănepoata",
+        "strănepotul/strănepoata"
+    ],
+    "later": "mai târziu"
+}

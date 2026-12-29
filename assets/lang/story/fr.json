@@ -277,5 +277,6 @@
         "arrière-petite-fille",
         "arrière-petit-enfant"
     ],
-    "later": "plus tard"
+    "later": "plus tard",
+    "who_mine": "{1} {2}"
 }

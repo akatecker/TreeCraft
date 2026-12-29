@@ -81,7 +81,7 @@ pub(super) fn world_event(title: &'static str, text: &'static str) -> (&'static 
     of(lang).or_else(|| of(Lang::En)).unwrap_or((title, text))
 }
 
-fn has(key: &str) -> bool {
+pub(super) fn has(key: &str) -> bool {
     texts().contains_key(key)
 }
 
@@ -212,7 +212,7 @@ fn by_sex(key: &str, sex: Sex) -> &'static str {
     texts().get(key).and_then(|w| w.get(place)).and_then(|w| w.as_str()).unwrap_or("")
 }
 
-/// "Mein" / "Meine" before a kinship word; French has another word before a vowel.
+/// "Mein" / "Meine" before a kinship word, or a pattern with {1} for the word; French has another word before a vowel.
 pub(super) fn my(sex: Sex, word: &str) -> &'static str {
     let vowel = word.chars().next().and_then(|c| c.to_lowercase().next()).is_some_and(|c| "aeiouyàâäéèêëîïôöûüœæ".contains(c));
     let own = texts().get("my").and_then(|m| m.get(3)).and_then(|m| m.as_str()).filter(|_| vowel);
@@ -284,7 +284,7 @@ mod tests {
                 match own.get(key) {
                     None => wrong.push(format!("{} story: {key} is missing", lang.code())),
                     Some(text) if key.starts_with("rel.") && text.as_array().map(Vec::len) != Some(3) => wrong.push(format!("{} story: {key} needs three words", lang.code())),
-                    Some(text) if key != "genitive" && places(text) != places(german) => wrong.push(format!("{} story: {key} has other places", lang.code())),
+                    Some(text) if key != "genitive" && key != "my" && places(text) != places(german) => wrong.push(format!("{} story: {key} has other places", lang.code())),
                     _ => {}
                 }
             }
