@@ -88,6 +88,11 @@ Als Programm für den Finder (legt `dist/TreeCraft.app` an):
 scripts/bundle.sh
 ```
 
+Für Windows liegt ein fertiges Paket unter „Releases“ auf GitHub: ZIP auspacken und
+`TreeCraft.exe` starten, eine Installation ist nicht nötig. Es entsteht auf GitHub
+(`.github/workflows/windows.yml`), sobald ein Versions-Tag wie `v0.5.0` übertragen wird; vorher
+laufen dort alle Tests unter Windows.
+
 Beim ersten Start: „GEDCOM-Datei importieren …" oder „Beispielbaum laden" (eine erfundene
 Familie mit 33 Personen). Die importierte Datei selbst wird nie verändert; TreeCraft arbeitet
 auf seiner eigenen Kopie und schreibt erst beim Export wieder eine Datei.
@@ -281,13 +286,14 @@ Programm in einer Sprache, ohne die Einstellung zu ändern.
 - **„Vermutlich lebend"** ist eine Schätzung: kein Tod vermerkt und Geburt vor weniger als
   100 Jahren. Fehlt die Geburt, wird nach Heirat, Kindern, Eltern und Partnern geschätzt;
   wer gar keine Daten hat, zählt als lebend.
-- **Windows:** Der Code ist dafür vorbereitet (Schriften, Pfade, kein Konsolenfenster), ein
-  Windows-Paket gibt es noch nicht.
+- **Windows:** Die `.exe` ist nicht signiert; Windows warnt deshalb beim ersten Start
+  („Weitere Informationen“ → „Trotzdem ausführen“). In der Eingabeaufforderung erscheint die
+  Ausgabe der Befehlszeile nur, wenn sie weitergeleitet wird (`TreeCraft.exe tools | more`).
 - Kein Drucken direkt aus dem Programm: Diagramme als PDF sichern und von dort drucken.
 
 ## Lizenz und Herkunft
 
-GPL-3.0-or-later, siehe `LICENSE`. Bezeichnungen der GEDCOM-Kennzeichen, die Regeln für
+© 2026 akatecker. GPL-3.0-or-later, siehe `LICENSE`. Bezeichnungen der GEDCOM-Kennzeichen, die Regeln für
 erlaubte Unterzeilen und die Zeichentabellen für ANSEL und die Codepages stammen aus
 webtrees (© webtrees development team, GPL-3.0-or-later). GeoMap, Lebenswelt, Zeitfächer,
 Kupferstich-Stammbaum und Alte Landkarte sind Übertragungen der gleichnamigen webtrees-Module

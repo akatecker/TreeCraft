@@ -3,6 +3,7 @@ name = "treecraft"
 version = "0.5.0"
 edition = "2024"
 description = "TreeCraft – lokale Familienforschung mit verlustfreiem GEDCOM-Import und -Export"
+authors = ["akatecker"]
 license = "GPL-3.0-or-later"
 publish = false
 
@@ -40,6 +41,10 @@ ttf-parser = "0.25"
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
 # Answers of the place search (only when the user asks for it).
 serde_json = "1"
+
+[target.'cfg(windows)'.build-dependencies]
+# Icon and version of the .exe.
+winresource = "0.1"
 
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["wgpu", "snapshot"] }

@@ -10,6 +10,7 @@
   Sprache des Computers. Die Daten bleiben unverändert.
 - **⌥← und ⌥→** gehen eine Ansicht zurück und vor, auf jeder Tastatur (⌘Ö/⌘Ä und ⌘[/⌘] bleiben).
 - **KI-Schnittstelle und Befehlszeile** sprechen Deutsch oder, in jeder anderen Sprache, Englisch.
+- **Windows:** fertiges Paket mit `TreeCraft.exe`, Tasten heißen dort `Strg+…`.
 
 ## 0.4.2 – 2026-12-29
 

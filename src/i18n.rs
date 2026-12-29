@@ -6,8 +6,8 @@
 //! tells which texts are missing.
 
 use std::cell::Cell;
-use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicU8, Ordering};
 
 pub use treecraft_macros::{ta, tf, tn};
@@ -245,10 +245,25 @@ fn german(key: &str) -> &str {
 
 /// The text in the chosen language.
 pub fn tr(key: &'static str) -> &'static str {
-    match entry(key) {
+    shortcut(match entry(key) {
         Some((_, Entry::Text(text))) => text,
         _ => german(key),
+    })
+}
+
+/// The keys are written as on a Mac; elsewhere "(⌘S)" becomes "(Strg+S)" or "(Ctrl+S)".
+pub fn shortcut(text: &'static str) -> &'static str {
+    if cfg!(target_os = "macos") || !text.contains(['⌘', '⌥']) {
+        return text;
     }
+    static KNOWN: Mutex<BTreeMap<(&'static str, bool), &'static str>> = Mutex::new(BTreeMap::new());
+    let german = lang() == De;
+    KNOWN.lock().unwrap().entry((text, german)).or_insert_with(|| pc_keys(text, german).leak())
+}
+
+fn pc_keys(text: &str, german: bool) -> String {
+    let (ctrl, shift) = if german { ("Strg+", "Umschalt+") } else { ("Ctrl+", "Shift+") };
+    text.replace("⇧⌘", &format!("{ctrl}{shift}")).replace('⌘', ctrl).replace('⌥', "Alt+")
 }
 
 /// The text in this language, whatever the language of the program is.
@@ -351,6 +366,12 @@ mod tests {
         assert_eq!((orte(1), orte(0), orte(21)), ("1 Ort".into(), "0 Orte".into(), "21 Orte".into()));
         assert_eq!(put("{1} vor {0}", &[("0", "a".into()), ("1", "b".into())]), "b vor a");
         assert_eq!(t!("Titel##Adel"), "Titel");
+    }
+
+    #[test]
+    fn keys_are_named_as_on_a_pc() {
+        assert_eq!(pc_keys("Suchen (⌘F), {} (⇧⌘Z), ⌥←", true), "Suchen (Strg+F), {} (Strg+Umschalt+Z), Alt+←");
+        assert_eq!(pc_keys("Redo (⇧⌘Z)", false), "Redo (Ctrl+Shift+Z)");
     }
 
     #[test]

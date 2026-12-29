@@ -12,6 +12,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp target/release/treecraft "$app/Contents/MacOS/TreeCraft"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
+cp assets/fonts/OFL-*.txt "$app/Contents/Resources/"
 
 # Programmsymbol in allen Größen aus assets/icon.svg.
 iconset=$(mktemp -d)/TreeCraft.iconset
@@ -40,7 +41,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.reference</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSHumanReadableCopyright</key><string>GPL-3.0-or-later</string>
+  <key>NSHumanReadableCopyright</key><string>© 2026 akatecker, GPL-3.0-or-later</string>
 </dict>
 </plist>
 PLIST

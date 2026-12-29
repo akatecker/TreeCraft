@@ -1,0 +1,85 @@
+# Baut TreeCraft für Windows. Ein Tag wie v0.5.0 legt das Paket unter „Releases“ ab;
+# von Hand gestartet entsteht es nur als Artefakt dieses Laufs.
+name: Windows
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  # Ohne die Laufzeitbibliothek von Visual C++, die nicht auf jedem Rechner ist.
+  RUSTFLAGS: -C target-feature=+crt-static
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo test --locked --no-fail-fast
+
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo build --release --locked
+      - name: Paket packen
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw "Tag $env:GITHUB_REF_NAME passt nicht zur Version $version" }
+          $name = "TreeCraft-$version-Windows-x64"
+          New-Item -ItemType Directory "$name/Lizenzen" | Out-Null
+          Copy-Item target/release/treecraft.exe "$name/TreeCraft.exe"
+          Copy-Item README.md, CHANGELOG.md $name
+          Copy-Item docs $name -Recurse
+          Copy-Item LICENSE "$name/Lizenzen/LICENSE.txt"
+          Copy-Item assets/fonts/OFL-*.txt "$name/Lizenzen"
+          Compress-Archive $name "$name.zip"
+          $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Out-File "$name.zip.sha256" -Encoding ascii
+      - name: Programm aus dem Paket starten
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path TreeCraft-*-Windows-x64/TreeCraft.exe).Path
+          $env:TREECRAFT_DATA = Join-Path $env:RUNNER_TEMP 'treecraft'
+          New-Item -ItemType Directory $env:TREECRAFT_DATA | Out-Null
+          $tools = & $exe tools | Out-String
+          if ($tools -notmatch 'search_persons') { throw "Die Befehlszeile antwortet nicht: $tools" }
+          (Get-Item $exe).VersionInfo | Format-List ProductName, ProductVersion, CompanyName
+          $window = Start-Process $exe -PassThru
+          Start-Sleep 15
+          if ($window.HasExited) { throw "Das Fenster ist nach dem Start wieder zugegangen (Code $($window.ExitCode))" }
+          Stop-Process $window
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TreeCraft-Windows
+          path: TreeCraft-*.zip*
+          if-no-files-found: error
+
+  release:
+    needs: [test, build]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: TreeCraft-Windows
+      - name: Auf Releases legen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="## $version " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" TreeCraft-*.zip* --verify-tag --title "TreeCraft $version" --notes-file notes.md
