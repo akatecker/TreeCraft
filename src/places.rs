@@ -38,7 +38,12 @@ pub fn parse_degrees(text: &str) -> Option<f64> {
         'S' | 's' | 'W' | 'w' => (-1.0, &t[1..]),
         _ => (1.0, t.as_str()),
     };
-    number.trim().parse::<f64>().ok().map(|v| v * sign)
+    // "NaN" and "inf" are numbers to the parser, but no degrees.
+    number.trim().parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| v * sign)
+}
+
+fn on_earth(lat: f64, lon: f64) -> bool {
+    (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)
 }
 
 fn format_degrees(value: f64, positive: char, negative: char) -> String {
@@ -63,7 +68,9 @@ fn collect(node: &Node, record: &str, event: &str, out: &mut BTreeMap<String, Pl
             place.uses.push((record.to_string(), event_tag.to_string()));
             if let Some(map) = child.child("MAP") {
                 if let (Some(lat), Some(lon)) = (parse_degrees(&map.child_text("LATI")), parse_degrees(&map.child_text("LONG"))) {
-                    place.own_coords = Some((lat, lon));
+                    if on_earth(lat, lon) {
+                        place.own_coords = Some((lat, lon));
+                    }
                 }
             }
         }
@@ -222,7 +229,7 @@ pub fn parse_csv(text: &str) -> Result<Vec<(Vec<String>, f64, f64)>, String> {
             levels.iter().filter_map(|i| fields.get(*i)).map(|f| f.trim().to_string()).take_while(|f| !f.is_empty()).collect()
         };
         let (Some(lon), Some(lat)) = (parse_degrees(&fields[lon_col]), parse_degrees(&fields[lat_col])) else { continue };
-        if path.is_empty() || !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+        if path.is_empty() || !on_earth(lat, lon) {
             continue;
         }
         out.push((path, lat, lon));
@@ -250,7 +257,11 @@ pub fn to_csv(rows: &[Location]) -> String {
     }
     entries.sort_by_cached_key(|e| e.0.iter().map(|s| fold(s)).collect::<Vec<_>>());
     let levels = entries.iter().map(|e| e.0.len()).max().unwrap_or(1);
-    let quote = |s: &str| if s.contains(';') || s.contains('"') { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() };
+    let quote = |s: &str| {
+        // The table is read line by line, so a name has to stay in one.
+        let s = s.split(['\n', '\r']).map(str::trim).collect::<Vec<_>>().join(" ");
+        if s.contains(';') || s.contains('"') { format!("\"{}\"", s.replace('"', "\"\"")) } else { s }
+    };
     let mut out = String::from("Level");
     for i in 0..levels {
         out.push_str(&format!(";Place{i}"));

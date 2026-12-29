@@ -259,7 +259,7 @@ pub fn parse_name(value: &str, node: Option<&Node>) -> Name {
     if let (Some(a), Some(b)) = (value.find('/'), value.rfind('/')) {
         if a < b {
             given = collapse(&value[..a]);
-            surname = collapse(&value[a + 1..b]);
+            surname = collapse(value[a + 1..b].trim_matches(|c: char| c == '/' || c.is_whitespace()));
             full = collapse(&format!("{} {} {}", &value[..a], surname, &value[b + 1..]));
         } else {
             given = collapse(&value[..a]);
@@ -356,10 +356,11 @@ pub fn summarize(node: &Node) -> Summary {
             Summary::Person(p)
         }
         "FAM" => {
-            let pointer = |tag: &str| node.child(tag).and_then(|c| c.pointer()).map(str::to_string);
+            let pointer = |tag: &str, nth: usize| node.children_of(tag).filter_map(|c| c.pointer()).nth(nth).map(str::to_string);
+            // Some programs write two men or two women as two HUSB or two WIFE lines.
             Summary::Family(Family {
-                husband: pointer("HUSB"),
-                wife: pointer("WIFE"),
+                husband: pointer("HUSB", 0).or_else(|| pointer("WIFE", 1)),
+                wife: pointer("WIFE", 0).or_else(|| pointer("HUSB", 1)),
                 children: node.children_of("CHIL").filter_map(|c| c.pointer().map(str::to_string)).collect(),
                 marriage: key_event(node, &["MARR"]),
                 divorced: node.child("DIV").is_some(),
@@ -450,6 +451,11 @@ impl Tree {
         self.records.iter().find(|r| r.rtype == RecordType::Header)
     }
 
+    /// True for files of GEDCOM 7 (always UTF-8, no CONC lines, other names for some records).
+    pub fn is_gedcom7(&self) -> bool {
+        self.header().is_some_and(|h| h.node.text_at(&["GEDC", "VERS"]).trim().starts_with('7'))
+    }
+
     /// Records that point to this one.
     pub fn backlinks(&self, xref: &str) -> &[String] {
         self.backlinks.get(xref).map(Vec::as_slice).unwrap_or(&[])
@@ -478,7 +484,7 @@ impl Tree {
 
     /// What to call a record in lists and links.
     pub fn title(&self, xref: &str) -> String {
-        let Some(record) = self.get(xref) else { return format!("@{xref}@ (fehlt)") };
+        let Some(record) = self.get(xref) else { return if xref.is_empty() { "Datensatz ohne Kennung".to_string() } else { format!("@{xref}@ (fehlt)") } };
         let node = &record.node;
         let first_line = |text: String| text.lines().next().unwrap_or("").trim().to_string();
         let title = match record.rtype {

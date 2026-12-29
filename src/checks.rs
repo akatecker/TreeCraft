@@ -1,9 +1,10 @@
 //! Looking for mistakes: broken links, impossible dates and persons that may be in the tree
 //! twice. Nothing is changed here; the findings are only listed.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::date::{GedDate, Kind};
+use crate::gedcom::Node;
 use crate::model::{Person, RecordType, Sex, Tree, events_of, fold, links_of};
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -59,7 +60,115 @@ fn event_bounds(person: &Person, death: bool) -> Option<(i32, i32)> {
     event.and_then(|e| bounds(&e.date))
 }
 
+/// The persons a family names as partners, with the tag of the line (there can be more than
+/// one HUSB or WIFE).
+fn partners(family: &Node) -> impl Iterator<Item = (&str, &str)> {
+    family.children.iter().filter(|c| c.tag == "HUSB" || c.tag == "WIFE").filter_map(|c| c.pointer().map(|p| (c.tag.as_str(), p)))
+}
+
+/// "eine Person", "ein Archiv" (or "keine Person", "kein Archiv").
+fn with_article(rtype: RecordType, none: bool) -> String {
+    let feminine = matches!(rtype, RecordType::Individual | RecordType::Family | RecordType::Source | RecordType::Note);
+    let label = if rtype == RecordType::Other { "anderer Datensatz" } else { rtype.label() };
+    format!("{}ein{} {label}", if none { "k" } else { "" }, if feminine { "e" } else { "" })
+}
+
+/// The type of record a line with this tag has to point to.
+fn target_type(tag: &str) -> Option<RecordType> {
+    Some(match tag {
+        "FAMC" | "FAMS" => RecordType::Family,
+        "HUSB" | "WIFE" | "CHIL" => RecordType::Individual,
+        "SOUR" => RecordType::Source,
+        "REPO" => RecordType::Repository,
+        "NOTE" | "SNOTE" => RecordType::Note,
+        "OBJE" => RecordType::Media,
+        "SUBM" => RecordType::Submitter,
+        _ => return None,
+    })
+}
+
+/// Chains of parents that lead back to where they start, each as the persons from child to
+/// parent. Works without recursion, however many generations there are.
+fn loops(tree: &Tree) -> Vec<Vec<String>> {
+    let mut parents: HashMap<&str, HashSet<&str>> = HashMap::new();
+    let mut children: HashMap<&str, HashSet<&str>> = HashMap::new();
+    let mut link = |child: &str, fam: &str| {
+        let (Some(child), Some(family)) = (tree.get(child), tree.get(fam)) else { return };
+        for (_, parent) in partners(&family.node) {
+            if parent != child.xref() {
+                parents.entry(child.xref()).or_default().insert(parent);
+            }
+        }
+    };
+    for record in &tree.records {
+        if let Some(p) = tree.person(record.xref()) {
+            p.famc.iter().for_each(|f| link(record.xref(), f));
+        } else if let Some(f) = tree.family(record.xref()) {
+            f.children.iter().for_each(|c| link(c, record.xref()));
+        }
+    }
+    for (child, list) in &parents {
+        for parent in list {
+            children.entry(parent).or_default().insert(child);
+        }
+    }
+    // Persons without parents are in no loop; take them away generation by generation.
+    let mut waiting: HashMap<&str, usize> = parents.iter().map(|(x, list)| (*x, list.len())).collect();
+    let mut free: Vec<&str> = children.keys().filter(|x| !waiting.contains_key(*x)).copied().collect();
+    while let Some(x) = free.pop() {
+        for child in children.get(x).into_iter().flatten() {
+            if let Some(n) = waiting.get_mut(child) {
+                *n -= 1;
+                if *n == 0 {
+                    waiting.remove(child);
+                    free.push(child);
+                }
+            }
+        }
+    }
+    // The rest is in a loop or descends from one. Search the shortest way back to each person.
+    let mut out = Vec::new();
+    let mut seen: HashSet<&str> = HashSet::new();
+    let mut searches = 0;
+    for record in &tree.records {
+        let start = record.xref();
+        if !waiting.contains_key(start) || seen.contains(start) || searches >= 1000 {
+            continue;
+        }
+        searches += 1;
+        let mut from: HashMap<&str, &str> = HashMap::new();
+        let mut queue = VecDeque::from([start]);
+        while let Some(x) = queue.pop_front() {
+            for parent in parents.get(x).into_iter().flatten().filter(|p| waiting.contains_key(*p)) {
+                if !from.contains_key(parent) {
+                    from.insert(parent, x);
+                    queue.push_back(parent);
+                }
+            }
+            if from.contains_key(start) {
+                break;
+            }
+        }
+        if from.contains_key(start) {
+            let mut way = vec![start];
+            let mut x = from[start];
+            while x != start {
+                way.push(x);
+                x = from[x];
+            }
+            way.reverse();
+            way.rotate_right(1);
+            if !way.iter().any(|x| seen.contains(x)) {
+                out.push(way.iter().map(|x| x.to_string()).collect());
+            }
+            seen.extend(way);
+        }
+    }
+    out
+}
+
 pub fn check(tree: &Tree) -> Vec<Finding> {
+    let today = crate::date::today().0;
     let mut out: Vec<Finding> = Vec::new();
     let mut add = |severity: Severity, kind: &'static str, xref: &str, text: String| out.push(Finding { severity, kind, xref: xref.to_string(), text });
 
@@ -70,10 +179,26 @@ pub fn check(tree: &Tree) -> Vec<Finding> {
             *seen.entry(record.node.xref.as_str()).or_default() += 1;
         }
     }
-    for (xref, n) in &seen {
-        if *n > 1 {
+    for record in &tree.records {
+        // Taken out so that the finding comes once.
+        if let Some(n) = seen.remove(record.xref()).filter(|n| *n > 1) {
+            let xref = record.xref();
             add(Severity::Error, "Kennung", xref, format!("Die Kennung @{xref}@ kommt {n}-mal vor."));
         }
+        if record.xref().is_empty() && RecordType::MAIN.contains(&record.rtype) {
+            let name = ["NAME", "TITL"].iter().map(|t| record.node.child_text(t)).find(|t| !t.is_empty()).unwrap_or_default();
+            let name = if name.is_empty() { String::new() } else { format!(" „{}“", name.replace('/', "").trim()) };
+            add(Severity::Error, "Kennung", "", format!("{}{name} steht ohne Kennung (@…@) in der Datei und lässt sich deshalb weder öffnen noch verknüpfen.", record.rtype.label()));
+        }
+    }
+
+    for way in loops(tree) {
+        let mut names: Vec<String> = way.iter().take(10).map(|x| tree.person_name(x)).collect();
+        if way.len() > 10 {
+            names.push(format!("… ({} weitere)", way.len() - 10));
+        }
+        names.push(tree.person_name(&way[0]));
+        add(Severity::Error, "Verknüpfung", &way[0], format!("Die Eltern führen im Kreis zurück: {}. So wäre jeder von ihnen sein eigener Vorfahre.", names.join(" → ")));
     }
 
     for record in &tree.records {
@@ -83,8 +208,13 @@ pub fn check(tree: &Tree) -> Vec<Finding> {
         }
         // Links to records that do not exist.
         for (tag, target) in links_of(&record.node) {
-            if tree.get(&target).is_none() {
-                add(Severity::Error, "Verknüpfung", xref, format!("{} verweist auf @{target}@, das es nicht gibt.", crate::tags::label(&tag, "")));
+            match tree.get(&target) {
+                None => add(Severity::Error, "Verknüpfung", xref, format!("{} verweist auf @{target}@, das es nicht gibt.", crate::tags::label(&tag, ""))),
+                Some(found) => {
+                    if let Some(wanted) = target_type(&tag).filter(|t| *t != found.rtype) {
+                        add(Severity::Error, "Verknüpfung", xref, format!("{} verweist auf @{target}@, das ist {}, {}.", crate::tags::label(&tag, ""), with_article(found.rtype, false), with_article(wanted, true)));
+                    }
+                }
             }
         }
         // Values written like a link (`@Kirchenbuch Linz@`) that cannot be one: other programs
@@ -92,7 +222,7 @@ pub fn check(tree: &Tree) -> Vec<Finding> {
         let mut pseudo: Vec<(String, String)> = Vec::new();
         record.node.walk(&mut |n| {
             let v = n.value.trim();
-            if n.level > 0 && v.len() > 2 && v.starts_with('@') && v.ends_with('@') && !v.starts_with("@#") && crate::gedcom::pointer_of(v).is_none() && !v[1..v.len() - 1].contains('@') {
+            if n.level > 0 && v.len() > 2 && v.starts_with('@') && v.ends_with('@') && !v.starts_with("@#") && v != "@VOID@" && n.pointer().is_none() && crate::gedcom::pointer_of(v).is_none() && !v[1..v.len() - 1].contains('@') {
                 pseudo.push((n.tag.clone(), v.to_string()));
             }
         });
@@ -100,15 +230,34 @@ pub fn check(tree: &Tree) -> Vec<Finding> {
         for (tag, value) in pseudo {
             add(Severity::Warning, "Verknüpfung", xref, format!("{} „{value}“ ist wie ein Verweis geschrieben, aber kein gültiger; der Datensatz dazu fehlt.", crate::tags::label(&tag, "")));
         }
-        // Dates that are no GEDCOM dates.
+        // Dates that are no GEDCOM dates, and lines that are no GEDCOM lines.
         let mut bad_dates: Vec<String> = Vec::new();
+        let mut junk: Vec<String> = Vec::new();
         record.node.walk(&mut |n| {
-            if n.tag == "DATE" && n.level > 1 && !GedDate::parse(&n.value).is_valid() {
-                bad_dates.push(n.value.clone());
+            if n.tag == "DATE" && n.level > 1 {
+                let date = GedDate::parse(&n.value);
+                if !date.is_valid() {
+                    bad_dates.push(format!("„{}“ ist kein gültiges GEDCOM-Datum.", n.value));
+                } else if [date.first, date.second].into_iter().flatten().any(|p| !p.exists()) {
+                    bad_dates.push(format!("Den Tag „{}“ gibt es im Kalender nicht.", n.value));
+                } else if date.is_reversed() {
+                    bad_dates.push(format!("Der Zeitraum „{}“ endet, bevor er beginnt.", n.value));
+                }
+            }
+            if n.is_junk() {
+                let line = crate::gedcom::write_record(n);
+                let line = line.lines().next().unwrap_or("").trim();
+                if !line.is_empty() {
+                    junk.push(line.chars().take(60).collect());
+                }
             }
         });
-        for date in bad_dates {
-            add(Severity::Warning, "Datum", xref, format!("„{date}“ ist kein gültiges GEDCOM-Datum."));
+        for text in bad_dates {
+            add(Severity::Warning, "Datum", xref, text);
+        }
+        if let Some(first) = junk.first() {
+            let more = if junk.len() > 1 { format!(" (und {} weitere Zeilen)", junk.len() - 1) } else { String::new() };
+            add(Severity::Warning, "Aufbau", xref, format!("Die Zeile „{first}“{more} ist keine GEDCOM-Zeile. Sie bleibt in der Datei, wird aber nicht angezeigt; vielleicht gehört sie zum Text davor."));
         }
     }
 
@@ -130,8 +279,8 @@ pub fn check(tree: &Tree) -> Vec<Finding> {
             }
         }
         for fam in &p.fams {
-            if let Some(f) = tree.family(fam) {
-                if f.husband.as_deref() != Some(xref) && f.wife.as_deref() != Some(xref) {
+            if let Some(f) = tree.node(fam).filter(|_| tree.family(fam).is_some()) {
+                if !partners(f).any(|(_, who)| who == xref) {
                     add(Severity::Error, "Verknüpfung", xref, format!("Ist Partner in Familie @{fam}@, die Familie nennt die Person aber nicht."));
                 }
             }
@@ -146,8 +295,15 @@ pub fn check(tree: &Tree) -> Vec<Finding> {
         }
         // Events before birth or after death.
         for event in events_of(&record.node) {
+            // A research task or the date of a picture is no event in the life of the person.
+            if !crate::tags::is_event(&event.tag) {
+                continue;
+            }
             let when = bounds(&event.date);
             let name = crate::tags::label(&event.tag, "INDI");
+            if when.is_some_and(|w| w.0 > today) {
+                add(Severity::Warning, "Datum", xref, format!("{name} ({}) liegt in der Zukunft.", event.date.display()));
+            }
             if !matches!(event.tag.as_str(), "BIRT") && later_by(birth, when, 0) {
                 add(Severity::Warning, "Datum", xref, format!("{name} ({}) liegt vor der Geburt.", event.date.display()));
             }
@@ -166,8 +322,28 @@ pub fn check(tree: &Tree) -> Vec<Finding> {
         if f.husband.is_none() && f.wife.is_none() && f.children.is_empty() {
             add(Severity::Warning, "Verknüpfung", xref, "Die Familie hat keine Mitglieder.".into());
         }
-        for (role, who) in [("Ehemann", &f.husband), ("Ehefrau", &f.wife)] {
-            let Some(who) = who else { continue };
+        let couple: Vec<(&str, &str)> = partners(&record.node).collect();
+        let mut persons: Vec<&str> = Vec::new();
+        for (_, who) in &couple {
+            if persons.contains(who) {
+                add(Severity::Error, "Verknüpfung", xref, format!("{} steht in der Familie zweimal als Partner.", tree.person_name(who)));
+            } else {
+                persons.push(who);
+            }
+        }
+        if persons.len() > 2 {
+            add(Severity::Warning, "Verknüpfung", xref, format!("Die Familie hat {} Partner. Für jede Verbindung sollte es eine eigene Familie geben.", persons.len()));
+        }
+        let mut listed: HashSet<&str> = HashSet::new();
+        for child in &f.children {
+            if !listed.insert(child) {
+                add(Severity::Error, "Verknüpfung", xref, format!("Kind {} ist zweimal eingetragen.", tree.person_name(child)));
+            } else if persons.contains(&child.as_str()) {
+                add(Severity::Error, "Verknüpfung", xref, format!("{} steht in derselben Familie als Partner und als Kind.", tree.person_name(child)));
+            }
+        }
+        for (tag, who) in &couple {
+            let role = if *tag == "HUSB" { "Ehemann" } else { "Ehefrau" };
             let Some(p) = tree.person(who) else { continue };
             if !p.fams.iter().any(|x| x == xref) {
                 add(Severity::Error, "Verknüpfung", xref, format!("{role} {} nennt die Familie nicht als eigene Familie.", tree.person_name(who)));
@@ -189,40 +365,45 @@ pub fn check(tree: &Tree) -> Vec<Finding> {
         let mut births: Vec<(i32, i32, &str)> = Vec::new();
         for child in &f.children {
             let Some(c) = tree.person(child) else { continue };
+            if !listed.remove(child.as_str()) {
+                continue;
+            }
             if !c.famc.iter().any(|x| x == xref) {
                 add(Severity::Error, "Verknüpfung", xref, format!("Kind {} nennt die Familie nicht als Familie der Eltern.", tree.person_name(child)));
+            }
+            // The ages of parents say nothing about adopted and foster children.
+            let taken_in = tree.node(child).is_some_and(|n| n.children_of("FAMC").any(|l| l.pointer() == Some(xref) && matches!(l.child_text("PEDI").trim().to_lowercase().as_str(), "adopted" | "foster" | "sealing")));
+            if taken_in {
+                continue;
             }
             let child_birth = event_bounds(c, false);
             if let Some(b) = c.birth.as_ref().and_then(|e| e.date.jd_range()) {
                 births.push((b.0, b.1, child.as_str()));
             }
+            // A baptism that stands for the birth can be some weeks later than it.
+            let baptism = if c.birth.as_ref().is_some_and(|e| e.tag != "BIRT") { 90 } else { 0 };
             let name = tree.person_name(child);
-            if let Some(mother) = f.wife.as_ref().and_then(|m| tree.person(m)) {
-                let (mb, md) = (event_bounds(mother, false), event_bounds(mother, true));
-                if later_by(child_birth, md, 1) {
+            for (tag, parent) in &couple {
+                let Some(parent) = tree.person(parent) else { continue };
+                let mother = *tag == "WIFE";
+                let (pb, pd) = (event_bounds(parent, false), event_bounds(parent, true));
+                if mother && later_by(child_birth, pd, 1 + baptism) {
                     add(Severity::Error, "Datum", xref, format!("{name} wurde nach dem Tod der Mutter geboren."));
                 }
-                if let (Some(c), Some(m)) = (child_birth, mb) {
-                    if c.1 != i32::MAX && m.0 != i32::MIN && (c.1 as i64) < m.0 as i64 + (13.0 * DAYS_PER_YEAR) as i64 {
-                        add(Severity::Warning, "Datum", xref, format!("Die Mutter war bei der Geburt von {name} jünger als 13 Jahre."));
-                    }
-                }
-                if later_by(child_birth, mb, (55.0 * DAYS_PER_YEAR) as i32) {
-                    add(Severity::Warning, "Datum", xref, format!("Die Mutter war bei der Geburt von {name} älter als 55 Jahre."));
-                }
-            }
-            if let Some(father) = f.husband.as_ref().and_then(|m| tree.person(m)) {
-                let (fb, fd) = (event_bounds(father, false), event_bounds(father, true));
-                if later_by(child_birth, fd, 300) {
+                if !mother && later_by(child_birth, pd, 300 + baptism) {
                     add(Severity::Error, "Datum", xref, format!("{name} wurde mehr als neun Monate nach dem Tod des Vaters geboren."));
                 }
-                if let (Some(c), Some(m)) = (child_birth, fb) {
-                    if c.1 != i32::MAX && m.0 != i32::MIN && (c.1 as i64) < m.0 as i64 + (13.0 * DAYS_PER_YEAR) as i64 {
-                        add(Severity::Warning, "Datum", xref, format!("Der Vater war bei der Geburt von {name} jünger als 13 Jahre."));
+                let (nominative, dative) = if mother { ("Die Mutter", "der Mutter") } else { ("Der Vater", "dem Vater") };
+                if later_by(pb, child_birth, 0) {
+                    add(Severity::Error, "Datum", xref, format!("{name} wurde vor {dative} geboren."));
+                } else if let (Some(c), Some(p)) = (child_birth, pb) {
+                    if c.1 != i32::MAX && p.0 != i32::MIN && (c.1 as i64) < p.0 as i64 + (13.0 * DAYS_PER_YEAR) as i64 {
+                        add(Severity::Warning, "Datum", xref, format!("{nominative} war bei der Geburt von {name} jünger als 13 Jahre."));
                     }
                 }
-                if later_by(child_birth, fb, (80.0 * DAYS_PER_YEAR) as i32) {
-                    add(Severity::Warning, "Datum", xref, format!("Der Vater war bei der Geburt von {name} älter als 80 Jahre."));
+                let oldest = if mother { 55 } else { 80 };
+                if later_by(child_birth, pb, (oldest as f64 * DAYS_PER_YEAR) as i32) {
+                    add(Severity::Warning, "Datum", xref, format!("{nominative} war bei der Geburt von {name} älter als {oldest} Jahre."));
                 }
             }
         }
@@ -259,6 +440,22 @@ fn first_word(text: &str) -> String {
     fold(text).split_whitespace().next().unwrap_or("").to_string()
 }
 
+/// What is compared of a person, worked out once.
+struct Candidate<'a> {
+    xref: &'a str,
+    sex: Sex,
+    birth: Option<i32>,
+    death: Option<i32>,
+    given: Vec<String>,
+    full: String,
+    birth_place: String,
+}
+
+/// So many pairs of persons with the same name are compared at most (and kept a tenth of
+/// it): in a tree with thousands of undated persons of one name a list of all pairs would
+/// help nobody.
+const MAX_PAIRS: usize = 1_000_000;
+
 /// Persons with the same surname and first given name whose dates do not contradict.
 pub fn duplicates(tree: &Tree) -> Vec<Duplicate> {
     let mut groups: HashMap<(String, String), Vec<&str>> = HashMap::new();
@@ -277,77 +474,96 @@ pub fn duplicates(tree: &Tree) -> Vec<Duplicate> {
     }
     let mut found: HashMap<(String, String), Duplicate> = HashMap::new();
     for members in groups.values() {
-        if members.len() < 2 || members.len() > 200 {
+        if members.len() < 2 {
             continue;
         }
-        for (i, a) in members.iter().enumerate() {
-            for b in &members[i + 1..] {
-                if a == b {
-                    continue;
-                }
-                let (Some(pa), Some(pb)) = (tree.person(a), tree.person(b)) else { continue };
-                if pa.sex != pb.sex && pa.sex != Sex::Unknown && pb.sex != Sex::Unknown {
-                    continue;
-                }
-                let mut score = 1;
-                let mut reasons = vec!["gleicher Name"];
-                let mut conflict = false;
-                // Two years of slack only when the given names agree: "Johann Georg" 1850 and
-                // "Johann Karl" 1852 are brothers, not one person entered twice.
-                let given = |p: &Person| -> Vec<String> { p.names.first().map(|n| fold(&n.given).split_whitespace().map(str::to_string).collect()).unwrap_or_default() };
-                let (ga, gb) = (given(pa), given(pb));
-                let slack = if ga.iter().all(|w| gb.contains(w)) || gb.iter().all(|w| ga.contains(w)) { 2 } else { 0 };
-                for death in [false, true] {
-                    match (year_of(pa, death), year_of(pb, death)) {
-                        (Some(x), Some(y)) if (x - y).abs() <= slack => {
-                            score += if x == y { 3 } else { 2 };
-                            reasons.push(if death { "Sterbejahr passt" } else { "Geburtsjahr passt" });
-                        }
-                        (Some(_), Some(_)) => conflict = true,
-                        _ => {}
-                    }
-                }
-                if conflict {
-                    continue;
-                }
-                // Parent and child, or siblings born apart, are not the same person.
-                if tree.father(a).as_deref() == Some(*b) || tree.father(b).as_deref() == Some(*a) || tree.mother(a).as_deref() == Some(*b) || tree.mother(b).as_deref() == Some(*a) {
-                    continue;
-                }
-                let full = |p: &Person| p.names.first().map(|n| fold(&n.full)).unwrap_or_default();
-                if full(pa) == full(pb) {
-                    score += 2;
-                }
-                let place = |p: &Person| p.birth.as_ref().map(|e| fold(&e.place)).unwrap_or_default();
-                if !place(pa).is_empty() && place(pa) == place(pb) {
-                    score += 1;
-                    reasons.push("gleicher Geburtsort");
-                }
-                let parents = |x: &str| (tree.father(x).map(|f| fold(&tree.person_name(&f))), tree.mother(x).map(|m| fold(&tree.person_name(&m))));
-                let (fa, ma) = parents(a);
-                let (fb, mb) = parents(b);
-                if (fa.is_some() && fa == fb) || (ma.is_some() && ma == mb) {
-                    score += 2;
-                    reasons.push("Eltern heißen gleich");
-                }
-                let partners = |x: &str| -> Vec<String> { tree.partner_families(x).into_iter().filter_map(|(_, p)| p).map(|p| fold(&tree.person_name(&p))).collect() };
-                let pa_partners = partners(a);
-                if partners(b).iter().any(|n| pa_partners.contains(n)) {
-                    score += 2;
-                    reasons.push("Partner heißen gleich");
-                }
-                // The name alone is too little.
-                if score < 3 {
-                    continue;
-                }
-                let key = if a < b { (a.to_string(), b.to_string()) } else { (b.to_string(), a.to_string()) };
-                found.entry(key.clone()).or_insert(Duplicate { a: key.0, b: key.1, score, reasons });
+        let mut dated: Vec<Candidate> = Vec::new();
+        let mut undated: Vec<Candidate> = Vec::new();
+        for xref in members {
+            let Some(p) = tree.person(xref) else { continue };
+            let first = p.names.first();
+            let candidate = Candidate {
+                xref,
+                sex: p.sex,
+                birth: year_of(p, false),
+                death: year_of(p, true),
+                given: first.map(|n| fold(&n.given).split_whitespace().map(str::to_string).collect()).unwrap_or_default(),
+                full: first.map(|n| fold(&n.full)).unwrap_or_default(),
+                birth_place: p.birth.as_ref().map(|e| fold(&e.place)).unwrap_or_default(),
+            };
+            if candidate.birth.is_some() { dated.push(candidate) } else { undated.push(candidate) }
+        }
+        dated.sort_by_key(|c| (c.birth, c.xref));
+        let (mut compared, mut kept) = (0, 0);
+        // Years of birth more than two apart contradict, so only neighbours are compared.
+        let near = dated.iter().enumerate().flat_map(|(i, a)| dated[i + 1..].iter().take_while(|b| b.birth.unwrap_or(0) - a.birth.unwrap_or(0) <= 2).map(move |b| (a, b)));
+        let open = undated.iter().enumerate().flat_map(|(i, a)| undated[i + 1..].iter().chain(&dated).map(move |b| (a, b)));
+        for (a, b) in near.chain(open) {
+            compared += 1;
+            if compared > MAX_PAIRS || kept > MAX_PAIRS / 10 {
+                break;
             }
+            let Some((score, reasons)) = same_person(tree, a, b) else { continue };
+            kept += 1;
+            let key = if a.xref < b.xref { (a.xref.to_string(), b.xref.to_string()) } else { (b.xref.to_string(), a.xref.to_string()) };
+            found.entry(key.clone()).or_insert(Duplicate { a: key.0, b: key.1, score, reasons });
         }
     }
     let mut list: Vec<Duplicate> = found.into_values().collect();
     list.sort_by(|x, y| y.score.cmp(&x.score).then(x.a.cmp(&y.a)).then(x.b.cmp(&y.b)));
     list
+}
+
+/// How well two persons with the same name match, and why; `None` if they contradict each
+/// other or nothing but the name speaks for it.
+fn same_person(tree: &Tree, a: &Candidate, b: &Candidate) -> Option<(u32, Vec<&'static str>)> {
+    if a.xref == b.xref || (a.sex != b.sex && a.sex != Sex::Unknown && b.sex != Sex::Unknown) {
+        return None;
+    }
+    let mut score = 1;
+    let mut reasons = vec!["gleicher Name"];
+    // Two years of slack only when the given names agree: "Johann Georg" 1850 and "Johann
+    // Karl" 1852 are brothers, not one person entered twice.
+    let slack = if a.given.iter().all(|w| b.given.contains(w)) || b.given.iter().all(|w| a.given.contains(w)) { 2 } else { 0 };
+    for (x, y, reason) in [(a.birth, b.birth, "Geburtsjahr passt"), (a.death, b.death, "Sterbejahr passt")] {
+        let (Some(x), Some(y)) = (x, y) else { continue };
+        if (x - y).abs() > slack {
+            return None;
+        }
+        score += if x == y { 3 } else { 2 };
+        reasons.push(reason);
+    }
+    if a.full == b.full {
+        score += 2;
+    }
+    if !a.birth_place.is_empty() && a.birth_place == b.birth_place {
+        score += 1;
+        reasons.push("gleicher Geburtsort");
+    }
+    // Parent and child, or siblings born apart, are not the same person.
+    let (fa, ma) = (tree.father(a.xref), tree.mother(a.xref));
+    let (fb, mb) = (tree.father(b.xref), tree.mother(b.xref));
+    if [&fa, &ma].iter().any(|p| p.as_deref() == Some(b.xref)) || [&fb, &mb].iter().any(|p| p.as_deref() == Some(a.xref)) {
+        return None;
+    }
+    // Two unknown persons are not the same one.
+    let named = |x: &str| Some(tree.person_name(x)).filter(|n| n != crate::model::UNKNOWN_NAME).map(|n| fold(&n));
+    let same = |x: &Option<String>, y: &Option<String>| match (x, y) {
+        (Some(x), Some(y)) => x == y || (named(x).is_some() && named(x) == named(y)),
+        _ => false,
+    };
+    if same(&fa, &fb) || same(&ma, &mb) {
+        score += 2;
+        reasons.push("Eltern heißen gleich");
+    }
+    let partners = |x: &str| -> Vec<String> { tree.partner_families(x).into_iter().filter_map(|(_, p)| p).filter_map(|p| named(&p)).collect() };
+    let of_a = partners(a.xref);
+    if !of_a.is_empty() && partners(b.xref).iter().any(|n| of_a.contains(n)) {
+        score += 2;
+        reasons.push("Partner heißen gleich");
+    }
+    // The name alone is too little.
+    (score >= 3).then_some((score, reasons))
 }
 
 #[cfg(test)]

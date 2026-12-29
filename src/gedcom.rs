@@ -4,11 +4,18 @@
 //! normalises what it reads: `write_record(parse_record(text)) == text` holds for every
 //! input, including unknown and custom tags, odd whitespace, empty lines, mixed line ends
 //! and existing CONC/CONT splits. A line that is not in the plain form
-//! `level [@xref@] tag [value]` keeps its original text until it is edited.
+//! `level [@xref@] tag [value]` keeps its original text until it is edited. Standard tags in
+//! lower case are understood (`Node::tag` is upper case) and stay as they are in the file.
+
+use std::borrow::Cow;
 
 /// Longest line (in characters, without the line end) written when text is wrapped.
 /// The same limit as webtrees (GEDCOM 5.5.1 allows 255 including the line end).
 pub const LINE_LENGTH: usize = 253;
+
+/// Highest level number that is taken for one. "1850 in Wien" in a note with raw line breaks is
+/// text, not a line of level 1850.
+const MAX_LEVEL: u32 = 999;
 
 /// Nesting deeper than this is kept flat (the written file is the same either way).
 const MAX_DEPTH: usize = 200;
@@ -118,12 +125,18 @@ pub fn dominant_eol(text: &str) -> Eol {
 struct Parsed<'a> {
     level: u32,
     xref: &'a str,
-    tag: &'a str,
+    tag: Cow<'a, str>,
     value: &'a str,
 }
 
 fn is_blank(c: char) -> bool {
     c == ' ' || c == '\t'
+}
+
+/// Standard tags are upper case; some programs write them in lower case. Custom tags stay as
+/// they are written.
+fn standard_case(tag: &str) -> Cow<'_, str> {
+    if tag.bytes().any(|b| b.is_ascii_lowercase()) && tag.bytes().all(|b| b.is_ascii_alphanumeric()) { Cow::Owned(tag.to_ascii_uppercase()) } else { Cow::Borrowed(tag) }
 }
 
 /// Parses one line leniently. `None` if it has no level number or no tag.
@@ -133,7 +146,7 @@ fn parse_line(line: &str) -> Option<Parsed<'_>> {
     if digits == 0 {
         return None;
     }
-    let level: u32 = rest[..digits].parse().ok()?;
+    let level: u32 = rest[..digits].parse().ok().filter(|l| *l <= MAX_LEVEL)?;
     let after = &rest[digits..];
     if !after.starts_with(is_blank) {
         return None;
@@ -144,8 +157,10 @@ fn parse_line(line: &str) -> Option<Parsed<'_>> {
         if let Some(end) = rest[1..].find('@') {
             let candidate = &rest[1..1 + end];
             let behind = &rest[end + 2..];
-            if !candidate.is_empty() && !candidate.contains(is_blank) && behind.starts_with(is_blank) {
-                xref = candidate;
+            // GEDCOM 5.5 allows blanks inside a cross reference ("0 @I 1@ INDI"). An empty one
+            // ("0 @@ INDI") counts as none.
+            if behind.starts_with(is_blank) && (level == 0 || !(candidate.is_empty() || candidate.contains(is_blank))) {
+                xref = candidate.trim_matches(is_blank);
                 rest = behind.trim_start_matches(is_blank);
             }
         }
@@ -156,7 +171,7 @@ fn parse_line(line: &str) -> Option<Parsed<'_>> {
         return None;
     }
     let value = if tag_end < rest.len() { &rest[tag_end + 1..] } else { "" };
-    Some(Parsed { level, xref, tag, value })
+    Some(Parsed { level, xref, tag: standard_case(tag), value })
 }
 
 /// True if the line starts a record.
@@ -207,7 +222,7 @@ pub fn parse_record(text: &str) -> Node {
     for (line, eol) in lines(text) {
         match parse_line(line) {
             Some(p) => {
-                let raw = if plain_line(p.level, p.xref, p.tag, p.value) == line { None } else { Some(line.into()) };
+                let raw = if plain_line(p.level, p.xref, &p.tag, p.value) == line { None } else { Some(line.into()) };
                 last_level = p.level;
                 flat.push(Node { level: p.level, xref: p.xref.to_string(), tag: p.tag.to_string(), value: p.value.to_string(), raw, eol, children: Vec::new() });
             }
@@ -282,9 +297,18 @@ impl Node {
         self.tag.is_empty()
     }
 
-    /// The xref this line points to (`@I12@` gives `I12`).
+    /// The xref this line points to (`@I12@` gives `I12`). Lines that can only hold text
+    /// never point anywhere, whatever the text looks like.
     pub fn pointer(&self) -> Option<&str> {
-        pointer_of(&self.value)
+        match self.tag.as_str() {
+            "CONT" | "CONC" | "NAME" | "GIVN" | "SURN" | "NPFX" | "NSFX" | "SPFX" | "NICK" | "PLAC" | "DATE" | "TEXT" | "PAGE" | "TITL" | "TYPE" | "FILE" => None,
+            // These hold nothing but references, so one with a blank in it is meant as one.
+            "FAMC" | "FAMS" | "HUSB" | "WIFE" | "CHIL" => pointer_of(&self.value).or_else(|| {
+                let inner = self.value.trim().strip_prefix('@')?.strip_suffix('@')?.trim();
+                (!inner.is_empty() && inner != "VOID" && !inner.starts_with('#') && !inner.contains('@')).then_some(inner)
+            }),
+            _ => pointer_of(&self.value),
+        }
     }
 
     pub fn child(&self, tag: &str) -> Option<&Node> {
@@ -308,19 +332,22 @@ impl Node {
         Some(node)
     }
 
-    /// The value with its CONT (new line) and CONC (same line) lines.
+    /// The value with its CONT (new line) and CONC (same line) lines. Some programs write
+    /// them one below the other instead of side by side; they count all the same.
     pub fn text(&self) -> String {
-        let mut out = self.value.clone();
-        for child in &self.children {
-            match child.tag.as_str() {
-                "CONT" => {
-                    out.push('\n');
-                    out.push_str(&child.value);
+        fn collect(node: &Node, out: &mut String) {
+            for child in &node.children {
+                match child.tag.as_str() {
+                    "CONT" => out.push('\n'),
+                    "CONC" => {}
+                    _ => continue,
                 }
-                "CONC" => out.push_str(&child.value),
-                _ => {}
+                out.push_str(&child.value);
+                collect(child, out);
             }
         }
+        let mut out = self.value.clone();
+        collect(self, &mut out);
         out
     }
 
@@ -335,10 +362,12 @@ impl Node {
     }
 
     /// Sets the value. Line breaks become CONT lines, long lines are split with CONC.
-    /// Other lines below this one stay untouched.
+    /// Other lines below this one stay untouched. Control characters, which GEDCOM does not
+    /// allow, are left out.
     pub fn set_text(&mut self, text: &str, eol: Eol) {
-        let text = text.replace("\r\n", "\n").replace('\r', "\n");
-        self.children.retain(|c| c.tag != "CONT" && c.tag != "CONC");
+        let mut text = text.replace("\r\n", "\n").replace('\r', "\n");
+        text.retain(|c| c == '\n' || c == '\t' || !c.is_ascii_control());
+        self.drop_continuations();
         self.raw = None;
         if self.eol == Eol::None {
             self.eol = eol;
@@ -361,6 +390,47 @@ impl Node {
             }
         }
         self.children.splice(0..0, extra);
+    }
+
+    /// Removes the CONT and CONC lines. What else hangs below them moves up to this line.
+    fn drop_continuations(&mut self) {
+        let level = self.level + 1;
+        let mut kept = Vec::with_capacity(self.children.len());
+        for mut child in std::mem::take(&mut self.children) {
+            if child.tag == "CONT" || child.tag == "CONC" {
+                child.drop_continuations();
+                for mut below in child.children {
+                    below.set_level(level);
+                    kept.push(below);
+                }
+            } else {
+                kept.push(child);
+            }
+        }
+        self.children = kept;
+    }
+
+    /// True if there is a CONC line somewhere below.
+    pub fn has_conc(&self) -> bool {
+        self.children.iter().any(|c| c.tag == "CONC" || c.has_conc())
+    }
+
+    /// Puts CONC lines back into the line they continue: GEDCOM 7 has no CONC and no limit
+    /// for the length of a line.
+    pub fn join_conc(&mut self) {
+        let mut out: Vec<Node> = Vec::with_capacity(self.children.len());
+        for mut child in std::mem::take(&mut self.children) {
+            child.join_conc();
+            if child.tag == "CONC" && child.children.is_empty() {
+                match out.iter_mut().rfind(|c| c.tag == "CONT") {
+                    Some(line) => line.value.push_str(&child.value),
+                    None => self.value.push_str(&child.value),
+                }
+            } else {
+                out.push(child);
+            }
+        }
+        self.children = out;
     }
 
     /// Sets the text of the first child with this tag; adds the child if it is missing and
@@ -429,10 +499,11 @@ impl Node {
     }
 }
 
-/// `@I12@` gives `I12`; escapes like `@#DJULIAN@` and plain text give `None`.
+/// `@I12@` gives `I12`; escapes like `@#DJULIAN@`, plain text and `@VOID@` (GEDCOM 7: points
+/// to nobody) give `None`.
 pub fn pointer_of(value: &str) -> Option<&str> {
     let inner = value.strip_prefix('@')?.strip_suffix('@')?;
-    if inner.is_empty() || inner.starts_with('#') || inner.contains('@') || inner.contains(' ') {
+    if inner.is_empty() || inner.starts_with('#') || inner.contains('@') || inner.contains(' ') || inner == "VOID" {
         return None;
     }
     Some(inner)
@@ -466,11 +537,11 @@ fn wrap(line: &str, first_max: usize, next_max: usize) -> Vec<String> {
 /// line is not a level 0 line or a level jumps by more than one.
 pub fn parse_edited_record(text: &str, eol: Eol) -> Result<Node, String> {
     let mut normal = String::with_capacity(text.len() + 2);
-    for (line, _) in lines(text) {
-        if line.trim().is_empty() {
-            continue;
-        }
-        normal.push_str(line.trim_end());
+    let mut typed = lines(text).map(|(line, _)| line).filter(|line| !line.trim().is_empty()).peekable();
+    while let Some(line) = typed.next() {
+        // Blanks at the end count if a CONC line goes on with the same text.
+        let continued = typed.peek().and_then(|next| parse_line(next)).is_some_and(|p| p.tag == "CONC");
+        normal.push_str(if continued { line } else { line.trim_end_matches(is_blank) });
         normal.push_str(eol.as_str());
     }
     if normal.is_empty() {
@@ -479,6 +550,9 @@ pub fn parse_edited_record(text: &str, eol: Eol) -> Result<Node, String> {
     let mut previous: Option<u32> = None;
     for (n, (line, _)) in lines(&normal).enumerate() {
         let Some(p) = parse_line(line) else { return Err(format!("Zeile {}: keine gültige GEDCOM-Zeile („{line}“).", n + 1)) };
+        if p.tag.contains('@') {
+            return Err(format!("Zeile {}: Die Kennung ist nicht richtig geschrieben („{line}“).", n + 1));
+        }
         match previous {
             None if p.level != 0 => return Err("Die erste Zeile muss mit Ebene 0 beginnen.".into()),
             Some(_) if p.level == 0 => return Err(format!("Zeile {}: Ebene 0 ist nur in der ersten Zeile erlaubt.", n + 1)),
