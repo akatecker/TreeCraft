@@ -9,6 +9,7 @@
 mod charts;
 mod editor;
 mod geomap;
+mod lebenswelt;
 mod lists;
 mod map;
 mod places;
@@ -45,10 +46,12 @@ pub enum ChartKind {
     Fan,
     /// Where the family lived, played back on the map.
     GeoMap,
+    /// The family as one person knew it at one point of their life.
+    Lebenswelt,
 }
 
 impl ChartKind {
-    pub const ALL: [ChartKind; 5] = [ChartKind::Ancestors, ChartKind::Compact, ChartKind::Descendants, ChartKind::Fan, ChartKind::GeoMap];
+    pub const ALL: [ChartKind; 6] = [ChartKind::Ancestors, ChartKind::Compact, ChartKind::Descendants, ChartKind::Fan, ChartKind::GeoMap, ChartKind::Lebenswelt];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -57,6 +60,7 @@ impl ChartKind {
             ChartKind::Descendants => "Nachkommen",
             ChartKind::Fan => "Fächer",
             ChartKind::GeoMap => "GeoMap",
+            ChartKind::Lebenswelt => "Lebenswelt",
         }
     }
 }
@@ -201,6 +205,8 @@ pub struct Cache {
     pub scene: Option<(String, crate::chart::Scene)>,
     /// What the GeoMap plays back, with the settings it was made for.
     pub journey: Option<(String, crate::geomap::Journey)>,
+    /// The Lebenswelt with the settings it was made for.
+    pub lebenswelt: Option<(String, Result<crate::lebenswelt::View, String>)>,
     pub log: Option<Vec<crate::store::LogEntry>>,
     pub undo: Option<(Option<String>, Option<String>)>,
 }
@@ -227,6 +233,7 @@ pub struct App {
     show_raw: bool,
     chart: charts::ChartState,
     geomap: geomap::GeoMapState,
+    lebenswelt: lebenswelt::LebensweltState,
     print: prints::PrintState,
     ws: workspace::Workspace,
     relation: (Option<String>, Option<String>),
@@ -268,6 +275,7 @@ impl App {
             show_raw: false,
             chart: charts::ChartState::default(),
             geomap: geomap::GeoMapState::default(),
+            lebenswelt: lebenswelt::LebensweltState::default(),
             print: prints::PrintState::default(),
             ws: workspace::Workspace::default(),
             relation: (None, None),
@@ -1293,6 +1301,16 @@ impl App {
                     "compact" => View::Chart(ChartKind::Compact, arg),
                     "engraving" => View::Print(PrintKind::Engraving, arg),
                     "oldmap" => View::Print(PrintKind::OldMap, arg),
+                    "lebenswelt" => View::Chart(ChartKind::Lebenswelt, arg),
+                    // "age:30" and "lwyear:1900" set the point in time of the Lebenswelt.
+                    "age" => {
+                        self.lebenswelt.options.when = crate::lebenswelt::When::Age(arg.parse().unwrap_or(crate::lebenswelt::DEFAULT_AGE));
+                        return;
+                    }
+                    "lwyear" => {
+                        self.lebenswelt.options.when = crate::lebenswelt::When::Year(arg.parse().unwrap_or(1900));
+                        return;
+                    }
                     "geomap" => {
                         self.geomap.all = false;
                         View::Chart(ChartKind::GeoMap, arg)

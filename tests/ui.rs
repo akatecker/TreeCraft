@@ -771,3 +771,70 @@ fn coordinates_are_found_on_the_internet_and_taken_after_a_look() {
     assert!(harness.query_by_label("nichts gefunden").is_some());
     assert_eq!(exported(&harness), gedcom.as_bytes(), "the coordinates are kept beside the tree, the file stays as it was");
 }
+
+#[test]
+fn the_lebenswelt_shows_a_life_at_one_point_in_time() {
+    use treecraft::lebenswelt::When;
+    use treecraft::ui::{ChartKind, View};
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    click(&mut harness, "Personen  ·  33");
+    click(&mut harness, "Baumgartner, Karl");
+    let karl = app(&harness).shown_person().unwrap().to_string();
+    click(&mut harness, "Lebenswelt");
+    assert_eq!(app(&harness).view, View::Chart(ChartKind::Lebenswelt, karl.clone()));
+    assert_eq!(app(&harness).title(), "Lebenswelt – Karl Baumgartner");
+    let shown = |harness: &Ui<'_>| app(harness).lebenswelt_shown().unwrap().clone();
+    // It starts with the person at the age of ten; the fields of the person stand beside it.
+    assert_eq!(shown(&harness).title, "Karl Baumgartner mit 10 Jahren (1860)");
+    assert_eq!(harness.get_by_role_and_label(INPUT, "Vornamen").value().as_deref(), Some("Karl"));
+    assert!(harness.query_by_label_contains("Wir schreiben das Jahr 1860").is_some());
+    // Twenty years on he is married; the narrative, the table and the events follow.
+    click(&mut harness, "+10");
+    click(&mut harness, "+10");
+    let view = shown(&harness);
+    assert_eq!(view.title, "Karl Baumgartner mit 30 Jahren (1880)");
+    assert!(harness.query_by_label_contains("Seit 1876 bin ich mit ").is_some());
+    shot(&mut harness, "68-lebenswelt");
+    click(&mut harness, "Lebenssituation");
+    assert!(harness.query_by_label("Innerer Kreis").is_some() && harness.query_by_label_contains("verheiratet mit Rosalia Nagy seit 1876").is_some());
+    click(&mut harness, "Familie und Zeitgeschehen 1870–1880");
+    assert!(harness.query_by_label("Stichtag: 1880 · Karl 30 Jahre").is_some());
+    assert!(harness.query_by_label("Weltausstellung in Wien").is_some());
+    // The events of the world can be switched off by their kind; those of the family stay.
+    click(&mut harness, "Gesellschaft und Kultur");
+    assert!(harness.query_by_label("Weltausstellung in Wien").is_none());
+    assert!(harness.query_by_label_contains("Geburt von Sohn Friedrich").is_some());
+    shot(&mut harness, "69-lebenswelt-zeitgeschehen");
+    // Without the dead the grandparents become small dots and leave the table.
+    let rows = |harness: &Ui<'_>| shown(harness).table.iter().map(|g| g.rows.len()).sum::<usize>();
+    let before = rows(&harness);
+    click(&mut harness, "Verstorbene");
+    assert_eq!(rows(&harness), before - 5, "the four grandparents and the uncle");
+    click(&mut harness, "Verstorbene");
+    assert_eq!(rows(&harness), before);
+    // The same time as a year instead of an age.
+    click(&mut harness, "Kalenderjahr");
+    assert_eq!(shown(&harness).title, "Karl Baumgartner im Jahr 1880");
+    assert_eq!(shown(&harness).when, When::Year(1880));
+    // A click on the circle of his wife shows her fields; the same year can then be seen
+    // through her eyes.
+    let wife = view.people.iter().find(|p| p.given == "Rosalia").unwrap().clone();
+    let point = app(&harness).chart_point(&wife.xref).expect("the wife has a circle");
+    click_at(&mut harness, point, 1);
+    assert_eq!(app(&harness).shown_person(), Some(wife.xref.as_str()));
+    assert_eq!(harness.get_by_role_and_label(INPUT, "Vornamen").value().as_deref(), Some("Rosalia"));
+    click(&mut harness, "Aus der Sicht von Rosalia");
+    assert_eq!(app(&harness).view, View::Chart(ChartKind::Lebenswelt, wife.xref.clone()));
+    assert_eq!(shown(&harness).title, "Rosalia Nagy im Jahr 1880");
+    assert!(shown(&harness).people.iter().any(|p| p.xref == karl && p.relation == "Ehemann"));
+    // The circle is written like every chart.
+    let dir = std::env::temp_dir().join(format!("treecraft-lw-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("lebenswelt.svg");
+    app(&harness).write_chart(treecraft::ui::ChartFormat::Svg, &path).unwrap();
+    let svg = std::fs::read_to_string(&path).unwrap();
+    assert!(svg.contains("<circle") && svg.contains("Rosalia"));
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(exported(&harness), DEMO_GEDCOM, "looking changes nothing");
+}

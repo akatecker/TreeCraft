@@ -65,7 +65,7 @@ fn hit(scene: &Scene, x: f32, y: f32) -> Option<&str> {
     })
 }
 
-fn zoom_buttons(state: &mut ChartState, ui: &mut egui::Ui) {
+pub(super) fn zoom_buttons(state: &mut ChartState, ui: &mut egui::Ui) {
     if ui.button("−").on_hover_text("Verkleinern").clicked() {
         state.zoom = (state.zoom / 1.25).max(0.02);
     }
@@ -78,7 +78,7 @@ fn zoom_buttons(state: &mut ChartState, ui: &mut egui::Ui) {
     }
 }
 
-fn export_buttons(state: &mut ChartState, actions: &mut Vec<Action>, ui: &mut egui::Ui) {
+pub(super) fn export_buttons(state: &mut ChartState, actions: &mut Vec<Action>, ui: &mut egui::Ui) {
     ui.separator();
     let name = |i: usize| if i == 0 { "Originalgröße".to_string() } else { chart::PAPER[i - 1].0.to_string() };
     egui::ComboBox::from_id_salt("paper").selected_text(name(state.paper)).width(110.0).show_ui(ui, |ui| {
@@ -305,6 +305,7 @@ impl App {
         }
         self.with_details(ui, |app, ui| match kind {
             ChartKind::GeoMap => app.geomap_sheet(ui, xref),
+            ChartKind::Lebenswelt => app.lebenswelt_sheet(ui, xref),
             _ => app.chart_sheet(ui, kind, xref),
         });
     }
@@ -327,7 +328,7 @@ impl App {
                 ChartKind::Ancestors => Some((&mut self.chart.ancestors, 12)),
                 ChartKind::Descendants => Some((&mut self.chart.descendants, 12)),
                 ChartKind::Fan => Some((&mut self.chart.fan, if self.chart.time { 10 } else { 9 })),
-                ChartKind::Compact | ChartKind::GeoMap => None,
+                ChartKind::Compact | ChartKind::GeoMap | ChartKind::Lebenswelt => None,
             };
             match generations {
                 Some((value, max)) => {
@@ -357,7 +358,7 @@ impl App {
             ChartKind::Ancestors => self.chart.ancestors,
             ChartKind::Descendants => self.chart.descendants,
             ChartKind::Fan => self.chart.fan,
-            ChartKind::Compact | ChartKind::GeoMap => 5,
+            ChartKind::Compact | ChartKind::GeoMap | ChartKind::Lebenswelt => 5,
         };
         let key = format!("{kind:?}|{xref}|{generations}|{}|{}|{}", self.chart.spread, self.chart.time, self.chart.rings);
         if self.cache.scene.as_ref().is_none_or(|s| s.0 != key) {
@@ -366,7 +367,7 @@ impl App {
                 ChartKind::Descendants => chart::descendants(tree, xref, generations),
                 ChartKind::Fan if self.chart.time => chart::time_fan(tree, xref, generations, self.chart.spread, self.chart.rings),
                 ChartKind::Fan => chart::fan(tree, xref, generations, self.chart.spread),
-                ChartKind::Compact | ChartKind::GeoMap => chart::compact(tree, xref),
+                ChartKind::Compact | ChartKind::GeoMap | ChartKind::Lebenswelt => chart::compact(tree, xref),
             };
             self.cache.scene = Some((key.clone(), scene));
         }
