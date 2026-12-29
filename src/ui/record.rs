@@ -44,6 +44,8 @@ pub fn is_image(path: &std::path::Path) -> bool {
     matches!(path.extension().and_then(|e| e.to_str()).map(|e| e.to_lowercase()).as_deref(), Some("jpg" | "jpeg" | "png" | "gif" | "bmp" | "webp" | "tif" | "tiff"))
 }
 
+const ADD_HELP: &str = "Eine neue Person anlegen oder eine vorhandene wählen";
+
 fn image(ui: &mut egui::Ui, path: &std::path::Path, max_height: f32) -> egui::Response {
     ui.add(egui::Image::from_uri(format!("file://{}", path.display())).max_height(max_height).max_width(ui.available_width().min(max_height * 2.0)).corner_radius(4.0))
 }
@@ -210,13 +212,13 @@ fn person_family(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec<A
         if parents.is_empty() {
             ui.weak("Keine Eltern erfasst.");
             ui.horizontal(|ui| {
-                if ui.button("+ Vater").clicked() {
+                if ui.button("+ Vater").on_hover_text(ADD_HELP).clicked() {
                     actions.push(add(Relation::Father, None));
                 }
-                if ui.button("+ Mutter").clicked() {
+                if ui.button("+ Mutter").on_hover_text(ADD_HELP).clicked() {
                     actions.push(add(Relation::Mother, None));
                 }
-                if ui.button("+ Geschwister").clicked() {
+                if ui.button("+ Geschwister").on_hover_text(ADD_HELP).clicked() {
                     actions.push(add(Relation::Sibling, None));
                 }
             });
@@ -229,7 +231,7 @@ fn person_family(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec<A
                 match parent {
                     Some(p) => widgets::person_line(ui, tree, p, actions),
                     None => {
-                        if ui.button(label).clicked() {
+                        if ui.button(label).on_hover_text(ADD_HELP).clicked() {
                             actions.push(add(relation, Some(fam)));
                         }
                     }
@@ -244,7 +246,7 @@ fn person_family(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec<A
                     widgets::person_line(ui, tree, child, actions);
                 }
             }
-            if ui.button("+ Geschwister").clicked() {
+            if ui.button("+ Geschwister").on_hover_text(ADD_HELP).clicked() {
                 actions.push(add(Relation::Sibling, Some(fam)));
             }
         }
@@ -278,7 +280,7 @@ fn person_family(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec<A
                     }
                 });
             }
-            if ui.button("+ Kind").clicked() {
+            if ui.button("+ Kind").on_hover_text(ADD_HELP).clicked() {
                 actions.push(add(Relation::Child, Some(fam)));
             }
             ui.separator();
@@ -287,7 +289,7 @@ fn person_family(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec<A
             if ui.button("+ Partner").on_hover_text("Legt eine weitere Familie mit einem neuen Partner an").clicked() {
                 actions.push(add(Relation::Partner, None));
             }
-            if families.is_empty() && ui.button("+ Kind").clicked() {
+            if families.is_empty() && ui.button("+ Kind").on_hover_text(ADD_HELP).clicked() {
                 actions.push(add(Relation::Child, None));
             }
         });
@@ -314,7 +316,7 @@ fn family_members(ui: &mut egui::Ui, tree: &Tree, fam: &str, actions: &mut Vec<A
             });
         }
         if family.husband.is_none() || family.wife.is_none() {
-            if ui.button("+ Partner").clicked() {
+            if ui.button("+ Partner").on_hover_text(ADD_HELP).clicked() {
                 actions.push(Action::PersonDialog(PersonTarget::Family { fam: fam.to_string(), as_child: false }));
             }
         }
@@ -328,7 +330,7 @@ fn family_members(ui: &mut egui::Ui, tree: &Tree, fam: &str, actions: &mut Vec<A
             });
         }
         ui.horizontal(|ui| {
-            if ui.button("+ Kind").clicked() {
+            if ui.button("+ Kind").on_hover_text(ADD_HELP).clicked() {
                 actions.push(Action::PersonDialog(PersonTarget::Family { fam: fam.to_string(), as_child: true }));
             }
             if family.children.len() > 1 && ui.button("Nach Geburt sortieren").on_hover_text("Bringt die Kinder in die Reihenfolge ihrer Geburt. In dieser Reihenfolge stehen sie auch in den Diagrammen.").clicked() {
