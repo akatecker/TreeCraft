@@ -58,6 +58,8 @@ impl App {
         let current = self.tree.as_ref().map(|t| t.info.id);
         let mut rename = None;
         let mut update_chan = self.store.update_chan;
+        let exports_places = self.store.exports_places();
+        let mut export_places = exports_places;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.set_max_width(ui.available_width().min(980.0));
             if self.trees.is_empty() {
@@ -90,7 +92,7 @@ impl App {
                         if current != Some(info.id) && ui.button("Öffnen").on_hover_text("Mit diesem Stammbaum arbeiten").clicked() {
                             actions.push(Action::OpenTree(info.id));
                         }
-                        if ui.button("Exportieren …").on_hover_text("Als GEDCOM-Datei in der Kodierung der importierten Datei. Was nicht geändert wurde, steht Zeichen für Zeichen wieder so in der Datei.").clicked() {
+                        if ui.button("Exportieren …").on_hover_text("Als GEDCOM-Datei in der Kodierung der importierten Datei. Was nicht geändert wurde, steht Zeichen für Zeichen wieder so in der Datei. Dazu kommen die Koordinaten aus der Ortsliste, wenn das in den Einstellungen unten eingeschaltet ist.").clicked() {
                             actions.push(Action::ExportDialog { tree: info.id, utf8: false });
                         }
                         if info.encoding != crate::encoding::Encoding::Utf8 && ui.button("Als UTF-8 exportieren …").on_hover_text("Für Programme, die mit der alten Kodierung nicht zurechtkommen. Der Inhalt ist derselbe.").clicked() {
@@ -117,6 +119,7 @@ impl App {
             ui.add_space(8.0);
             widgets::card(ui, "Einstellungen", |ui| {
                 ui.checkbox(&mut update_chan, "Beim Bearbeiten das Änderungsdatum in den Datensatz schreiben").on_hover_text("Trägt in jeden geänderten Datensatz ein, wann er zuletzt geändert wurde (GEDCOM-Zeile CHAN), wie es auch webtrees tut. Ohne Haken ändert sich nur, was du bearbeitest.");
+                ui.checkbox(&mut export_places, "Beim Exportieren die Koordinaten der Orte mitschreiben").on_hover_text("Schreibt zu jeder Ortsangabe die Koordinaten aus der Ortsliste in die GEDCOM-Datei (MAP, LATI, LONG). Koordinaten, die schon in der Datei stehen, bleiben. Orte, deren Lage nur ungefähr bekannt ist, bekommen keine. Der Stammbaum in TreeCraft ändert sich dadurch nicht.");
             });
             ui.add_space(8.0);
             widgets::card(ui, "Über TreeCraft", |ui| {
@@ -139,6 +142,11 @@ impl App {
         });
         if let Some(dialog) = rename {
             self.dialog = Some(dialog);
+        }
+        if export_places != exports_places {
+            if let Err(e) = self.store.set_setting("export_places", if export_places { "1" } else { "0" }) {
+                self.error(e.to_string());
+            }
         }
         if update_chan != self.store.update_chan {
             self.store.update_chan = update_chan;
@@ -177,14 +185,19 @@ impl App {
     }
 
     pub(super) fn export(&mut self, tree: i64, utf8: bool, path: &Path) {
-        let result = self.store.export(tree, utf8).map_err(|e| e.to_string()).and_then(|exported| {
+        let result = self.store.export_with_places(tree, utf8).map_err(|e| e.to_string()).and_then(|exported| {
             write_file(path, &exported.bytes)?;
             Ok(exported)
         });
         match result {
             Ok(exported) => {
                 let note = exported.note.map(|n| format!(" {n}")).unwrap_or_default();
-                self.info(format!("Exportiert nach {} ({} Bytes, {}).{note}", path.display(), exported.bytes.len(), exported.encoding.name()));
+                let coords = match exported.coords {
+                    0 => String::new(),
+                    1 => " Mit Koordinaten bei 1 Ortsangabe.".to_string(),
+                    n => format!(" Mit Koordinaten bei {n} Ortsangaben."),
+                };
+                self.info(format!("Exportiert nach {} ({} Bytes, {}).{coords}{note}", path.display(), exported.bytes.len(), exported.encoding.name()));
             }
             Err(e) => self.error(e),
         }

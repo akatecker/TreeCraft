@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::gedcom::Node;
+use crate::gedcom::{Eol, Node, parse_record, write_record};
 use crate::model::{Tree, fold};
 use crate::store::Location;
 
@@ -165,6 +165,76 @@ impl Locations {
 /// Coordinates of a place: from the GEDCOM data first, then from the table.
 pub fn coords_of(place: &Place, locations: &Locations) -> Option<((f64, f64), bool)> {
     place.own_coords.map(|c| (c, true)).or_else(|| locations.lookup(&place.path))
+}
+
+/// Writes the coordinates of the table into the records of an exported file, as GEDCOM has
+/// them: `PLAC` / `MAP` / `LATI` and `LONG`. Only coordinates of exactly this place are
+/// written, and a place that has a `MAP` keeps it.
+pub struct MapWriter<'a> {
+    locations: &'a Locations,
+    eol: Eol,
+    /// Coordinates by the place as written.
+    known: HashMap<String, Option<(f64, f64)>>,
+    /// How many places got coordinates.
+    pub written: usize,
+}
+
+impl<'a> MapWriter<'a> {
+    pub fn new(locations: &'a Locations, eol: Eol) -> MapWriter<'a> {
+        MapWriter { locations, eol, known: HashMap::new(), written: 0 }
+    }
+
+    /// The text of a record with coordinates; every other line stays as it is.
+    pub fn record(&mut self, text: String) -> String {
+        if self.locations.is_empty() || !text.as_bytes().windows(4).any(|w| w.eq_ignore_ascii_case(b"PLAC")) {
+            return text;
+        }
+        let mut node = parse_record(&text);
+        if !matches!(node.tag.as_str(), "INDI" | "FAM") {
+            return text;
+        }
+        let before = self.written;
+        self.below(&mut node);
+        if self.written == before { text } else { write_record(&node) }
+    }
+
+    fn below(&mut self, node: &mut Node) {
+        // The places of LDS ordinances and of citations have no coordinates in GEDCOM.
+        if matches!(node.tag.as_str(), "BAPL" | "CONL" | "ENDL" | "INIL" | "SLGC" | "SLGS" | "SOUR") {
+            return;
+        }
+        for child in &mut node.children {
+            if child.tag == "PLAC" {
+                self.place(child);
+            } else {
+                self.below(child);
+            }
+        }
+    }
+
+    fn place(&mut self, place: &mut Node) {
+        if place.child("MAP").is_some() {
+            return;
+        }
+        let locations = self.locations;
+        let coords = *self.known.entry(place.text()).or_insert_with_key(|name| {
+            let path = split_place(name);
+            if path.is_empty() { None } else { locations.exact(&path).filter(|c| on_earth(c.0, c.1)) }
+        });
+        let Some((lat, lon)) = coords else { return };
+        let eol = if place.eol == Eol::None { self.eol } else { place.eol };
+        place.fix_eol(eol);
+        // Before the notes, as in the standard, but never between the parts of a wrapped line.
+        let wrapped = place.children.iter().rposition(|c| matches!(c.tag.as_str(), "CONC" | "CONT")).map_or(0, |i| i + 1);
+        let at = place.children.iter().position(|c| c.is_junk() || matches!(c.tag.as_str(), "NOTE" | "SNOTE")).unwrap_or(place.children.len()).max(wrapped);
+        let map = place.add("MAP", "", eol);
+        map.add("LATI", &format_lat(lat), eol);
+        map.add("LONG", &format_lon(lon), eol);
+        if let Some(map) = place.children.pop() {
+            place.children.insert(at, map);
+        }
+        self.written += 1;
+    }
 }
 
 fn csv_fields(line: &str, separator: char) -> Vec<String> {

@@ -337,7 +337,7 @@ impl App {
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     ui.label(RichText::new(&place.full).font(style::semibold(16.0)));
                     ui.add_space(6.0);
-                    widgets::card_with_help(ui, "Koordinaten", "Die Lage des Ortes in Grad. Sie gilt für alle Stammbäume und steht nicht in der GEDCOM-Datei, so wie die Ortsliste in webtrees.\n\nAus einem Kartenprogramm lassen sich beide Zahlen auf einmal in das Feld Breite einfügen.", |ui| {
+                    widgets::card_with_help(ui, "Koordinaten", "Die Lage des Ortes in Grad. Sie gilt für alle Stammbäume und wird beim Exportieren in die GEDCOM-Datei geschrieben. Steht dort schon eine, gilt die aus der Datei.\n\nAus einem Kartenprogramm lassen sich beide Zahlen auf einmal in das Feld Breite einfügen.", |ui| {
                         if let Some((lat, lon)) = place.own_coords {
                             ui.label(RichText::new(format!("In der GEDCOM-Datei: {} {}", format_lat(lat), format_lon(lon))).weak());
                         }

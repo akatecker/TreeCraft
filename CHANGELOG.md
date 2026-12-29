@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.4.1 – 2026-12-29
+
+- **Koordinaten beim Export:** Zu jeder Ortsangabe kommen die Koordinaten aus der Ortsliste in die
+  GEDCOM-Datei (`MAP`, `LATI`, `LONG`; so liest sie auch webtrees). Vorhandene bleiben, nur
+  ungefähr bekannte Orte bekommen keine. Abschaltbar unter „Stammbäume → Einstellungen".
+
 ## 0.4.0 – 2026-12-29
 
 Quellen, Steuerung durch eine KI, gründliche Prüfung.

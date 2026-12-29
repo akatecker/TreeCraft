@@ -556,10 +556,10 @@ fn list() -> Vec<Tool> {
         "export_file",
         "Stammbaum als Datei sichern",
         Change,
-        "Schreibt den Stammbaum als GEDCOM-Datei auf diesen Rechner. Was nie geändert wurde, steht Zeichen für Zeichen so in der Datei wie beim Import.",
+        "Schreibt den Stammbaum als GEDCOM-Datei auf diesen Rechner. Was nie geändert wurde, steht Zeichen für Zeichen so in der Datei wie beim Import. Dazu kommen die Koordinaten aus der Ortsliste (PLAC/MAP), wenn der Nutzer das nicht abgeschaltet hat.",
         &[("path", text("Vollständiger Pfad mit Endung .ged; ~/ steht für den Benutzerordner.")), ("utf8", flag("Immer UTF-8 schreiben statt der Kodierung der importierten Datei.")), ("overwrite", flag("Eine vorhandene Datei ersetzen."))],
         &["path"],
-        "path:string bytes:integer encoding:string note:string|null",
+        "path:string bytes:integer encoding:string places_with_coordinates:integer note:string|null",
         Tree(write::export_file),
     );
     t.add(

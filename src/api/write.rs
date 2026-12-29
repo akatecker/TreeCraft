@@ -984,7 +984,7 @@ pub fn export_file(cx: &mut Cx<'_>, args: &Args) -> Result<Value> {
     if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("ged")) {
         return Err(ApiError::arguments("Der Dateiname muss auf .ged enden."));
     }
-    let exported = cx.store.export(cx.tree.info.id, args.flag("utf8"))?;
+    let exported = cx.store.export_with_places(cx.tree.info.id, args.flag("utf8"))?;
     let mut options = std::fs::OpenOptions::new();
     options.write(true);
     if args.flag("overwrite") { options.create(true).truncate(true) } else { options.create_new(true) };
@@ -996,7 +996,7 @@ pub fn export_file(cx: &mut Cx<'_>, args: &Args) -> Result<Value> {
         }
     })?;
     file.write_all(&exported.bytes).map_err(|e| file_error(&path, e))?;
-    Ok(json!({ "path": path.to_string_lossy(), "bytes": exported.bytes.len(), "encoding": exported.encoding.name(), "note": exported.note }))
+    Ok(json!({ "path": path.to_string_lossy(), "bytes": exported.bytes.len(), "encoding": exported.encoding.name(), "places_with_coordinates": exported.coords, "note": exported.note }))
 }
 
 /// Larger files are not GEDCOM.

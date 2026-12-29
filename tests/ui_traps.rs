@@ -696,3 +696,24 @@ fn a_large_tree_stays_fluid() {
     h.event(egui::Event::Text("lindwurm berta".into()));
     timed(&mut h, "Auswahl, getippt", None);
 }
+
+#[test]
+fn an_export_brings_the_coordinates_unless_that_is_switched_off() {
+    const BOX: &str = "Beim Exportieren die Koordinaten der Orte mitschreiben";
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let text = "0 HEAD\n0 @I1@ INDI\n1 NAME A /B/\n1 BIRT\n2 PLAC Linz\n0 TRLR\n";
+    let id = store.import("a", "A", text.as_bytes(), "").unwrap().tree_id;
+    store.set_location(&["Linz".to_string()], Some((48.3, 14.3))).unwrap();
+    let mut h = harness_with(store);
+    act(&mut h, Action::Go(View::Trees));
+    shot(&mut h, "84-koordinaten-export");
+    let path = dir.path().join("a.ged");
+    act(&mut h, Action::Export { tree: id, utf8: false, path: path.clone() });
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text.replace("Linz\n", "Linz\n3 MAP\n4 LATI N48.3\n4 LONG E14.3\n"));
+    assert!(app(&h).status_text().unwrap().contains("Mit Koordinaten bei 1 Ortsangabe."), "{:?}", app(&h).status_text());
+    assert_eq!(export_text(&h), text, "the tree itself stays without them");
+    click(&mut h, BOX);
+    act(&mut h, Action::Export { tree: id, utf8: false, path: path.clone() });
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+}

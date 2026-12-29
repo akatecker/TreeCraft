@@ -89,6 +89,8 @@ pub struct Exported {
     pub encoding: Encoding,
     /// Set if the file could not be written in the encoding it was imported in.
     pub note: Option<String>,
+    /// How many places got coordinates from the table of locations.
+    pub coords: usize,
 }
 
 pub struct ImportReport {
@@ -562,6 +564,10 @@ impl Store {
 
     /// The whole tree as GEDCOM text (records in file order).
     pub fn gedcom_text(&self, tree_id: i64) -> Result<String> {
+        self.gedcom_text_with(tree_id, |record| record)
+    }
+
+    fn gedcom_text_with(&self, tree_id: i64, mut change: impl FnMut(String) -> String) -> Result<String> {
         let info = self.tree_info(tree_id)?;
         let mut stmt = self.conn.prepare("SELECT gedcom FROM record WHERE tree_id = ?1 ORDER BY seq, id")?;
         let rows = stmt.query_map([tree_id], |r| r.get::<_, String>(0))?;
@@ -571,19 +577,39 @@ impl Store {
             if !text.is_empty() && !text.ends_with('\n') && !text.ends_with('\r') {
                 text.push_str(info.eol.as_str());
             }
-            text.push_str(&row?);
+            text.push_str(&change(row?));
         }
         Ok(text)
     }
 
-    /// Exports a tree. `force_utf8` writes UTF-8 whatever the imported file used.
+    /// Exports a tree exactly as it is. `force_utf8` writes UTF-8 whatever the imported file used.
     pub fn export(&self, tree_id: i64, force_utf8: bool) -> Result<Exported> {
+        self.encode_export(tree_id, self.gedcom_text(tree_id)?, force_utf8)
+    }
+
+    /// Whether files for other programs get the coordinates of the table of locations.
+    pub fn exports_places(&self) -> bool {
+        self.setting("export_places").as_deref() != Some("0")
+    }
+
+    /// Exports a tree for the user: with the coordinates of the table of locations, unless
+    /// that is switched off. The tree itself stays without them.
+    pub fn export_with_places(&self, tree_id: i64, force_utf8: bool) -> Result<Exported> {
+        if !self.exports_places() {
+            return self.export(tree_id, force_utf8);
+        }
+        let locations = crate::places::Locations::new(&self.locations()?);
+        let mut writer = crate::places::MapWriter::new(&locations, self.tree_info(tree_id)?.eol);
+        let text = self.gedcom_text_with(tree_id, |record| writer.record(record))?;
+        Ok(Exported { coords: writer.written, ..self.encode_export(tree_id, text, force_utf8)? })
+    }
+
+    fn encode_export(&self, tree_id: i64, text: String, force_utf8: bool) -> Result<Exported> {
         let info = self.tree_info(tree_id)?;
-        let text = self.gedcom_text(tree_id)?;
         let wanted = if force_utf8 || !info.encoding.is_exact() { Encoding::Utf8 } else { info.encoding };
         if wanted == info.encoding {
             if let Some(bytes) = encoding::encode(&text, wanted, info.bom) {
-                return Ok(Exported { bytes, encoding: wanted, note: None });
+                return Ok(Exported { bytes, encoding: wanted, note: None, coords: 0 });
             }
         }
         // Another encoding than the header says: correct the header in the exported file.
@@ -596,7 +622,7 @@ impl Store {
             Some(format!("{} kann nur gelesen werden. Die Datei wurde als UTF-8 geschrieben.", info.encoding.name()))
         };
         let bom = info.bom && info.encoding == Encoding::Utf8;
-        Ok(Exported { bytes: encoding::encode(&text, Encoding::Utf8, bom).unwrap_or_default(), encoding: Encoding::Utf8, note })
+        Ok(Exported { bytes: encoding::encode(&text, Encoding::Utf8, bom).unwrap_or_default(), encoding: Encoding::Utf8, note, coords: 0 })
     }
 
     // ----- changes -----

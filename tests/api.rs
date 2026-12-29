@@ -806,3 +806,13 @@ fn the_manual_names_every_tool() {
         assert!(manual.contains(&format!("| `{}` |", tool.name)), "{} is missing in docs/API.md", tool.name);
     }
 }
+
+#[test]
+fn an_exported_file_brings_the_coordinates() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("x.ged").to_string_lossy().into_owned();
+    let mut api = api_with(b"0 HEAD\n0 @I1@ INDI\n1 BIRT\n2 PLAC Linz\n0 TRLR\n");
+    api.store().set_location(&["Linz".to_string()], Some((48.3, 14.3))).unwrap();
+    assert_eq!(ok(&mut api, "export_file", json!({ "path": path }))["places_with_coordinates"], 1);
+    assert!(std::fs::read_to_string(&path).unwrap().contains("2 PLAC Linz\n3 MAP\n4 LATI N48.3\n4 LONG E14.3\n"));
+}

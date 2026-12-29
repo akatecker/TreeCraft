@@ -4,7 +4,7 @@ Familienforschung am eigenen Rechner: Stammbäume ansehen, bearbeiten und auswer
 ohne Server, ohne Anmeldung, ohne Internet. TreeCraft liest und schreibt GEDCOM-Dateien
 und übernimmt die wesentlichen Funktionen von [webtrees](https://webtrees.net).
 
-Version 0.4.0 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-or-later
+Version 0.4.1 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-or-later
 
 ## Was es kann
 
@@ -13,6 +13,8 @@ Version 0.4.0 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-o
   Kennzeichen (`_XYZ`), Kennungen, Reihenfolge, lange Texte (CONC/CONT), Umlaute, Zeilenenden
   und BOM bleiben erhalten. Wird ein Datensatz bearbeitet, ändern sich nur seine geänderten
   Zeilen (und, wenn eingeschaltet, sein Änderungsdatum).
+  Dazu kommen beim Export die Koordinaten aus der Ortsliste, falls dort welche stehen
+  (abschaltbar).
 - **Mehrere Stammbäume** nebeneinander.
 - **Eingabe im Stammbaum:** Der Baum um eine Person (Ahnen, Geschwister, Partner, Kinder)
   steht neben ihren Angaben. Ein Klick auf ein leeres Kästchen („+ Vater", „+ Kind" …) legt
@@ -138,6 +140,8 @@ cargo test
   nach einer Änderung an einer Stelle bleibt der Rest unverändert; Rückgängig stellt die Datei
   wieder her. Liegen die echten Sicherungsdateien an ihrem Ort, werden auch sie geprüft –
   sonst wird dieser Teil übersprungen. Echte Daten stehen nie im Repository.
+- `tests/coordinates.rs`: Koordinaten im Export; außer ihren Zeilen ändert sich nichts, auch bei
+  den echten Dateien (gerechnet mit erfundenen Koordinaten).
 - `tests/ui.rs`: bedient das Fenster ohne Bildschirm (Klicks, Tippen): laden, bearbeiten,
   sichern, rückgängig, Kind anlegen, GEDCOM-Text, löschen, zusammenführen, alle Ansichten,
   Diagramme als PDF/PNG/SVG; im Stammbaum: Vater über das leere Kästchen anlegen, Ort aus
@@ -211,10 +215,12 @@ Die Schritte stehen am Anfang von `src/ui/script.rs`.
   dem Jahr eingeordnet (Sortierung, Jahrestage, Alter).
 - **Karte ohne Internet** zeigt nur Gradnetz und Orte (auch in der GeoMap). Orte ohne
   Koordinaten erscheinen auf keiner Karte.
-- **Koordinaten** stehen in der Ortsliste neben den Stammbäumen (wie in webtrees) und werden
-  nicht in die GEDCOM-Datei geschrieben. GEDCOM kennt dafür zwar `PLAC`/`MAP`/`LATI`/`LONG`
-  (seit 5.5.1) – TreeCraft liest sie –, webtrees schreibt sie aber nicht in seine Exporte.
-  Die Sicherungen aus webtrees enthalten deshalb keine Koordinaten: Ortsliste aus webtrees
+- **Koordinaten** stehen in der Ortsliste neben den Stammbäumen (wie in webtrees). Beim Export
+  kommen sie zu jeder Ortsangabe in die Datei (`PLAC`/`MAP`/`LATI`/`LONG`, seit GEDCOM 5.5.1),
+  abschaltbar unter „Stammbäume → Einstellungen". Geschrieben wird nur die Lage genau dieses
+  Ortes, nie die des übergeordneten. Steht in der Datei schon eine, gilt sie: Eine Berichtigung
+  in der Ortsliste ändert sie weder auf den Karten noch im Export; dann die Zeilen unter „Alle
+  Angaben" ändern. webtrees liest die Zeilen, schreibt aber selbst keine in seine Exporte. Die Sicherungen aus webtrees enthalten deshalb keine Koordinaten: Ortsliste aus webtrees
   als CSV einlesen oder im Internet suchen.
 - **Koordinatensuche:** Alte Namen von Ländern und Regionen kennt der Dienst oft nicht; dann
   wird mit Ort und Staat, zuletzt mit dem Ort allein gesucht, und der Treffer ist mit

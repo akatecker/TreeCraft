@@ -138,7 +138,7 @@ Gibt es mehrere Stammbäume, braucht jeder Aufruf `tree` (den Namen aus `list_tr
 | `replace_record` | ganzen Text eines Datensatzes ersetzen, wird vorher geprüft |
 | `create_record` | Datensatz aus GEDCOM-Text anlegen |
 | `export_text` | ganzer Stammbaum als Text (nur kleine Stammbäume) |
-| `export_file` | Stammbaum als `.ged`-Datei schreiben |
+| `export_file` | Stammbaum als `.ged`-Datei schreiben, mit den Koordinaten der Ortsliste (wenn eingeschaltet) |
 | `import_gedcom` | Datei oder Text als neuen Stammbaum einlesen |
 | `create_tree` | leeren Stammbaum anlegen |
 
