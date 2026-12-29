@@ -29,7 +29,7 @@ mod system {
 
 #[cfg(windows)]
 mod system {
-    use std::ptr::{null, null_mut};
+    use std::ptr::null;
 
     use windows_sys::Win32::Foundation::GlobalFree;
     use windows_sys::Win32::Graphics::Gdi::{BI_RGB, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteDC, GDI_ERROR, GetDeviceCaps, HDC, HORZRES, LOGPIXELSX, LOGPIXELSY, SRCCOPY, StretchDIBits, VERTRES};
@@ -142,6 +142,7 @@ mod system {
     #[cfg(test)]
     mod tests {
         use super::*;
+        use std::ptr::null_mut;
         use windows_sys::Win32::Graphics::Gdi::CreateDCW;
 
         /// Prints into a file with the printer that Windows brings along.
