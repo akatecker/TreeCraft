@@ -293,8 +293,17 @@ pub fn place_field(ui: &mut egui::Ui, id: egui::Id, name: &str, value: &mut Stri
 
 /// A link to a record with its title.
 pub fn record_link(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec<Action>) -> egui::Response {
-    let title = shorten(&tree.title(xref), 70);
-    let response = ui.link(title).on_hover_text(format!("{} {xref}", tree.get(xref).map(|r| r.rtype.label()).unwrap_or("Fehlender Datensatz")));
+    short_link(ui, tree, xref, 70, actions)
+}
+
+/// The same with at most `max` letters of the title; the rest is shown under the mouse.
+pub fn short_link(ui: &mut egui::Ui, tree: &Tree, xref: &str, max: usize, actions: &mut Vec<Action>) -> egui::Response {
+    let full = tree.title(xref);
+    let title = shorten(&full, max);
+    let kind = format!("{} {xref}", tree.get(xref).map(|r| r.rtype.label()).unwrap_or("Fehlender Datensatz"));
+    // What was cut off is shown under the mouse.
+    let hover = if title == full { kind } else { format!("{full}\n{kind}") };
+    let response = ui.link(title).on_hover_text(hover);
     if response.clicked() {
         actions.push(Action::Go(View::Record(xref.to_string())));
     }
@@ -308,8 +317,9 @@ pub fn person_line(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec
         let sex = tree.person(xref).map(|p| p.sex).unwrap_or_default();
         let (rect, _) = ui.allocate_exact_size(egui::vec2(8.0, 14.0), Sense::hover());
         ui.painter().circle_filled(rect.center(), 3.5, style::sex_color(sex, ui.visuals().dark_mode));
-        record_link(ui, tree, xref, actions);
         let span = tree.lifespan(xref);
+        let room = ui.available_width() - span.chars().count() as f32 * 8.0;
+        short_link(ui, tree, xref, (room / 7.5).clamp(20.0, 70.0) as usize, actions);
         if !span.is_empty() {
             ui.label(RichText::new(span).weak());
         }
@@ -322,8 +332,18 @@ pub fn section(ui: &mut egui::Ui, text: &str) {
     ui.add_space(2.0);
 }
 
+/// The text of a table cell: cut off at the edge of the column, in full under the mouse.
+pub fn cell(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Response {
+    ui.add(egui::Label::new(text).truncate())
+}
+
 /// A framed block with a title.
 pub fn card<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    card_with_help(ui, title, "", add)
+}
+
+/// A framed block with a title and what there is to know about it behind a "?".
+pub fn card_with_help<R>(ui: &mut egui::Ui, title: &str, about: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     egui::Frame::group(ui.style())
         .corner_radius(6.0)
         .inner_margin(10.0)
@@ -332,7 +352,12 @@ pub fn card<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui) -
             // Not justified: buttons keep their own width.
             ui.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
                 if !title.is_empty() {
-                    ui.label(RichText::new(title).font(style::semibold(14.0)));
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(title).font(style::semibold(14.0)));
+                        if !about.is_empty() {
+                            help(ui, about);
+                        }
+                    });
                     ui.add_space(4.0);
                 }
                 add(ui)

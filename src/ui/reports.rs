@@ -34,6 +34,9 @@ fn severity_color(severity: Severity) -> egui::Color32 {
     }
 }
 
+/// The list of changes shows this many changed records.
+const LOG_LIMIT: usize = 400;
+
 /// Lines that differ between two texts are marked.
 fn diff_text(ui: &mut egui::Ui, text: &str, other: &str, color: egui::Color32) {
     let other: std::collections::HashSet<&str> = other.lines().collect();
@@ -41,6 +44,31 @@ fn diff_text(ui: &mut egui::Ui, text: &str, other: &str, color: egui::Color32) {
         let rich = RichText::new(line).monospace().size(12.0);
         ui.label(if other.contains(line) { rich } else { rich.color(color).strong() });
     }
+}
+
+/// Numbers with captions, as many side by side as fit: (number, caption, explanation).
+/// Returns which one was clicked.
+fn figures(ui: &mut egui::Ui, figures: &[(String, &str, &str)]) -> Option<usize> {
+    let mut clicked = None;
+    let mut next = 0;
+    while next < figures.len() {
+        ui.horizontal(|ui| {
+            let first = next;
+            while let Some((value, caption, help)) = figures.get(next) {
+                let text = ui.painter().layout_no_wrap(caption.to_string(), egui::TextStyle::Small.resolve(ui.style()), egui::Color32::BLACK).size().x;
+                if next > first && text.max(96.0) + 26.0 > ui.available_width() {
+                    break;
+                }
+                let response = widgets::figure(ui, value, caption).interact(Sense::click());
+                let response = if help.is_empty() { response } else { response.on_hover_text(*help) };
+                if response.clicked() {
+                    clicked = Some(next);
+                }
+                next += 1;
+            }
+        });
+    }
+    clicked
 }
 
 impl App {
@@ -51,20 +79,19 @@ impl App {
             ui.add_space(6.0);
             ui.label("Stammbäume am eigenen Rechner bearbeiten – mit GEDCOM-Import und -Export ohne Verluste.");
             ui.add_space(18.0);
-            if ui.add(egui::Button::new(RichText::new("GEDCOM-Datei importieren …").size(15.0)).min_size(egui::vec2(280.0, 34.0))).clicked() {
+            if ui.add(egui::Button::new(RichText::new("GEDCOM-Datei importieren …").size(15.0)).min_size(egui::vec2(280.0, 34.0))).on_hover_text("Liest einen Stammbaum aus einem anderen Programm oder von webtrees ein").clicked() {
                 self.actions.push(Action::ImportDialog);
             }
             ui.add_space(4.0);
-            if ui.add(egui::Button::new("Beispielbaum laden").min_size(egui::vec2(280.0, 28.0))).on_hover_text("Eine erfundene Familie zum Ausprobieren").clicked() {
+            if ui.add(egui::Button::new("Beispielbaum laden").min_size(egui::vec2(280.0, 28.0))).on_hover_text("Eine erfundene Familie zum Ausprobieren. Du kannst sie später wieder löschen.").clicked() {
                 self.actions.push(Action::LoadDemo);
             }
             ui.add_space(4.0);
-            if ui.add(egui::Button::new("Neuen leeren Stammbaum anlegen").min_size(egui::vec2(280.0, 28.0))).clicked() {
+            if ui.add(egui::Button::new("Neuen leeren Stammbaum anlegen").min_size(egui::vec2(280.0, 28.0))).on_hover_text("Beginnt von vorn, mit der ersten Person").clicked() {
                 self.actions.push(Action::NewTree);
             }
             ui.add_space(18.0);
-            ui.label(RichText::new(format!("Die Daten liegen in {}", self.store.path.display())).small().weak());
-            ui.label(RichText::new("Die importierte Datei wird nur gelesen und nie verändert.").small().weak());
+            ui.label(RichText::new("Die importierte Datei wird nur gelesen und nie verändert.").small().weak()).on_hover_text(format!("TreeCraft legt die Stammbäume in einer eigenen Datenbank ab: {}", self.store.path.display()));
         });
     }
 
@@ -75,40 +102,36 @@ impl App {
             self.cache.findings = Some(crate::checks::check(tree));
         }
         if self.cache.log.is_none() {
-            self.cache.log = Some(self.store.log(tree.info.id, 400).unwrap_or_default());
+            self.cache.log = Some(self.store.log(tree.info.id, LOG_LIMIT).unwrap_or_default());
         }
         let findings = self.cache.findings.as_ref().unwrap();
         let log = self.cache.log.as_ref().unwrap();
         let actions = &mut self.actions;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.label(RichText::new(&tree.info.title).font(style::bold(24.0)));
-            let mut about = vec![format!("Kurzname {}", tree.info.name), format!("Kodierung {}", tree.info.encoding.name())];
             if !tree.info.source_file.is_empty() {
-                about.push(format!("importiert aus {}", std::path::Path::new(&tree.info.source_file).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+                let file = std::path::Path::new(&tree.info.source_file).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                ui.label(RichText::new(format!("importiert aus {file}")).weak()).on_hover_text(&tree.info.source_file);
             }
-            ui.label(RichText::new(about.join("  ·  ")).weak());
             ui.add_space(10.0);
-            ui.horizontal_wrapped(|ui| {
-                for t in [RecordType::Individual, RecordType::Family, RecordType::Source, RecordType::Repository, RecordType::Note, RecordType::Media] {
-                    if widgets::figure(ui, &tree.count(t).to_string(), t.plural()).interact(Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                        actions.push(Action::Go(View::List(t)));
-                    }
-                }
-            });
+            let types = [RecordType::Individual, RecordType::Family, RecordType::Source, RecordType::Repository, RecordType::Note, RecordType::Media];
+            if let Some(i) = figures(ui, &types.map(|t| (tree.count(t).to_string(), t.plural(), "Zur Liste"))) {
+                actions.push(Action::Go(View::List(types[i])));
+            }
             ui.add_space(10.0);
             ui.columns(2, |cols| {
                 let ui = &mut cols[0];
-                widgets::card(ui, "Ausgangsperson", |ui| match &focus {
+                widgets::card_with_help(ui, "Ausgangsperson", "Die zuletzt angesehene Person. Bei ihr beginnen die Diagramme und der Stammbaum.", |ui| match &focus {
                     Some(x) => {
                         widgets::person_line(ui, tree, x, actions);
                         ui.horizontal_wrapped(|ui| {
                             for kind in ChartKind::ALL {
-                                if ui.button(kind.label()).clicked() {
-                                    actions.push(Action::Go(View::Chart(kind, x.clone())));
+                                let view = View::Chart(kind, x.clone());
+                                if ui.button(kind.label()).on_hover_text(super::view_help(&view)).clicked() {
+                                    actions.push(Action::Go(view));
                                 }
                             }
                         });
-                        ui.label(RichText::new("Die zuletzt angesehene Person. Diagramme beginnen bei ihr.").small().weak());
                     }
                     None => {
                         ui.weak("Der Stammbaum enthält noch keine Person.");
@@ -172,7 +195,7 @@ impl App {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 6.0;
                             ui.label(RichText::new(entry.time.get(..16).unwrap_or(&entry.time)).small().weak());
-                            ui.label(widgets::shorten(&entry.label, 54));
+                            widgets::cell(ui, &entry.label);
                         });
                     }
                     if !log.is_empty() && ui.link("Alle Änderungen").clicked() {
@@ -189,24 +212,25 @@ impl App {
         let actions = &mut self.actions;
         let avg = |v: Option<f64>| v.map(|v| format!("{v:.1}").replace('.', ",")).unwrap_or_else(|| "–".into());
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                widgets::figure(ui, &stats.persons.to_string(), "Personen");
-                widgets::figure(ui, &stats.males.to_string(), "männlich");
-                widgets::figure(ui, &stats.females.to_string(), "weiblich");
-                widgets::figure(ui, &stats.living.to_string(), "vermutlich lebend");
-                widgets::figure(ui, &stats.families.to_string(), "Familien");
-                widgets::figure(ui, &stats.events.to_string(), "Ereignisse");
-                widgets::figure(ui, &stats.places.to_string(), "Orte");
-                widgets::figure(ui, &stats.persons_with_source.to_string(), "Personen mit Quelle");
-            });
+            figures(ui, &[
+                (stats.persons.to_string(), "Personen", ""),
+                (stats.males.to_string(), "männlich", ""),
+                (stats.females.to_string(), "weiblich", ""),
+                (stats.living.to_string(), "vermutlich lebend", "Ohne Sterbedatum und nach den übrigen Daten noch nicht zu alt"),
+                (stats.families.to_string(), "Familien", ""),
+                (stats.events.to_string(), "Ereignisse", "Geburten, Taufen, Heiraten, Todesfälle, Begräbnisse und alle anderen eingetragenen Ereignisse"),
+                (stats.places.to_string(), "Orte", ""),
+                (stats.persons_with_source.to_string(), "Personen mit Quelle", "Personen, bei denen wenigstens eine Angabe mit einer Quelle belegt ist"),
+            ]);
             ui.add_space(6.0);
-            ui.horizontal_wrapped(|ui| {
-                widgets::figure(ui, &avg(stats.average_age_male), "Ø Alter Männer");
-                widgets::figure(ui, &avg(stats.average_age_female), "Ø Alter Frauen");
-                widgets::figure(ui, &avg(stats.average_marriage_age_male), "Ø Heiratsalter Männer");
-                widgets::figure(ui, &avg(stats.average_marriage_age_female), "Ø Heiratsalter Frauen");
-                widgets::figure(ui, &avg(stats.average_children), "Ø Kinder je Familie");
-            });
+            const AVERAGE: &str = "Durchschnitt aller, bei denen die nötigen Daten bekannt sind";
+            figures(ui, &[
+                (avg(stats.average_age_male), "Ø Alter Männer", AVERAGE),
+                (avg(stats.average_age_female), "Ø Alter Frauen", AVERAGE),
+                (avg(stats.average_marriage_age_male), "Ø Heiratsalter Männer", AVERAGE),
+                (avg(stats.average_marriage_age_female), "Ø Heiratsalter Frauen", AVERAGE),
+                (avg(stats.average_children), "Ø Kinder je Familie", AVERAGE),
+            ]);
             ui.add_space(4.0);
             for (label, entry) in [("Früheste Geburt", &stats.earliest_birth), ("Späteste Geburt", &stats.latest_birth)] {
                 if let Some((year, xref)) = entry {
@@ -220,7 +244,7 @@ impl App {
             ui.columns(2, |cols| {
                 let ui = &mut cols[0];
                 widgets::card(ui, "Geburten und Todesfälle je Jahrhundert", |ui| {
-                    let rows: Vec<(String, Vec<(f64, egui::Color32)>)> = stats.centuries.iter().map(|(c, b, d)| (format!("{}", c), vec![(*b as f64, widgets::ACCENT), (*d as f64, egui::Color32::from_gray(150))])).collect();
+                    let rows: Vec<(String, Vec<(f64, egui::Color32)>)> = stats.centuries.iter().map(|(c, b, d)| (format!("{c}er"), vec![(*b as f64, widgets::ACCENT), (*d as f64, egui::Color32::from_gray(150))])).collect();
                     widgets::columns(ui, &rows, 130.0);
                     ui.label(RichText::new("grün: Geburten · grau: Todesfälle").small().weak());
                 });
@@ -231,7 +255,7 @@ impl App {
                 });
                 ui.add_space(8.0);
                 widgets::card(ui, "Kinder je Familie", |ui| {
-                    let rows: Vec<(String, f64)> = stats.children.iter().map(|(c, n)| (format!("{c} Kinder"), *n as f64)).collect();
+                    let rows: Vec<(String, f64)> = stats.children.iter().map(|(c, n)| (if *c == 1 { "1 Kind".to_string() } else { format!("{c} Kinder") }, *n as f64)).collect();
                     widgets::bars(ui, &rows, 110.0, widgets::ACCENT);
                 });
                 ui.add_space(8.0);
@@ -275,8 +299,8 @@ impl App {
         let Some(tree) = &self.tree else { return };
         let state = &mut self.calendar;
         let (_, (this_year, this_month, today)) = crate::date::today();
-        ui.horizontal(|ui| {
-            if ui.button("◀").clicked() {
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("◀").on_hover_text("Voriger Monat").clicked() {
                 if state.month == 1 {
                     state.month = 12;
                     state.year -= 1;
@@ -285,7 +309,7 @@ impl App {
                 }
             }
             ui.label(RichText::new(format!("{} {}", MONTHS_DE[(state.month - 1) as usize], state.year)).font(style::semibold(16.0)));
-            if ui.button("▶").clicked() {
+            if ui.button("▶").on_hover_text("Nächster Monat").clicked() {
                 if state.month == 12 {
                     state.month = 1;
                     state.year += 1;
@@ -293,20 +317,25 @@ impl App {
                     state.month += 1;
                 }
             }
-            if ui.button("Heute").clicked() {
+            if ui.button("Heute").on_hover_text("Zurück zum laufenden Monat").clicked() {
                 state.year = this_year;
                 state.month = this_month;
             }
             ui.separator();
-            ui.checkbox(&mut state.living_only, "nur Personen, die noch leben könnten");
+            ui.checkbox(&mut state.living_only, "nur Personen, die noch leben könnten").on_hover_text("Lässt alle weg, die gestorben sind oder es ihrem Alter nach sein müssten");
         });
         ui.add_space(4.0);
         let list = crate::stats::anniversaries(tree, state.month, None, state.year);
+        let all = list.len();
         let list: Vec<_> = list.iter().filter(|a| !state.living_only || a.living).collect();
         let actions = &mut self.actions;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             if list.is_empty() {
-                ui.weak("In diesem Monat gibt es keine Jahrestage mit vollständigem Datum.");
+                ui.weak(match all {
+                    0 => "In diesem Monat gibt es keine Jahrestage. Gezeigt werden Ereignisse, deren Tag bekannt ist.".to_string(),
+                    1 => "In diesem Monat gibt es einen Jahrestag, aber von einer Person, die nicht mehr lebt.".to_string(),
+                    n => format!("In diesem Monat gibt es {n} Jahrestage, aber nur von Personen, die nicht mehr leben."),
+                });
             }
             let mut day = 0;
             for a in list {
@@ -339,13 +368,24 @@ impl App {
         let Some(tree) = &self.tree else { return };
         let findings = self.cache.findings.get_or_insert_with(|| crate::checks::check(tree));
         let state = &mut self.checks;
-        ui.horizontal(|ui| {
+        let mut reset = false;
+        ui.horizontal_wrapped(|ui| {
             for (i, severity) in [Severity::Error, Severity::Warning, Severity::Hint].into_iter().enumerate() {
                 let n = findings.iter().filter(|f| f.severity == severity).count();
-                ui.checkbox(&mut state.show[i], RichText::new(format!("{} ({n})", severity.label())).color(severity_color(severity)));
+                ui.checkbox(&mut state.show[i], RichText::new(format!("{} ({n})", severity.label())).color(severity_color(severity))).on_hover_text(match severity {
+                    Severity::Error => "Was nicht stimmen kann, etwa ein Tod vor der Geburt",
+                    Severity::Warning => "Was sehr unwahrscheinlich ist und nachgesehen werden sollte",
+                    Severity::Hint => "Was fehlt oder ungewöhnlich ist, aber stimmen kann",
+                });
             }
-            ui.add(egui::TextEdit::singleline(&mut state.filter).hint_text("Filtern").desired_width(200.0));
+            ui.add(egui::TextEdit::singleline(&mut state.filter).hint_text("Filtern").desired_width(200.0)).on_hover_text("Zeigt nur Befunde, in denen alle getippten Wörter vorkommen");
+            if state.show != [true; 3] || !state.filter.is_empty() {
+                reset = ui.button("Alles zeigen").on_hover_text("Hebt Filter und ausgeblendete Stufen auf").clicked();
+            }
         });
+        if reset {
+            *state = ChecksState::default();
+        }
         ui.add_space(4.0);
         let words: Vec<String> = fold(&state.filter).split_whitespace().map(str::to_string).collect();
         let shown: Vec<&crate::checks::Finding> = findings
@@ -358,6 +398,10 @@ impl App {
             .collect();
         if findings.is_empty() {
             ui.label(RichText::new("Keine Auffälligkeiten gefunden.").color(style::OK));
+            return;
+        }
+        if shown.is_empty() {
+            ui.weak(format!("{} Befunde sind ausgeblendet.", findings.len()));
             return;
         }
         let actions = &mut self.actions;
@@ -387,13 +431,13 @@ impl App {
                         ui.label(RichText::new(f.severity.label()).color(severity_color(f.severity)));
                     });
                     row.col(|ui| {
-                        ui.label(f.kind);
+                        widgets::cell(ui, f.kind);
                     });
                     row.col(|ui| {
-                        ui.label(format!("{} ({})", tree.title(&f.xref), f.xref));
+                        widgets::cell(ui, format!("{} ({})", tree.title(&f.xref), f.xref));
                     });
                     row.col(|ui| {
-                        ui.label(&f.text).on_hover_text(&f.text);
+                        widgets::cell(ui, &f.text);
                     });
                     if row.response().clicked() && tree.get(&f.xref).is_some() {
                         actions.push(Action::Go(View::Record(f.xref.clone())));
@@ -406,7 +450,10 @@ impl App {
         let Some(tree) = &self.tree else { return };
         let duplicates = self.cache.duplicates.get_or_insert_with(|| crate::checks::duplicates(tree));
         let actions = &mut self.actions;
-        ui.label(RichText::new("Personen mit gleichem Nachnamen und erstem Vornamen, deren Daten sich nicht widersprechen. Beim Zusammenführen übernimmt die behaltene Person alle Angaben und Verknüpfungen der anderen.").weak());
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(if duplicates.len() == 1 { "1 mögliches Paar".to_string() } else { format!("{} mögliche Paare", duplicates.len()) }).weak());
+            widgets::help(ui, "Personen mit gleichem Nachnamen und erstem Vornamen, deren Daten sich nicht widersprechen. Ob es wirklich dieselbe Person ist, entscheidest du: Ein Klick auf den Namen zeigt sie.\n\nBeim Zusammenführen übernimmt die behaltene Person alle Angaben und Verknüpfungen der anderen.");
+        });
         ui.add_space(4.0);
         if duplicates.is_empty() {
             ui.label(RichText::new("Keine möglichen Dubletten gefunden.").color(style::OK));
@@ -418,7 +465,7 @@ impl App {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
-                            ui.set_width(330.0);
+                            ui.set_width((ui.available_width() * 0.55).min(420.0));
                             for x in [&d.a, &d.b] {
                                 ui.horizontal(|ui| {
                                     widgets::person_line(ui, tree, x, actions);
@@ -427,12 +474,10 @@ impl App {
                             }
                         });
                         ui.vertical(|ui| {
-                            ui.set_width(260.0);
-                            ui.label(RichText::new(d.reasons.join(" · ")).weak());
-                            ui.label(RichText::new(format!("Übereinstimmung {}", d.score)).small().weak());
-                        });
+                            ui.label(RichText::new(d.reasons.join(" · ")).weak()).on_hover_text(format!("Was übereinstimmt ({} Punkte). Oben stehen die Paare mit den meisten Punkten.", d.score));
+                            ui.horizontal(|ui| {
                         for (keep, drop) in [(&d.a, &d.b), (&d.b, &d.a)] {
-                            if ui.button(format!("{keep} behalten")).on_hover_text(format!("{drop} geht in {keep} auf")).clicked() {
+                            if ui.button(format!("{keep} behalten")).on_hover_text(format!("Führt beide zusammen: {keep} bleibt und übernimmt alles von {drop}. Vorher wird gefragt.")).clicked() {
                                 actions.push(Action::Confirm {
                                     title: "Personen zusammenführen?".into(),
                                     text: format!("{} ({drop}) geht in {} ({keep}) auf. Das lässt sich mit „Rückgängig“ zurücknehmen.", tree.person_name(drop), tree.person_name(keep)),
@@ -441,6 +486,8 @@ impl App {
                                 });
                             }
                         }
+                            });
+                        });
                     });
                 });
             }
@@ -453,15 +500,13 @@ impl App {
     pub(super) fn changes_view(&mut self, ui: &mut egui::Ui) {
         let Some(tree) = &self.tree else { return };
         if self.cache.log.is_none() {
-            self.cache.log = Some(self.store.log(tree.info.id, 400).unwrap_or_default());
+            self.cache.log = Some(self.store.log(tree.info.id, LOG_LIMIT).unwrap_or_default());
         }
         let log = self.cache.log.as_ref().unwrap();
         if log.is_empty() {
             ui.weak("In diesem Stammbaum wurde seit dem Import noch nichts geändert.");
             return;
         }
-        ui.label(RichText::new("Jeder Schritt lässt sich zurücknehmen (Rückgängig) und wiederholen. Die Liste zeigt die letzten Schritte, der neueste zuerst.").weak());
-        ui.add_space(4.0);
         let mut groups: Vec<(i64, &crate::store::LogEntry, usize)> = Vec::new();
         for entry in log {
             match groups.last_mut() {
@@ -469,8 +514,14 @@ impl App {
                 _ => groups.push((entry.group, entry, 1)),
             }
         }
+        ui.horizontal(|ui| {
+            let n = groups.len();
+            ui.label(RichText::new(if log.len() >= LOG_LIMIT { format!("Die letzten {n} Schritte") } else if n == 1 { "1 Schritt".to_string() } else { format!("{n} Schritte") }).weak());
+            widgets::help(ui, "Der neueste Schritt steht oben. „Rückgängig“ nimmt immer den letzten zurück, dann den davor; einen einzelnen Schritt mittendrin kann es nicht zurücknehmen. Durchgestrichen ist, was zurückgenommen wurde.");
+        });
+        ui.add_space(4.0);
         let selected = &mut self.changes_selected;
-        egui::Panel::left("steps").default_size(380.0).show(ui, |ui| {
+        egui::Panel::left("steps").default_size((ui.available_width() * 0.45).min(380.0)).show(ui, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 ui.with_layout(Layout::top_down_justified(Align::LEFT), |ui| {
                     for (group, entry, n) in &groups {
@@ -478,7 +529,7 @@ impl App {
                         if entry.undone {
                             text = text.weak().strikethrough();
                         }
-                        if ui.add(egui::Button::selectable(*selected == Some(*group), text)).clicked() {
+                        if ui.add(egui::Button::selectable(*selected == Some(*group), text)).on_hover_text(&entry.label).clicked() {
                             *selected = Some(*group);
                         }
                     }

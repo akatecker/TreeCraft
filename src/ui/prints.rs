@@ -56,6 +56,15 @@ pub struct PrintState {
     map_subtitle: String,
 }
 
+impl PrintState {
+    /// Titles typed for one tree have no business on the sheet of another.
+    pub fn forget_tree(&mut self) {
+        for text in [&mut self.title, &mut self.subtitle, &mut self.map_title, &mut self.map_subtitle, &mut self.engraving.title, &mut self.engraving.subtitle, &mut self.oldmap.title, &mut self.oldmap.subtitle] {
+            text.clear();
+        }
+    }
+}
+
 /// The paper size of a drawing in mm, from its `width` and `height`.
 pub fn paper_size(svg: &str) -> Option<(f32, f32)> {
     let head = &svg[..svg.find('>')?];
@@ -130,7 +139,7 @@ impl App {
         }
         ui.horizontal_wrapped(|ui| {
             widgets::person_line(ui, tree, root, &mut self.actions);
-            if ui.button("Person wählen …").clicked() {
+            if ui.button("Person wählen …").on_hover_text("Den Bericht für eine andere Person zeichnen").clicked() {
                 self.actions.push(Action::Pick { rtype: RecordType::Individual, target: PickTarget::ChartRoot });
             }
             ui.separator();
@@ -152,12 +161,16 @@ impl App {
             if ui.button("+").on_hover_text("Vergrößern").clicked() {
                 state.zoom = (state.zoom * 1.25).min(8.0);
             }
-            if ui.button("Einpassen").clicked() {
+            if ui.button("Einpassen").on_hover_text("Zeigt das ganze Blatt. Ziehen verschiebt es, ein Doppelklick vergrößert.").clicked() {
                 state.fit = true;
             }
             ui.separator();
-            for (label, format) in [("PDF …", Format::Pdf), ("PNG …", Format::Png), ("SVG …", Format::Svg)] {
-                if ui.add_enabled(ready, egui::Button::new(label)).clicked() {
+            for (label, format, about) in [
+                ("PDF …", Format::Pdf, "Zum Drucken und Weitergeben, in der gewählten Blattgröße"),
+                ("PNG …", Format::Png, "Als Bild, etwa für ein Textdokument oder eine Nachricht"),
+                ("SVG …", Format::Svg, "Als Zeichnung, die sich in einem Grafikprogramm weiter bearbeiten lässt"),
+            ] {
+                if ui.add_enabled(ready, egui::Button::new(label)).on_hover_text(about).on_disabled_hover_text("Es gibt noch keine Zeichnung.").clicked() {
                     self.actions.push(Action::ExportPrint(kind, format));
                 }
             }
@@ -242,7 +255,7 @@ impl App {
             Format::Png => crate::render::png_from_svg(svg, PNG_SIDE)?,
             Format::Svg => svg.clone().into_bytes(),
         };
-        std::fs::write(path, bytes).map_err(|e| format!("Die Datei konnte nicht geschrieben werden: {e}"))
+        super::trees::write_file(path, &bytes)
     }
 
     /// Whether the picture of the report is on the screen (for tests).
@@ -259,10 +272,18 @@ impl App {
 /// the drawing is not made anew with every letter.
 fn committed_text(ui: &mut egui::Ui, label: &str, draft: &mut String, value: &mut String, hint: &str, width: f32, max_chars: usize) {
     ui.label(label);
-    let response = ui.add(egui::TextEdit::singleline(draft).hint_text(hint).desired_width(width).char_limit(max_chars));
+    let response = ui.add(egui::TextEdit::singleline(draft).hint_text(hint).desired_width(width).char_limit(max_chars)).on_hover_text("Leer gelassen, setzt TreeCraft den Text ein, der grau im Feld steht. Übernommen wird mit Enter oder beim Verlassen des Feldes.");
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));
     if response.lost_focus() && draft.trim() != value.as_str() {
         *value = draft.trim().to_string();
+    }
+}
+
+fn choice_help(name: &str) -> &'static str {
+    match name {
+        "Papierformat" => "Die Größe des Blatts. Für einen Ausdruck auf A4 oder A3 dieselbe Größe wählen, sonst wird die Schrift klein.",
+        "Ausrichtung" => "Das Blatt quer oder hoch",
+        _ => "Der Hintergrund: Pergamentton oder weiß, wenn du auf getöntes Papier druckst",
     }
 }
 
@@ -278,6 +299,7 @@ fn choice<T: Copy + PartialEq>(ui: &mut egui::Ui, id: &str, name: &str, value: &
             }
         })
         .response
+        .on_hover_text(choice_help(name))
         .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, name));
 }
 
@@ -303,7 +325,7 @@ fn engraving_options(ui: &mut egui::Ui, state: &mut PrintState, hints: &(String,
     committed_text(ui, "Untertitel", &mut state.subtitle, &mut options.subtitle, &hints.1, 260.0, k::MAX_SUBTITLE_CHARS);
     let mut year = options.year.unwrap_or(crate::date::today().1.0);
     ui.label("Jahr im Stein").on_hover_text("Die Jahreszahl, die in den Feldstein am Fuß des Baums gemeißelt ist.");
-    if ui.add(egui::DragValue::new(&mut year).range(1000..=2999)).changed() {
+    if ui.add(egui::DragValue::new(&mut year).range(1000..=2999)).on_hover_text("Ziehen oder anklicken und tippen").changed() {
         options.year = Some(year);
     }
 }

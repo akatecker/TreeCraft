@@ -98,5 +98,6 @@ pub fn sex_color(sex: crate::model::Sex, dark: bool) -> Color32 {
 }
 
 pub const ERROR: Color32 = Color32::from_rgb(200, 50, 40);
-pub const WARNING: Color32 = Color32::from_rgb(200, 130, 0);
+/// Dark enough for text on white, light enough for text on black.
+pub const WARNING: Color32 = Color32::from_rgb(180, 109, 0);
 pub const OK: Color32 = Color32::from_rgb(40, 150, 70);

@@ -60,6 +60,49 @@ fn seconds(n: usize) -> String {
     }
 }
 
+/// Degrees the way people write and paste them: "N48.30639", "48,3°", "O 14.5", "48° 18' 23\" N".
+/// The letter must suit the field, the number the globe.
+fn typed_degrees(text: &str, latitude: bool) -> Option<f64> {
+    let text = text.trim().to_uppercase();
+    let letters: String = text.chars().filter(|c| c.is_alphabetic()).collect();
+    let negative = match (letters.as_str(), latitude) {
+        ("", _) => false,
+        ("N", true) | ("E" | "O", false) => false,
+        ("S", true) | ("W", false) => true,
+        _ => return None,
+    };
+    let rest = text.trim_matches(|c: char| c.is_alphabetic() || c.is_whitespace());
+    let value = if rest.contains(['°', '\'', '′', '’']) {
+        // Degrees, minutes, seconds.
+        let parts: Vec<f64> = rest.split(['°', '\'', '′', '’', '"', '″', '”', ' ']).filter(|p| !p.is_empty()).map(|p| parse_degrees(p)).collect::<Option<_>>()?;
+        let (first, small) = parts.split_first()?;
+        if small.len() > 2 || small.iter().any(|p| !(0.0..60.0).contains(p)) {
+            return None;
+        }
+        let size = first.abs() + small.iter().zip([60.0, 3600.0]).map(|(p, d)| p / d).sum::<f64>();
+        if *first < 0.0 { -size } else { size }
+    } else {
+        parse_degrees(rest)?
+    };
+    let value = if negative { -value } else { value };
+    (value.abs() <= if latitude { 90.0 } else { 180.0 }).then_some(value)
+}
+
+/// Latitude and longitude pasted together, as map programs give them: "48.30639, 14.28611".
+fn split_pair(text: &str) -> Option<(String, String)> {
+    let cuts = text.char_indices().filter(|(_, c)| matches!(c, ',' | ';' | ' ' | '\t' | '/')).map(|(i, c)| (i, c.len_utf8()));
+    // "48,3 14,2": the comma may belong to the number, so a cut elsewhere is tried first.
+    let mut cuts: Vec<(usize, usize)> = cuts.collect();
+    cuts.sort_by_key(|(i, _)| text[*i..].starts_with(','));
+    cuts.into_iter().find_map(|(i, len)| {
+        let clean = |t: &str| t.trim_matches(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | '/')).to_string();
+        let (a, b) = (clean(&text[..i]), clean(&text[i + len..]));
+        // "48,3" is one number and not two.
+        let whole = |t: &str| t.chars().all(|c| c.is_ascii_digit());
+        (!(whole(&a) && whole(&b)) && typed_degrees(&a, true).is_some() && typed_degrees(&b, false).is_some()).then_some((a, b))
+    })
+}
+
 #[derive(Default)]
 pub struct PlacesState {
     pub filter: String,
@@ -69,7 +112,39 @@ pub struct PlacesState {
     fields_for: Option<String>,
     lat: String,
     lon: String,
+    /// The fields as they were filled.
+    saved: (String, String),
+    /// What was typed for a place and not saved before another one was looked at.
+    drafts: HashMap<String, (String, String)>,
     pub geocode: GeocodeState,
+}
+
+impl PlacesState {
+    /// Ends a search that is still running.
+    pub fn stop(&self) {
+        if let Some(job) = &self.geocode.job {
+            job.stop.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Fills the coordinate fields for this place. What was typed for the last one is kept;
+    /// its name is returned then.
+    fn fill_fields(&mut self, place: &str, saved: (String, String)) -> Option<String> {
+        let mut left = None;
+        if self.fields_for.as_deref() != Some(place) {
+            if let Some(old) = self.fields_for.take().filter(|_| (&self.lat, &self.lon) != (&self.saved.0, &self.saved.1)) {
+                self.drafts.insert(old.clone(), (std::mem::take(&mut self.lat), std::mem::take(&mut self.lon)));
+                left = Some(old);
+            }
+            (self.lat, self.lon) = self.drafts.remove(place).unwrap_or_else(|| saved.clone());
+            self.fields_for = Some(place.to_string());
+            self.saved = saved;
+        } else if self.saved != saved {
+            (self.lat, self.lon) = saved.clone();
+            self.saved = saved;
+        }
+        left
+    }
 }
 
 impl App {
@@ -179,18 +254,10 @@ impl App {
         let words: Vec<String> = fold(&state.filter).split_whitespace().map(str::to_string).collect();
         let shown: Vec<&Place> = places.iter().filter(|p| words.iter().all(|w| fold(&p.full).contains(w.as_str()))).filter(|p| !state.only_missing || coords_of(p, locations).is_none()).collect();
         let with = places.iter().filter(|p| coords_of(p, locations).is_some_and(|c| c.1)).count();
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.add(egui::TextEdit::singleline(&mut state.filter).hint_text("Orte filtern").desired_width(220.0));
-            ui.checkbox(&mut state.only_missing, "nur ohne Koordinaten");
-            ui.label(RichText::new(format!("{} von {} Orten · {with} mit eigenen Koordinaten", shown.len(), places.len())).weak());
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button("Ortsliste exportieren …").clicked() {
-                    actions.push(Action::ExportPlacesDialog);
-                }
-                if ui.button("Ortsliste importieren …").on_hover_text("CSV-Datei im Format von webtrees (Level;Place0;…;Longitude;Latitude)").clicked() {
-                    actions.push(Action::ImportPlacesDialog);
-                }
-            });
+            ui.checkbox(&mut state.only_missing, "nur ohne Koordinaten").on_hover_text("Blendet alle Orte aus, deren Lage bekannt ist");
+            ui.label(RichText::new(format!("{} von {} Orten · {with} mit eigenen Koordinaten", shown.len(), places.len())).weak()).on_hover_text("Orte ohne eigene Koordinaten liegen auf der Karte höchstens ungefähr: dort, wo der übergeordnete Ort liegt (mit ≈ gezeigt).");
         });
         // The search on the internet: for everything in the list that has no coordinates of
         // its own.
@@ -200,6 +267,8 @@ impl App {
             let button = ui.add_enabled(idle && !missing.is_empty(), egui::Button::new("Koordinaten im Internet suchen …"));
             let button = button.on_hover_text("Sucht die Orte der Liste, die keine eigenen Koordinaten haben, bei einem Ortssuchdienst. Gesendet werden nur die Ortsnamen.").on_disabled_hover_text(if server.is_empty() {
                 "Der Suchdienst ist abgeschaltet (kein Dienst eingetragen)."
+            } else if shown.is_empty() {
+                "In der Liste steht kein Ort."
             } else if missing.is_empty() {
                 "Alle Orte der Liste haben Koordinaten."
             } else {
@@ -214,7 +283,7 @@ impl App {
                 actions.push(Action::Confirm {
                     title: "Koordinaten im Internet suchen".into(),
                     text: format!(
-                        "Für {} ohne eigene Koordinaten {} an {} gesendet – nur die Namen der Orte, keine Personen und keine Daten.\n\nEs läuft eine Anfrage nach der anderen, höchstens eine je Sekunde ({}). Antworten werden gemerkt und nicht noch einmal abgefragt. Die Treffer sind Vorschläge: Übernommen wird erst, was Sie bestätigen.{own}",
+                        "Für {} ohne eigene Koordinaten {} an {} gesendet – nur die Namen der Orte, keine Personen und keine Daten.\n\nEs läuft eine Anfrage nach der anderen, höchstens eine je Sekunde ({}). Antworten werden gemerkt und nicht noch einmal abgefragt. Die Treffer sind Vorschläge: Übernommen wird erst, was du bestätigst.{own}",
                         if missing.len() == 1 { "1 Ort".to_string() } else { format!("{} Orte", missing.len()) },
                         if missing.len() == 1 { "wird der Ortsname" } else { "werden die Ortsnamen" },
                         host(&server),
@@ -226,10 +295,13 @@ impl App {
             }
             ui.menu_button("Suchdienst", |ui| {
                 ui.set_width(380.0);
-                ui.label("Adresse des Ortssuchdienstes (Nominatim). Leer: abgeschaltet.");
+                ui.horizontal(|ui| {
+                    ui.label("Adresse des Ortssuchdienstes");
+                    widgets::help(ui, "Ein Dienst der Bauart Nominatim. Ein leeres Feld schaltet die Suche ab.\n\nDer öffentliche Dienst von OpenStreetMap erlaubt höchstens eine Anfrage je Sekunde und keine Massenabfragen; TreeCraft hält das ein und merkt sich jede Antwort.");
+                });
                 let field = state.geocode.server.get_or_insert_with(String::new);
                 let mut changed = ui.add(egui::TextEdit::singleline(field).desired_width(f32::INFINITY)).changed();
-                if ui.button("Standard: OpenStreetMap").clicked() {
+                if ui.button("Standard: OpenStreetMap").on_hover_text("Trägt wieder den öffentlichen Dienst von OpenStreetMap ein").clicked() {
                     *field = geocode::DEFAULT_SERVER.to_string();
                     changed = true;
                 }
@@ -237,30 +309,35 @@ impl App {
                     let _ = store.set_setting(SERVER_SETTING, field.trim());
                 }
                 ui.add_space(4.0);
-                ui.label(RichText::new("Der öffentliche Dienst von OpenStreetMap erlaubt höchstens eine Anfrage je Sekunde und keine Massenabfragen; TreeCraft hält das ein und merkt sich jede Antwort.").small().weak());
                 ui.hyperlink_to(RichText::new("Nutzungsbedingungen des Dienstes").small(), geocode::POLICY_URL);
                 ui.label(RichText::new(geocode::ATTRIBUTION).small().weak());
-            });
+            }).response.on_hover_text("Welcher Dienst im Internet nach Koordinaten gefragt wird, oder keiner");
             ui.label(RichText::new(match missing.len() {
+                0 if shown.is_empty() => String::new(),
                 0 => "Alle Orte der Liste haben Koordinaten.".to_string(),
                 1 => "1 Ort der Liste ohne eigene Koordinaten".to_string(),
                 n => format!("{n} Orte der Liste ohne eigene Koordinaten"),
             }).weak());
+            if ui.button("Ortsliste importieren …").on_hover_text("Liest Orte mit Koordinaten aus einer CSV-Datei, wie sie webtrees schreibt. Vorhandene Koordinaten werden erst nach einer Rückfrage ersetzt.").clicked() {
+                actions.push(Action::ImportPlacesDialog);
+            }
+            if ui.button("Ortsliste exportieren …").on_hover_text("Schreibt alle bekannten Koordinaten in eine CSV-Datei, zum Sichern oder für webtrees").clicked() {
+                actions.push(Action::ExportPlacesDialog);
+            }
         });
         proposals(ui, &mut state.geocode, actions);
         ui.add_space(4.0);
         if let Some(place) = state.selected.as_ref().and_then(|s| places.iter().find(|p| p.full == *s)) {
-            if state.fields_for.as_deref() != Some(place.full.as_str()) {
-                state.fields_for = Some(place.full.clone());
-                let coords = locations.exact(&place.path).or(place.own_coords);
-                state.lat = coords.map(|c| format_lat(c.0)).unwrap_or_default();
-                state.lon = coords.map(|c| format_lon(c.1)).unwrap_or_default();
+            let coords = locations.exact(&place.path).or(place.own_coords);
+            let saved = coords.map(|c| (format_lat(c.0), format_lon(c.1))).unwrap_or_default();
+            if let Some(old) = state.fill_fields(&place.full, saved) {
+                actions.push(Action::Info(format!("Die Koordinaten für „{}“ sind noch nicht gesichert. Sie stehen wieder in den Feldern, sobald du den Ort anklickst.", widgets::shorten(&old, 40))));
             }
-            egui::Panel::right("place_detail").default_size(380.0).show(ui, |ui| {
+            egui::Panel::right("place_detail").default_size((ui.available_width() * 0.45).min(380.0)).show(ui, |ui| {
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     ui.label(RichText::new(&place.full).font(style::semibold(16.0)));
                     ui.add_space(6.0);
-                    widgets::card(ui, "Koordinaten", |ui| {
+                    widgets::card_with_help(ui, "Koordinaten", "Die Lage des Ortes in Grad. Sie gilt für alle Stammbäume und steht nicht in der GEDCOM-Datei, so wie die Ortsliste in webtrees.\n\nAus einem Kartenprogramm lassen sich beide Zahlen auf einmal in das Feld Breite einfügen.", |ui| {
                         if let Some((lat, lon)) = place.own_coords {
                             ui.label(RichText::new(format!("In der GEDCOM-Datei: {} {}", format_lat(lat), format_lon(lon))).weak());
                         }
@@ -273,37 +350,53 @@ impl App {
                             }
                             _ => {}
                         }
+                        let mut enter = false;
                         egui::Grid::new("coords").num_columns(2).show(ui, |ui| {
-                            ui.label("Breite");
-                            ui.add(egui::TextEdit::singleline(&mut state.lat).hint_text("z. B. N48.30639 oder 48.30639").desired_width(200.0));
+                            let width = (ui.available_width() - 60.0).clamp(100.0, 200.0);
+                            let label = ui.label("Breite");
+                            let field = ui.add(egui::TextEdit::singleline(&mut state.lat).hint_text("z. B. 48.30639").desired_width(width)).labelled_by(label.id);
+                            enter |= field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                            // Both numbers at once, copied from a map program.
+                            let pasted = field.changed() && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(_))));
+                            if field.lost_focus() || pasted {
+                                if let Some((lat, lon)) = split_pair(&state.lat) {
+                                    (state.lat, state.lon) = (lat, lon);
+                                }
+                            }
+                            field.on_hover_text("Nord-Süd-Lage in Grad: 48.30639, N48.30639 oder 48° 18' 23\"");
                             ui.end_row();
-                            ui.label("Länge");
-                            ui.add(egui::TextEdit::singleline(&mut state.lon).hint_text("z. B. E14.28611 oder 14.28611").desired_width(200.0));
+                            let label = ui.label("Länge");
+                            let field = ui.add(egui::TextEdit::singleline(&mut state.lon).hint_text("z. B. 14.28611").desired_width(width)).labelled_by(label.id);
+                            enter |= field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                            field.on_hover_text("Ost-West-Lage in Grad: 14.28611, O14.28611 oder 14° 17' 10\". Westlich von London mit Minus oder W.");
                             ui.end_row();
                         });
-                        let parsed = parse_degrees(&state.lat).zip(parse_degrees(&state.lon)).filter(|(lat, lon)| lat.abs() <= 90.0 && lon.abs() <= 180.0);
-                        ui.horizontal(|ui| {
-                            if ui.add_enabled(parsed.is_some(), egui::Button::new("Sichern")).clicked() {
+                        let parsed = typed_degrees(&state.lat, true).zip(typed_degrees(&state.lon, false));
+                        ui.horizontal_wrapped(|ui| {
+                            let save = ui.add_enabled(parsed.is_some(), egui::Button::new("Sichern")).on_hover_text("Merkt sich diese Koordinaten (Enter)").on_disabled_hover_text("Dazu braucht es eine gültige Breite und Länge.");
+                            if save.clicked() || (enter && parsed.is_some()) {
                                 actions.push(Action::SetLocation { path: place.path.clone(), coords: parsed });
-                                state.fields_for = None;
                             }
-                            if locations.exact(&place.path).is_some() && ui.button("Entfernen").clicked() {
-                                actions.push(Action::SetLocation { path: place.path.clone(), coords: None });
-                                state.fields_for = None;
+                            if locations.exact(&place.path).is_some() && ui.button("Entfernen").on_hover_text("Löscht die Koordinaten, nicht den Ort").clicked() {
+                                actions.push(Action::Confirm {
+                                    title: "Koordinaten entfernen?".into(),
+                                    text: format!("„{}“ hat danach keine Koordinaten mehr, in keinem Stammbaum. Das lässt sich nicht zurücknehmen.", place.full),
+                                    button: "Entfernen".into(),
+                                    then: Box::new(Action::SetLocation { path: place.path.clone(), coords: None }),
+                                });
                             }
                             if let Some(((lat, lon), _)) = coords_of(place, locations) {
-                                if ui.button("Auf der Karte").clicked() {
+                                if ui.button("Auf der Karte").on_hover_text("Zeigt, wo der Ort liegt").clicked() {
                                     actions.push(Action::ShowOnMap { lon, lat });
                                 }
                             }
-                            if ui.add_enabled(idle, egui::Button::new("Im Internet suchen")).on_hover_text(format!("Sendet den Namen dieses Orts – sonst nichts – an {} und zeigt die Treffer als Vorschlag.", host(&server))).clicked() {
+                            if ui.add_enabled(idle, egui::Button::new("Im Internet suchen")).on_hover_text(format!("Sendet den Namen dieses Orts – sonst nichts – an {} und zeigt die Treffer als Vorschlag.", host(&server))).on_disabled_hover_text(if server.is_empty() { "Der Suchdienst ist abgeschaltet (kein Dienst eingetragen)." } else { "Die Suche läuft schon." }).clicked() {
                                 actions.push(Action::Geocode(vec![place.full.clone()]));
                             }
                         });
                         if parsed.is_none() && !(state.lat.is_empty() && state.lon.is_empty()) {
                             ui.label(RichText::new("Breite −90 bis 90, Länge −180 bis 180 (Grad mit Dezimalstellen).").small().color(style::WARNING));
                         }
-                        ui.label(RichText::new("Koordinaten gelten für alle Stammbäume und stehen nicht in der GEDCOM-Datei (wie die Ortsliste in webtrees).").small().weak());
                     });
                     ui.add_space(8.0);
                     widgets::card(ui, &format!("Ereignisse ({})", place.uses.len()), |ui| {
@@ -322,15 +415,24 @@ impl App {
                 });
             });
         }
+        if shown.is_empty() {
+            ui.weak(if places.is_empty() { "Noch keine Orte. Sie erscheinen hier, sobald sie bei einem Ereignis eingetragen sind." } else { "Kein Ort passt zum Filter." });
+            if !places.is_empty() && ui.button("Alle Orte zeigen").clicked() {
+                state.filter.clear();
+                state.only_missing = false;
+            }
+            return;
+        }
         ui.style_mut().interaction.selectable_labels = false;
+        let name_width = (ui.available_width() - 290.0).clamp(120.0, 420.0);
         TableBuilder::new(ui)
-            .id_salt("places")
+            .id_salt(("places", (name_width / 60.0) as i32))
             .striped(true)
             .resizable(true)
             .sense(Sense::click())
             .cell_layout(Layout::left_to_right(Align::Center))
             .auto_shrink([false, false])
-            .column(Column::initial(420.0).at_least(120.0).clip(true))
+            .column(Column::initial(name_width).at_least(120.0).clip(true))
             .column(Column::initial(90.0).clip(true))
             .column(Column::remainder().at_least(160.0).clip(true))
             .header(24.0, |mut header| {
@@ -345,7 +447,7 @@ impl App {
                     let place = shown[row.index()];
                     row.set_selected(state.selected.as_deref() == Some(place.full.as_str()));
                     row.col(|ui| {
-                        ui.label(&place.full);
+                        widgets::cell(ui, &place.full);
                     });
                     row.col(|ui| {
                         ui.label(place.uses.len().to_string());
@@ -368,22 +470,39 @@ impl App {
             });
     }
 
-    pub(super) fn import_places(&mut self, text: &str) {
-        match crate::places::parse_csv(text) {
-            Ok(rows) => {
-                let mut added = 0;
-                for (path, lat, lon) in &rows {
-                    match self.store.set_location(path, Some((*lat, *lon))) {
-                        Ok(true) => added += 1,
-                        Ok(false) => {}
-                        Err(e) => {
-                            self.error(e.to_string());
-                            return;
-                        }
-                    }
+    /// Takes places with coordinates from a table. Those that are known with other
+    /// coordinates are left alone; they are returned.
+    pub(super) fn add_places(&mut self, text: &str) -> Result<(usize, usize, Vec<(Vec<String>, (f64, f64))>), String> {
+        let rows = crate::places::parse_csv(text)?;
+        let known = Locations::new(&self.store.locations().map_err(|e| e.to_string())?);
+        let (mut added, mut other) = (0, Vec::new());
+        for (path, lat, lon) in &rows {
+            match known.exact(path) {
+                Some((a, b)) if (a - lat).abs() < 1e-5 && (b - lon).abs() < 1e-5 => {}
+                Some(_) => other.push((path.clone(), (*lat, *lon))),
+                None => {
+                    self.store.set_location(path, Some((*lat, *lon))).map_err(|e| e.to_string())?;
+                    added += 1;
                 }
-                self.epoch += 1;
-                self.info(format!("{} Orte gelesen, {added} neu aufgenommen.", rows.len()));
+            }
+        }
+        self.epoch += 1;
+        Ok((rows.len(), added, other))
+    }
+
+    pub(super) fn import_places(&mut self, text: &str) {
+        match self.add_places(text) {
+            Ok((read, added, other)) => {
+                self.info(format!("{read} Orte gelesen, {added} neu aufgenommen."));
+                if !other.is_empty() {
+                    let examples: Vec<String> = other.iter().take(3).map(|(path, _)| format!("„{}“", path.iter().rev().cloned().collect::<Vec<_>>().join(", "))).collect();
+                    self.actions.push(Action::Confirm {
+                        title: "Vorhandene Koordinaten ersetzen?".into(),
+                        text: format!("{} Orte der Datei haben hier schon andere Koordinaten, zum Beispiel {}. Ersetzen lässt sich nicht zurücknehmen.", other.len(), examples.join(", ")),
+                        button: "Ersetzen".into(),
+                        then: Box::new(Action::SetLocations(other)),
+                    });
+                }
             }
             Err(e) => self.error(e),
         }
@@ -402,13 +521,13 @@ fn proposals(ui: &mut egui::Ui, geo: &mut GeocodeState, actions: &mut Vec<Action
             ui.label(RichText::new("Vorschläge aus dem Internet").strong());
             if let Some(job) = &geo.job {
                 ui.add(egui::ProgressBar::new(job.done as f32 / job.total.max(1) as f32).desired_width(180.0).text(format!("{} von {}", job.done, job.total)));
-                if ui.button("Abbrechen").clicked() {
+                if ui.button("Abbrechen").on_hover_text("Beendet die Suche. Was schon gefunden wurde, bleibt.").clicked() {
                     job.stop.store(true, Ordering::Relaxed);
                 }
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
             }
         });
-        egui::ScrollArea::vertical().id_salt("proposals").max_height(230.0).auto_shrink([false, true]).show(ui, |ui| {
+        egui::ScrollArea::both().id_salt("proposals").max_height(230.0).auto_shrink([false, true]).show(ui, |ui| {
             egui::Grid::new("proposals").num_columns(5).striped(true).spacing([14.0, 4.0]).show(ui, |ui| {
                 for (i, proposal) in geo.proposals.iter_mut().enumerate() {
                     ui.add_enabled(!proposal.hits.is_empty(), egui::Checkbox::new(&mut proposal.take, proposal.place.as_str()));
@@ -448,15 +567,42 @@ fn proposals(ui: &mut egui::Ui, geo: &mut GeocodeState, actions: &mut Vec<Action
         });
         ui.horizontal(|ui| {
             let ticked = geo.proposals.iter().filter(|p| p.take && !p.hits.is_empty()).count();
-            if ui.add_enabled(ticked > 0, egui::Button::new(format!("Ausgewählte übernehmen ({ticked})"))).clicked() {
+            if ui.add_enabled(ticked > 0, egui::Button::new(format!("Ausgewählte übernehmen ({ticked})"))).on_hover_text("Merkt sich die Koordinaten aller Orte mit Haken").on_disabled_hover_text("Erst bei wenigstens einem Treffer den Haken setzen.").clicked() {
                 let taken: Vec<(Vec<String>, (f64, f64))> = geo.proposals.iter().filter(|p| p.take).filter_map(|p| p.hits.get(p.chosen).map(|h| (split_place(&p.place), (h.lat, h.lon)))).collect();
                 geo.proposals.retain(|p| !(p.take && !p.hits.is_empty()));
                 actions.push(Action::SetLocations(taken));
             }
-            if geo.job.is_none() && ui.button("Liste schließen").clicked() {
+            if geo.job.is_none() && ui.button("Liste schließen").on_hover_text("Verwirft die übrigen Vorschläge").clicked() {
                 geo.proposals.clear();
             }
             ui.label(RichText::new(geocode::ATTRIBUTION).small().weak());
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn degrees_as_people_write_them() {
+        for (text, latitude, wanted) in [("48.30639", true, 48.30639), ("N48,3", true, 48.3), ("48,3° N", true, 48.3), ("O 14.5", false, 14.5), ("E14.5°", false, 14.5), ("W 3", false, -3.0), ("-3.5", false, -3.5), ("48° 18' 36\"", true, 48.31), ("S 48°30'", true, -48.5)] {
+            let value = typed_degrees(text, latitude).unwrap_or_else(|| panic!("{text}"));
+            assert!((value - wanted).abs() < 1e-9, "{text}: {value}");
+        }
+        for (text, latitude) in [("", true), ("91", true), ("181", false), ("O 14", true), ("N 48", false), ("Linz", true), ("48° 61'", true), ("nan", true), ("inf", false), ("48.3 14.2", true)] {
+            assert_eq!(typed_degrees(text, latitude), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn two_numbers_at_once() {
+        let pair = |t: &str| split_pair(t).map(|(a, b)| (typed_degrees(&a, true).unwrap(), typed_degrees(&b, false).unwrap()));
+        for text in ["48.3, 14.25", "48.3,14.25", "48.3 14.25", "48,3 14,25", "48,3; 14,25", "N48.3 E14.25", "48.3° N, 14.25° O"] {
+            assert_eq!(pair(text), Some((48.3, 14.25)), "{text}");
+        }
+        for text in ["48.3", "48,3", "48,30639", "", "N 48.3", "Linz, Wien"] {
+            assert_eq!(pair(text), None, "{text}");
+        }
+    }
 }
