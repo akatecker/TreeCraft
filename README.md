@@ -141,7 +141,7 @@ cargo test
 - `tests/ui.rs`: bedient das Fenster ohne Bildschirm (Klicks, Tippen): laden, bearbeiten,
   sichern, rückgängig, Kind anlegen, GEDCOM-Text, löschen, zusammenführen, alle Ansichten,
   Diagramme als PDF/PNG/SVG; im Stammbaum: Vater über das leere Kästchen anlegen, Ort aus
-  den Vorschlägen, Feld verlassen sichert, Quelle für neue Angaben, Kinderzeile, erste
+  den Vorschlägen, Feld verlassen sichert, Quelle für alle weiteren Eingaben, Kinderzeile, erste
   Person in einem leeren Baum; Diagramme mit Angaben daneben, GeoMap, Lebenswelt,
   Kupferstich-Stammbaum und Alte Landkarte (auch auf Plotterrolle), Koordinatensuche gegen
   einen Test-Suchdienst auf dem eigenen Rechner (nichts geht ins Internet). Mit
@@ -231,6 +231,10 @@ Die Schritte stehen am Anfang von `src/ui/script.rs`.
   Mitteleuropa (Länder, Gebirge, Städte); Flüsse, Seen und Küsten gibt es weltweit.
 - **Lebenswelt:** Das Zeitgeschehen ist eine feste Liste (Welt, Europa, Österreich, Böhmen
   und Mähren, Deutschland). Eine geschiedene Partnerin heißt weiter „Ehefrau".
+- **Sehr große Bäume:** Die Nachkommentafel zeigt höchstens 10 000 Kästchen, der Kupferstich
+  höchstens 250 Personen und 8 Partner je Kartusche; beides steht dann auf dem Blatt. Bilder
+  (PNG) haben höchstens 80 Millionen Bildpunkte. Beim Kupferstich können sich Kartuschen ab
+  etwa 100 Personen auf A1 überlappen; dann ein größeres Blatt oder weniger Generationen nehmen.
 - **Zwei Programme zugleich** (Fenster und KI): Das Fenster übernimmt fremde Änderungen nach
   etwa einer Sekunde. Wurde dieselbe Zeile auf beiden Seiten geändert, gilt die im Baum; das
   Getippte steht in der Meldung. Alle Beteiligten müssen Fassung 0.4 oder neuer sein.

@@ -543,7 +543,7 @@ fn every_chart_survives_every_tree() {
             let scene = draw();
             let drawn = start.elapsed();
             let found = scene.as_ref().map(problems).unwrap_or_default();
-            if start.elapsed() > SLOW {
+            if drawn > SLOW {
                 out.push(format!("{name}: took {drawn:?}, with the check {:?}", start.elapsed()));
             }
             out.extend(found.into_iter().map(|p| format!("{name}: {p}")));
@@ -707,7 +707,7 @@ fn reports(part: usize) {
             Err(e) if case.tree.person(root).is_none() && !e.is_empty() => Vec::new(),
             Err(e) => vec![e],
         };
-        if start.elapsed() > SLOW {
+        if drawn > SLOW {
             out.push(format!("took {drawn:?}, with the check {:?}", start.elapsed()));
         }
         out.into_iter().map(|p| format!("{name}: {p}")).collect()

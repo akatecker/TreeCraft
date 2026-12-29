@@ -23,6 +23,8 @@ Quellen, Steuerung durch eine KI, gründliche Prüfung.
 - **Robuster:** Beschädigte und abgeschnittene Dateien, falsche Angaben zum Zeichensatz und
   GEDCOM 7 werden gelesen; Dateien ohne GEDCOM werden mit Begründung abgelehnt. Zirkelbezüge
   und doppelte Verknüpfungen werden verhindert, vorhandene gemeldet.
+- **Diagramme und Berichte** kommen mit Zirkelbezügen, Hunderten Kindern, endlosen Namen und
+  unsinnigen Daten zurecht; vorher konnten Nachkommentafel und GeoMap abstürzen oder hängen.
 - **Behoben:** Rückgängig und Wiederholen stellten Datensätze an die falsche Stelle oder
   versagten nach dem Import eines weiteren Baums; der zweite Klick eines Doppelklicks traf die
   neue Ansicht; ein misslungener Export zerstörte die alte Datei; der GEDCOM-Editor verschluckte
