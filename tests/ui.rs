@@ -19,8 +19,12 @@ fn harness_with<'a>(store: Store) -> Ui<'a> {
 }
 
 fn harness_themed<'a>(store: Store, theme: egui::Theme) -> Ui<'a> {
+    build(Harness::builder().with_theme(theme), store)
+}
+
+fn build<'a>(builder: egui_kittest::HarnessBuilder<Option<App>>, store: Store) -> Ui<'a> {
     let mut store = Some(store);
-    let mut harness = Harness::builder().with_theme(theme).with_size(egui::vec2(1320.0, 860.0)).with_max_steps(40).build_ui_state(
+    let mut harness = builder.with_size(egui::vec2(1320.0, 860.0)).with_max_steps(40).build_ui_state(
         move |ui, app: &mut Option<App>| {
             if app.is_none() {
                 *app = Some(App::new(ui.ctx(), store.take().unwrap()));
@@ -1085,4 +1089,180 @@ fn fitting_shows_everybody_of_a_large_family() {
     for i in 1..=14 {
         assert!(harness.query_by_role_and_label(egui::accesskit::Role::Button, &format!("Kind{i} Muster")).is_some(), "Kind{i} is in the picture");
     }
+}
+
+/// Trees that contradict themselves, as they come out of other programs.
+fn nasty_trees() -> Vec<(&'static str, String)> {
+    let head = "0 HEAD\n1 CHAR UTF-8\n";
+    let long = "Maximilian-Ferdinand ".repeat(200);
+    let mut chain = head.to_string();
+    for i in 0..3000 {
+        chain += &format!("0 @I{i}@ INDI\n1 NAME P{i} /Kette/\n1 SEX M\n1 FAMC @F{}@\n1 FAMS @F{i}@\n0 @F{i}@ FAM\n1 HUSB @I{i}@\n1 CHIL @I{}@\n", i + 1, i as i64 - 1);
+    }
+    let mut many = format!("{head}0 @V@ INDI\n1 NAME Vater /Viel/\n1 SEX M\n");
+    for i in 0..40 { many += &format!("1 FAMS @F{i}@\n"); }
+    for i in 0..40 {
+        many += &format!("0 @W{i}@ INDI\n1 NAME Frau{i} /Viel/\n1 SEX F\n1 FAMS @F{i}@\n0 @F{i}@ FAM\n1 HUSB @V@\n1 WIFE @W{i}@\n");
+        for k in 0..8 { many += &format!("1 CHIL @K{i}x{k}@\n"); }
+        for k in 0..8 { many += &format!("0 @K{i}x{k}@ INDI\n1 NAME Kind{i}x{k} /Viel/\n1 FAMC @F{i}@\n"); }
+    }
+    vec![
+        ("own parent, partner and child", format!("{head}0 @I1@ INDI\n1 NAME Selbst /Kreis/\n1 FAMC @F1@\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I1@\n1 WIFE @I1@\n1 CHIL @I1@\n1 CHIL @I1@\n0 TRLR\n")),
+        ("two who are each other's father", format!("{head}0 @I1@ INDI\n1 NAME A /Kreis/\n1 SEX M\n1 FAMC @F1@\n1 FAMS @F2@\n0 @I2@ INDI\n1 NAME B /Kreis/\n1 SEX M\n1 FAMC @F2@\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I2@\n1 CHIL @I1@\n0 @F2@ FAM\n1 HUSB @I1@\n1 CHIL @I2@\n0 TRLR\n")),
+        ("links into nothing and to the wrong records", format!("{head}0 @I1@ INDI\n1 NAME Allein /Rest/\n1 FAMC @F9@\n1 FAMS @S1@\n1 FAMS @I1@\n1 FAMS @F1@\n1 BIRT\n2 SOUR @S9@\n2 SOUR @I1@\n2 DATE 31 FEB 2023\n1 NOTE @N9@\n1 OBJE @M9@\n0 @F1@ FAM\n1 HUSB @I7@\n1 WIFE @S1@\n1 CHIL @I8@\n0 @S1@ SOUR\n0 TRLR\n")),
+        ("nothing at all", format!("{head}0 @I1@ INDI\n0 @I2@ INDI\n1 NAME\n1 SEX\n1 BIRT\n1 DEAT\n1 OCCU\n0 @F1@ FAM\n0 TRLR\n")),
+        ("long and strange texts", format!("{head}0 @I1@ INDI\n1 NAME {long} /{long}/\n1 BIRT\n2 DATE {long}\n2 PLAC {long}\n2 SOUR {long}\n1 OCCU \u{202e}rückwärts 👩‍👩‍👧 \u{0}\t<b>&amp;\n1 NOTE {long}\n0 TRLR\n")),
+        ("a chain of three thousand fathers", chain + "0 TRLR\n"),
+        ("forty wives with eight children each", many + "0 TRLR\n"),
+    ]
+}
+
+#[test]
+fn nasty_trees_do_not_break_the_window() {
+    use treecraft::ui::{Action, ChartKind, PrintKind, View};
+    for (what, text) in nasty_trees() {
+        let store = Store::open_in_memory().unwrap();
+        store.import("t", "T", text.as_bytes(), "").unwrap();
+        let mut harness = build(Harness::builder().with_theme(egui::Theme::Dark).allow_missing_glyphs(), store);
+        let before = exported(&harness);
+        assert_eq!(before, text.as_bytes(), "{what}");
+        let persons: Vec<String> = app(&harness).tree.as_ref().unwrap().of_type(RecordType::Individual).map(|r| r.xref().to_string()).collect();
+        let step = (persons.len() / 3).max(1);
+        for person in persons.iter().step_by(step) {
+            let mut views = vec![View::Workspace(person.clone()), View::Record(person.clone())];
+            views.extend(ChartKind::ALL.map(|k| View::Chart(k, person.clone())));
+            views.extend(PrintKind::ALL.map(|k| View::Print(k, person.clone())));
+            for view in views {
+                let started = std::time::Instant::now();
+                harness.state_mut().as_mut().unwrap().actions.push(Action::Go(view.clone()));
+                harness.run_steps(3);
+                assert!(started.elapsed().as_secs_f32() < 5.0, "{what}: {view:?} took {:?}", started.elapsed());
+            }
+            // The text of the record instead of the fields.
+            harness.state_mut().as_mut().unwrap().actions.push(Action::Go(View::Workspace(person.clone())));
+            harness.run_steps(3);
+            click(&mut harness, "GEDCOM");
+            click(&mut harness, "GEDCOM");
+        }
+        for view in [View::Home, View::List(RecordType::Individual), View::List(RecordType::Family), View::Relation, View::Places, View::Map, View::Stats, View::Calendar, View::Checks, View::Duplicates, View::Changes, View::Trees] {
+            harness.state_mut().as_mut().unwrap().actions.push(Action::Go(view));
+            harness.run_steps(3);
+        }
+        assert_eq!(exported(&harness), before, "{what}: looking changes nothing");
+    }
+}
+
+#[test]
+fn names_in_other_scripts_have_letters() {
+    // The harness gives up at a character that no font can draw.
+    let text = "0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME משה אברהם 毛澤東 さくら 김철수 محمد Владимир Ελένη /Đặng/\n1 OCCU ♂ ⚭ ✝ ☆\n0 TRLR\n";
+    let store = Store::open_in_memory().unwrap();
+    store.import("t", "T", text.as_bytes(), "").unwrap();
+    let mut harness = harness_with(store);
+    shot(&mut harness, "81-andere-schriften");
+}
+
+/// Somebody clicks and types at random in the entry form. Whatever comes out, the window
+/// keeps going, shows what the database holds, and can take everything back.
+/// `TREECRAFT_MONKEY=<steps>` runs longer, `TREECRAFT_MONKEY_SEED=<n>` starts elsewhere.
+#[test]
+fn random_clicks_and_typing_can_be_taken_back() {
+    let number = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u64>().ok());
+    let (steps, first) = (number("TREECRAFT_MONKEY").unwrap_or(250), number("TREECRAFT_MONKEY_SEED").unwrap_or(1));
+    let mut texts: Vec<String> = nasty_trees().into_iter().take(3).map(|t| t.1).collect();
+    texts.push(String::from_utf8(DEMO_GEDCOM.to_vec()).unwrap());
+    std::thread::scope(|scope| for seed in first..first + 4 {
+        let text = if seed % 2 == 0 { &texts[3] } else { &texts[(seed / 2 % 3) as usize] };
+        std::thread::Builder::new().name(format!("monkey {seed}")).stack_size(8 << 20).spawn_scoped(scope, move || monkey(seed, steps, text)).unwrap();
+    });
+}
+
+fn monkey(seed: u64, steps: u64, text: &str) {
+    use treecraft::ui::{Action, View};
+    const WORDS: [&str; 16] = ["Anna", "/", "um 1850", "31.2.1999", "von 1850 bis 1840", "@I1@", "@", "1 NAME x", " ", "Wien, Österreich", "abt", "\u{202e}x", "ß’\"\\", "0 TRLR\n1 X", "9999999999", "12.3.1850"];
+    const KEYS: [egui::Key; 8] = [egui::Key::Enter, egui::Key::Tab, egui::Key::Escape, egui::Key::Backspace, egui::Key::ArrowDown, egui::Key::ArrowUp, egui::Key::Delete, egui::Key::End];
+    let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
+    let mut random = move |n: usize| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state >> 16) as usize % n
+    };
+    let store = Store::open_in_memory().unwrap();
+    let id = store.import("t", "T", text.as_bytes(), "").unwrap().tree_id;
+    let mut harness = build(Harness::builder().with_theme(egui::Theme::Dark).allow_missing_glyphs(), store);
+    let persons: Vec<String> = app(&harness).tree.as_ref().unwrap().of_type(RecordType::Individual).map(|r| r.xref().to_string()).collect();
+    let mut log: Vec<String> = Vec::new();
+    for step in 0..steps {
+        // Other views have buttons that open windows of the system: stay in the entry form.
+        if !matches!(app(&harness).view, View::Workspace(_)) {
+            let person = persons[random(persons.len())].clone();
+            harness.state_mut().as_mut().unwrap().actions.push(Action::Go(View::Workspace(person)));
+            harness.run_steps(2);
+        }
+        match random(10) {
+            0..=5 => {
+                // Mostly things that can be clicked, in the tree and the fields.
+                let spots: Vec<(egui::Pos2, String)> = [egui::accesskit::Role::Button, INPUT, egui::accesskit::Role::CheckBox, egui::accesskit::Role::ComboBox]
+                    .into_iter()
+                    .flat_map(|role| spots(&harness, role))
+                    .filter(|(p, _)| p.x > 210.0 && p.x < 1310.0 && p.y > 50.0 && p.y < 850.0)
+                    .collect();
+                let (pos, what) = if spots.is_empty() || random(6) == 0 { (egui::pos2(212.0 + random(1090) as f32, 55.0 + random(760) as f32), "?".to_string()) } else { spots[random(spots.len())].clone() };
+                log.push(format!("click {what} {pos:?}"));
+                click_at(&mut harness, pos, 1 + random(8) / 7);
+                if random(2) == 0 {
+                    let word = WORDS[random(WORDS.len())];
+                    log.push(format!("type {word:?}"));
+                    harness.event(egui::Event::Text(word.into()));
+                    harness.run_steps(1);
+                }
+            }
+            6..=8 => {
+                let word = WORDS[random(WORDS.len())];
+                log.push(format!("type {word:?}"));
+                harness.event(egui::Event::Text(word.into()));
+                harness.run_steps(1);
+            }
+            _ => {
+                let key = KEYS[random(KEYS.len())];
+                log.push(format!("key {key:?}"));
+                press(&mut harness, key);
+            }
+        }
+        if step % 25 == 24 {
+            let app = app(&harness);
+            let (shown, stored) = (app.tree.as_ref().unwrap(), app.store.load(id).unwrap());
+            let nodes = |t: &treecraft::model::Tree| t.records.iter().map(|r| r.node.clone()).collect::<Vec<_>>();
+            assert!(nodes(shown) == nodes(&stored), "seed {seed}, step {step}: the window shows something else than the database holds\n{}", log[log.len().saturating_sub(26)..].join("\n"));
+        }
+    }
+    // Leave whatever is open, then take everything back and do it again.
+    harness.state_mut().as_mut().unwrap().actions.push(Action::DropEntry);
+    harness.run_steps(3);
+    let store = &app(&harness).store;
+    let bytes = || store.export(id, false).unwrap().bytes;
+    let end = bytes();
+    let mut changes = 0;
+    while store.undo(id).unwrap().is_some() { changes += 1; }
+    assert!(bytes() == text.as_bytes(), "seed {seed}: undoing {changes} changes does not give the file back");
+    // Only as many as were taken back: changes undone along the way could be redone as well.
+    for _ in 0..changes { store.redo(id).unwrap().unwrap(); }
+    if bytes() != end {
+        let (now, end) = (String::from_utf8_lossy(&bytes()).into_owned(), String::from_utf8_lossy(&end).into_owned());
+        let first = now.lines().zip(end.lines()).position(|(a, b)| a != b).unwrap_or(now.lines().count().min(end.lines().count()));
+        let part = |t: &str| t.lines().skip(first.saturating_sub(4)).take(10).collect::<Vec<_>>().join("\n");
+        panic!("seed {seed}: redoing {changes} changes gives something else in line {first}:\n{}\n--- instead of\n{}", part(&now), part(&end));
+    }
+    // What was written is still a file that can be read again without a loss.
+    let again = Store::open_in_memory().unwrap();
+    let copy = again.import("t", "T", &end, "").unwrap().tree_id;
+    assert!(again.export(copy, false).unwrap().bytes == end, "seed {seed}: the result is not read back as it was written");
+    println!("seed {seed}: {changes} changes in {steps} steps");
+}
+
+/// Where the things of a role are that can be used now, and what they are called.
+fn spots(harness: &Ui<'_>, role: egui::accesskit::Role) -> Vec<(egui::Pos2, String)> {
+    use egui_kittest::kittest::NodeT;
+    harness.query_all_by_role(role).filter(|n| !n.accesskit_node().is_disabled()).map(|n| (n.rect().center(), n.accesskit_node().label().unwrap_or_default().to_string())).collect()
 }
