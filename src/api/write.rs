@@ -110,7 +110,7 @@ fn date_of(text: &str, current: &str) -> Result<String> {
     let mut date = GedDate::parse(&gedcom);
     let unreadable = |why: &str| {
         Err(ApiError::arguments(format!(
-            "Das Datum „{text}“ {why}. Erlaubt sind zum Beispiel 12.3.1850, 3.1850, 1850, um 1850, vor 1900, nach 1900, 1850 - 1860, von 1850 bis 1860 oder GEDCOM wie 12 MAR 1850, ABT 1850, BET 1850 AND 1860, @#DJULIAN@ 12 MAR 1650. Eine Angabe in Worten steht in Klammern: (Ostern 1850). Es wurde nichts geändert."
+            "Das Datum „{text}“ {why}. Erlaubt sind zum Beispiel 12.3.1850, 3.1850, 1850, um 1850, vor 1900, nach 1900, 1850 - 1860, von 1850 bis 1860, seit 1850, bis 1860 oder GEDCOM wie 12 MAR 1850, ABT 1850, BET 1850 AND 1860, @#DJULIAN@ 12 MAR 1650. Eine Angabe in Worten steht in Klammern: (Ostern 1850). Es wurde nichts geändert."
         )))
     };
     if date.first.is_none() {

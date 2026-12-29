@@ -10,7 +10,7 @@ Quellen, Steuerung durch eine KI, gründliche Prüfung.
 - **Pfeile in den Diagrammen** zu Kindern, Partnern, Geschwistern oder Eltern und zu weiteren
   Generationen; die Angaben daneben lassen sich einklappen.
 - **Datumshilfe:** Nach kurzer Zeit im Datumsfeld erscheinen alle Schreibweisen mit Erklärung.
-  Auch `1850-03-12` und `1850-60` werden verstanden.
+  Auch `seit 1850`, `1850-03-12` und `1850-60` werden verstanden.
 - **Beruf** hat Datum und Ort, auch nachträglich. „Gestorben, Datum unbekannt" unter „+ Angabe".
 - **GEDCOM-Text** im Bereich der Angaben, mit „Kopieren" und „Bearbeiten …".
 - **MCP-Server und Befehlszeile** (`treecraft mcp`, `call`, `tools`): 41 Werkzeuge zum Lesen,

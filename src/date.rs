@@ -421,7 +421,7 @@ pub fn normalise_input(input: &str) -> String {
         return date;
     }
     let lower = text.to_lowercase();
-    for (prefix, keyword) in [("um ", "ABT"), ("ca. ", "ABT"), ("ca ", "ABT"), ("circa ", "ABT"), ("vor ", "BEF"), ("nach ", "AFT"), ("ab ", "FROM"), ("bis ", "TO"), ("geschätzt ", "EST"), ("berechnet ", "CAL")] {
+    for (prefix, keyword) in [("um ", "ABT"), ("ca. ", "ABT"), ("ca ", "ABT"), ("circa ", "ABT"), ("vor ", "BEF"), ("nach ", "AFT"), ("ab ", "FROM"), ("von ", "FROM"), ("seit ", "FROM"), ("bis ", "TO"), ("geschätzt ", "EST"), ("berechnet ", "CAL")] {
         if let Some(rest) = lower.strip_prefix(prefix) {
             if let Some(part) = simple_date(rest.trim()) {
                 return format!("{keyword} {part}");
@@ -626,6 +626,11 @@ mod tests {
         assert_eq!(normalise_input("vor 1.1.1900"), "BEF 1 JAN 1900");
         assert_eq!(normalise_input("1850-1860"), "BET 1850 AND 1860");
         assert_eq!(normalise_input("von 1850 bis 1860"), "FROM 1850 TO 1860");
+        // An open period, as it is natural for an occupation.
+        assert_eq!(normalise_input("von 2015"), "FROM 2015");
+        assert_eq!(normalise_input("Seit 3.2015"), "FROM MAR 2015");
+        assert_eq!(normalise_input("ab 2015"), "FROM 2015");
+        assert_eq!(normalise_input("von 12.3.1850 - 1860"), "FROM 12 MAR 1850 TO 1860");
         assert_eq!(normalise_input("ABT 1850"), "ABT 1850");
         assert_eq!(normalise_input("Ostern 1850"), "Ostern 1850");
         assert_eq!(gedcom_day(2026, 12, 28), "28 DEC 2026");

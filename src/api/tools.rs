@@ -109,7 +109,7 @@ fn paging(limit: &str) -> [(&'static str, Value); 2] {
 }
 
 fn date(what: &str) -> Value {
-    text(&format!("{what}: 12.3.1850, 3.1850, 1850, um 1850, vor 1900, nach 1900, 1850 - 1860, von 1850 bis 1860 oder GEDCOM (12 MAR 1850, ABT 1850). Worte in Klammern: (Ostern 1850)."))
+    text(&format!("{what}: 12.3.1850, 3.1850, 1850, um 1850, vor 1900, nach 1900, 1850 - 1860, von 1850 bis 1860, seit 1850, bis 1860 oder GEDCOM (12 MAR 1850, ABT 1850). Worte in Klammern: (Ostern 1850)."))
 }
 
 fn sex() -> Value {
