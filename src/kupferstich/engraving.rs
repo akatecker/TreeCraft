@@ -272,6 +272,15 @@ impl Engraver {
             self.fork.push((kid, x + w / 2.0 - self.cx));
             x += w;
         }
+        // (Not in the original: with dozens of children the trunk was wider than the sheet;
+        // here the branches then begin on top of each other.)
+        let widest = self.w * 0.2;
+        if total > widest {
+            for fork in &mut self.fork {
+                fork.1 *= widest / total;
+            }
+            total = widest;
+        }
         self.trunk_top = (self.thickness(0) * 1.08).max(total * 1.05);
 
         // Branches as they grow (crooked, some S-shaped) and slightly tilted cartouches.
@@ -674,24 +683,18 @@ impl Engraver {
             let generation = self.nodes[i].generation;
             let root = generation == 0;
             // The root person stays large, even when the crown has to be set small.
-            let k = if root {
+            let mut k = if root {
                 (2.4f64).min((1.45f64).max(1.1 * self.page_scale() / self.s))
             } else {
                 1.0 + 0.4 * ((depth - generation as f64).max(0.0) / (depth - 1.0).max(1.0)).powf(1.3)
             };
-            let mut block = self.person_block(&self.nodes[i].data, k);
-            if mode == Kind::Descendants {
-                for (spouse, union) in &self.nodes[i].spouses {
-                    for (n, text) in self.event_lines(union, 8.6 * self.s * k, 46.0 * self.s * k).into_iter().enumerate() {
-                        block.push(Line::new(text, Face::Italic, 8.6 * self.s * k, 0.0, if n == 0 { 1.8 } else { 0.0 }));
-                    }
-                    for (n, mut line) in self.person_block(spouse, k * 0.88).into_iter().enumerate() {
-                        if n == 0 {
-                            line.gap = 0.8;
-                        }
-                        block.push(line);
-                    }
-                }
+            let mut block = self.member_block(i, k, mode);
+            // (Not in the original: a root person with many partners stays below half of the sheet.)
+            let highest = self.h * 0.45;
+            let high = self.block_size(&block).1;
+            if root && high > highest {
+                k *= highest / high;
+                block = self.member_block(i, k, mode);
             }
             let (w, h) = self.block_size(&block);
             self.nodes[i].block = block;
@@ -718,6 +721,25 @@ impl Engraver {
             self.nodes[i].ow = self.nodes[i].w + 2.0 * (0.3 * self.scroll_height(i) + 2.5);
             self.nodes[i].oh = self.nodes[i].h + 2.0 * self.nodes[i].ribbon + 4.0 * self.s;
         }
+    }
+
+    /// The lines of a cartouche: the person and, for descendants, the partners.
+    fn member_block(&self, index: usize, k: f64, mode: Kind) -> Vec<Line> {
+        let mut block = self.person_block(&self.nodes[index].data, k);
+        if mode == Kind::Descendants {
+            for (spouse, union) in &self.nodes[index].spouses {
+                for (n, text) in self.event_lines(union, 8.6 * self.s * k, 46.0 * self.s * k).into_iter().enumerate() {
+                    block.push(fit(Line::new(text, Face::Italic, 8.6 * self.s * k, 0.0, if n == 0 { 1.8 } else { 0.0 }), 52.0 * self.s * k));
+                }
+                for (n, mut line) in self.person_block(spouse, k * 0.88).into_iter().enumerate() {
+                    if n == 0 {
+                        line.gap = 0.8;
+                    }
+                    block.push(line);
+                }
+            }
+        }
+        block
     }
 
     /// The lines of the marriage medallion: sign, date, place.
@@ -1017,7 +1039,10 @@ fn union_text(union: &EventText) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Spreads words over lines.
+/// More lines of given names than this do not fit into a cartouche.
+const GIVEN_LINES: usize = 4;
+
+/// Spreads words over lines, at most `GIVEN_LINES`.
 fn wrap(text: &str, face: Face, size: f64, max: f64) -> Vec<String> {
     let mut out = Vec::new();
     let mut line = String::new();
@@ -1025,6 +1050,10 @@ fn wrap(text: &str, face: Face, size: f64, max: f64) -> Vec<String> {
         let attempt = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
         if !line.is_empty() && Line::new(attempt.clone(), face, size, 0.0, 0.0).width() > max {
             out.push(std::mem::replace(&mut line, word.to_string()));
+            if out.len() == GIVEN_LINES {
+                out[GIVEN_LINES - 1].push('…');
+                return out;
+            }
         } else {
             line = attempt;
         }
@@ -1035,11 +1064,31 @@ fn wrap(text: &str, face: Face, size: f64, max: f64) -> Vec<String> {
     out
 }
 
-/// Makes lines that are too wide smaller.
+/// Makes lines that are too wide smaller; what is still too wide then is cut ("Maximilia…"),
+/// or one endless word would make the cartouche wider than the sheet. (The original does
+/// not cut.)
 fn fit(mut line: Line, max: f64) -> Line {
     let w = line.width();
     if w > max {
         line.size *= (0.68f64).max(max / w);
     }
+    if w * 0.68 > max {
+        line.text = cut(&line, max);
+    }
     line
+}
+
+/// As much of the text of a line as has room, with dots behind it.
+fn cut(line: &Line, max: f64) -> String {
+    let wide = |text: &str| Line { text: text.to_string(), ..line.clone() }.width() + line.space.max(0.0);
+    let mut room = max - wide("…");
+    let mut out = String::new();
+    for c in line.text.chars() {
+        room -= wide(c.encode_utf8(&mut [0; 4]));
+        if room < 0.0 {
+            break;
+        }
+        out.push(c);
+    }
+    format!("{}…", out.trim_end())
 }

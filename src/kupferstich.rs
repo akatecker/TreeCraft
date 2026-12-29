@@ -13,6 +13,9 @@ mod plates;
 mod scenery;
 mod wood;
 
+use std::collections::HashSet;
+
+use crate::chart::shortened;
 use crate::model::{Event, Tree};
 use crate::places::split_place;
 
@@ -172,6 +175,13 @@ pub const GENERATIONS: [u32; 6] = [2, 3, 4, 5, 6, 7];
 pub const MIN_GENERATIONS: u32 = 2;
 pub const MAX_GENERATIONS: u32 = 7;
 pub const DEFAULT_GENERATIONS: u32 = 5;
+/// More persons than this never fit on a sheet; a tree with more is drawn with fewer
+/// generations, or with the first children only, and says so below.
+const MAX_PERSONS: usize = 250;
+/// The most partners in one cartouche; the others are counted.
+const MAX_PARTNERS: usize = 8;
+/// The longest names in the automatic titles and in the footer.
+const NAME_MAX: usize = 60;
 /// Longest title and subtitle (characters); longer texts are cut.
 pub const MAX_TITLE_CHARS: usize = 120;
 pub const MAX_SUBTITLE_CHARS: usize = 160;
@@ -242,7 +252,8 @@ pub fn svg(tree: &Tree, root: &str, options: &Options) -> Result<String, String>
 /// Title and subtitle as they are chosen when the options leave them empty.
 pub fn automatic_titles(tree: &Tree, root: &str, options: &Options) -> (String, String) {
     let (_, surname) = name_parts(tree, root);
-    let name = plain_name(tree, root);
+    // The names in the titles are not endless; the title is also set smaller to fit.
+    let (name, surname) = (shortened(plain_name(tree, root), NAME_MAX), shortened(surname, NAME_MAX));
     match options.kind {
         Kind::Ancestors => {
             let n = options.generations();
@@ -255,7 +266,7 @@ pub fn automatic_titles(tree: &Tree, root: &str, options: &Options) -> (String, 
 /// A file name without extension for the drawing, e.g. "Lukas-Baumgartner-A1".
 pub fn file_stem(tree: &Tree, root: &str, options: &Options) -> String {
     let mut name = String::new();
-    for c in plain_name(tree, root).chars() {
+    for c in plain_name(tree, root).chars().take(80) {
         if c.is_alphanumeric() {
             name.push(c);
         } else if !name.ends_with('-') {
@@ -278,11 +289,25 @@ fn draw(tree: &Tree, root: &str, options: &Options) -> Result<Drawing, String> {
     if tree.person(root).is_none() {
         return Err(format!("Die Person {root} gibt es in diesem Stammbaum nicht."));
     }
-    let generations = options.generations();
-    let member = match options.kind {
-        Kind::Ancestors => ancestor(tree, root, 1, generations),
-        Kind::Descendants => descendant(tree, root, 1, generations, &mut vec![root.to_string()]),
+    let wanted = options.generations();
+    let mut generations = wanted;
+    let (member, all) = loop {
+        let mut left = MAX_PERSONS;
+        let member = match options.kind {
+            Kind::Ancestors => Some(ancestor(tree, root, 1, generations)),
+            Kind::Descendants => descendant(tree, root, 1, generations, &mut vec![root.to_string()], &mut left),
+        };
+        if left > 0 || generations <= MIN_GENERATIONS {
+            break (member.unwrap_or_default(), left > 0);
+        }
+        generations -= 1;
     };
+    let mut legend = LEGEND.to_string();
+    if !all {
+        legend.push_str(&format!("   ·   Zu viele Personen für ein Blatt: gezeigt sind die ersten {MAX_PERSONS}."));
+    } else if generations < wanted {
+        legend.push_str(&format!("   ·   Zu viele Personen für ein Blatt: gezeigt sind {generations} von {wanted} Generationen."));
+    }
     let (auto_title, auto_subtitle) = automatic_titles(tree, root, options);
     let cut = |text: &str, max: usize| -> String { text.trim().chars().take(max).collect() };
     let title = cut(&options.title, MAX_TITLE_CHARS);
@@ -303,8 +328,8 @@ fn draw(tree: &Tree, root: &str, options: &Options) -> Result<Drawing, String> {
         root: member,
         title: title.clone(),
         subtitle: if subtitle.is_empty() { auto_subtitle } else { subtitle },
-        footer: if source.is_empty() { String::new() } else { format!("Quelle: {source}") },
-        legend: LEGEND.to_string(),
+        footer: if source.is_empty() { String::new() } else { format!("Quelle: {}", shortened(source.to_string(), NAME_MAX)) },
+        legend,
         year: options.year.unwrap_or_else(|| crate::date::today().1.0).to_string(),
         width: (width / scale).round(),
         height: (height / scale).round(),
@@ -349,30 +374,40 @@ fn ancestor(tree: &Tree, xref: &str, generation: u32, generations: u32) -> Membe
 }
 
 /// A person with partners and children (sorted by birth) down to the chosen generation.
-/// `path` holds the persons from the root to this one, so a loop in the data ends.
-fn descendant(tree: &Tree, xref: &str, generation: u32, generations: u32, path: &mut Vec<String>) -> Member {
+/// `path` holds the persons from the root to this one, so a loop in the data ends; `left`
+/// is the number of persons the sheet still has room for (0: `None`).
+fn descendant(tree: &Tree, xref: &str, generation: u32, generations: u32, path: &mut Vec<String>, left: &mut usize) -> Option<Member> {
+    *left = left.checked_sub(1)?;
     let mut member = Member { person: person_text(tree, xref), ..Member::default() };
     let mut children: Vec<String> = Vec::new();
+    let mut known: HashSet<String> = path.iter().cloned().collect();
     for (family, partner) in tree.partner_families(xref) {
         if let Some(partner) = partner.filter(|p| tree.person(p).is_some()) {
             member.spouses.push((person_text(tree, &partner), union_text(tree, &family)));
         }
         for child in tree.family(&family).map(|f| f.children.clone()).unwrap_or_default() {
-            if tree.person(&child).is_some() && !path.contains(&child) && !children.contains(&child) {
+            if tree.person(&child).is_some() && known.insert(child.clone()) {
                 children.push(child);
             }
         }
     }
+    if member.spouses.len() > MAX_PARTNERS {
+        let others = member.spouses.split_off(MAX_PARTNERS).len();
+        let text = if others == 1 { "und ein weiterer".to_string() } else { format!("und {others} weitere") };
+        member.spouses.push((PersonText { given: text, ..PersonText::default() }, EventText::default()));
+    }
     if generation < generations {
         // Persons without a birth date keep their place in the file, after the dated ones.
-        children.sort_by_key(|child| tree.person(child).and_then(|p| p.birth.as_ref()).map(|e| e.date.sort_key()).unwrap_or(i32::MAX));
+        children.sort_by_cached_key(|child| tree.person(child).and_then(|p| p.birth.as_ref()).map(|e| e.date.sort_key()).unwrap_or(i32::MAX));
         for child in children {
             path.push(child.clone());
-            member.children.push(descendant(tree, &child, generation + 1, generations, path));
+            let child = descendant(tree, &child, generation + 1, generations, path, left);
             path.pop();
+            let Some(child) = child else { break };
+            member.children.push(child);
         }
     }
-    member
+    Some(member)
 }
 
 /// Given name(s) and surname of a person.
@@ -650,6 +685,81 @@ mod tests {
         assert_eq!(few.engraver.depth, 1);
         let many = draw(&demo, "I30", &Options { generations: 99, ..Options::default() }).unwrap();
         assert!(many.engraver.depth <= 6);
+    }
+
+    /// Somebody with this many children, each with this many again, and so on.
+    fn wide_tree(children: &[usize]) -> Tree {
+        let mut ged = String::from("0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Johann /Viele/\n1 FAMS @F1@\n1 BIRT\n2 DATE 1700\n");
+        let (mut ring, mut next) = (vec![1usize], 2usize);
+        for (generation, &count) in children.iter().enumerate() {
+            let mut born = Vec::new();
+            for parent in ring {
+                ged.push_str(&format!("0 @F{parent}@ FAM\n1 HUSB @I{parent}@\n"));
+                for n in next..next + count {
+                    ged.push_str(&format!("1 CHIL @I{n}@\n"));
+                    born.push((n, parent));
+                }
+                next += count;
+            }
+            for (n, parent) in &born {
+                ged.push_str(&format!("0 @I{n}@ INDI\n1 NAME Franz Xaver /Viele/\n1 FAMC @F{parent}@\n1 FAMS @F{n}@\n1 BIRT\n2 DATE 3 MAY {}\n2 PLAC Linz\n", 1730 + 30 * generation));
+            }
+            ring = born.iter().map(|b| b.0).collect();
+        }
+        tree_from(&ged)
+    }
+
+    /// Too many children or partners: the trunk stays narrower than the sheet, what has no
+    /// room is left out, and the sheet says so.
+    #[test]
+    fn a_family_too_big_for_the_sheet_is_shortened() {
+        let options = options(Kind::Descendants, 7, Format::A1, Orientation::Landscape);
+        // 1 + 8 + 64 + 384 persons.
+        let drawing = draw(&wide_tree(&[8, 8, 6]), "I1", &options).unwrap();
+        assert_eq!(drawing.engraver.nodes.len(), 73);
+        assert!(drawing.svg.contains("gezeigt sind 3 von 7 Generationen"));
+        let drawing = draw(&wide_tree(&[MAX_PERSONS + 50]), "I1", &options).unwrap();
+        assert_eq!(drawing.engraver.nodes.len(), MAX_PERSONS);
+        assert!(drawing.svg.contains(&format!("gezeigt sind die ersten {MAX_PERSONS}.")));
+        let few = draw(&wide_tree(&[60]), "I1", &options).unwrap();
+        assert!(!few.svg.contains("gezeigt sind"));
+        for engraver in [&drawing.engraver, &few.engraver] {
+            assert!(engraver.trunk_top < engraver.w * 0.25, "the trunk is {} wide on {}", engraver.trunk_top, engraver.w);
+            assert!(engraver.fork.iter().all(|f| f.1.abs() < engraver.trunk_top));
+        }
+
+        let mut ged = String::from("0 @I1@ INDI\n1 NAME Anton /Oft/\n1 SEX M\n");
+        for n in 1..=60 {
+            ged.push_str(&format!("1 FAMS @F{n}@\n"));
+        }
+        for n in 1..=60 {
+            ged.push_str(&format!("0 @W{n}@ INDI\n1 NAME Frau{n} /Oft/\n1 FAMS @F{n}@\n0 @F{n}@ FAM\n1 HUSB @I1@\n1 WIFE @W{n}@\n1 MARR\n2 DATE {}\n2 PLAC Linz\n", 1800 + n));
+        }
+        let tree = tree_from(&ged);
+        for format in Format::ALL {
+            let options = Options { format, ..options.clone() };
+            let drawing = draw(&tree, "I1", &options).unwrap();
+            check(&drawing, &options, format.name());
+            assert!(drawing.svg.contains(">und 52 weitere</text>"));
+        }
+    }
+
+    /// Names and places without an end are cut, so that the cartouche keeps its size.
+    #[test]
+    fn endless_names_stay_in_their_cartouche() {
+        for name in ["W".repeat(10_000), "Maria ".repeat(2_000), "Donaudampfschifffahrt".repeat(15)] {
+            let tree = tree_from(&format!(
+                "0 @I1@ INDI\n1 NAME {name} /{name}/\n1 FAMS @F1@\n1 BIRT\n2 DATE (keine Ahnung)\n2 PLAC {name}\n0 @I2@ INDI\n1 NAME {name} /{name}/\n1 FAMS @F1@\n1 FAMC @F2@\n1 DEAT\n2 PLAC {name}\n0 @F1@ FAM\n1 HUSB @I1@\n1 WIFE @I2@\n1 MARR\n2 DATE 1900\n2 PLAC {name}\n0 @F2@ FAM\n1 HUSB @I1@\n1 CHIL @I2@\n1 MARR\n2 DATE 1900\n2 PLAC {name}\n"
+            ));
+            for (kind, root) in [(Kind::Descendants, "I1"), (Kind::Ancestors, "I2")] {
+                for format in [Format::A0, Format::A3, Format::A4] {
+                    let options = options(kind, 3, format, Orientation::Portrait);
+                    let drawing = draw(&tree, root, &options).unwrap();
+                    check(&drawing, &options, &format!("{:.10}… {kind:?} {format:?}", name));
+                    assert!(!file_stem(&tree, root, &options).is_empty() && file_stem(&tree, root, &options).len() < 200);
+                }
+            }
+        }
     }
 
     #[test]

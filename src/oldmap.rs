@@ -33,6 +33,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::Datelike;
 
+use crate::chart::shortened;
 use crate::date::GedDate;
 use crate::gedcom::Node;
 use crate::model::Tree;
@@ -260,7 +261,8 @@ struct Finder<'a> {
     cache: HashMap<String, Option<(f64, f64)>>,
 }
 
-fn valid(lat: f64, lon: f64) -> bool {
+/// Coordinates that are a point on the earth (a file can say anything, even "N9999").
+pub(crate) fn valid(lat: f64, lon: f64) -> bool {
     lat.is_finite() && lon.is_finite() && (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)
 }
 
@@ -344,7 +346,7 @@ fn stations(tree: &Tree, xref: &str, finder: &mut Finder) -> Vec<render::Station
             continue;
         }
         let Some((lat, lon)) = finder.location(fact) else { continue };
-        let station = render::Station { lon, lat, place: place_name(&fact.child_text("PLAC")) };
+        let station = render::Station { lon, lat, place: shortened(place_name(&fact.child_text("PLAC")), NAME_MAX) };
         if let Some(order) = b {
             birth.push((order, station));
         } else if let Some(order) = d {
@@ -406,6 +408,11 @@ fn cut(text: &str, max: usize) -> String {
     text.trim().chars().take(max).collect()
 }
 
+/// The longest names of persons, places and trees in the texts of the map.
+const NAME_MAX: usize = 60;
+
+
+
 /// Everything the drawing needs, taken from the tree.
 fn data(tree: &Tree, locations: &Locations, root: &str, options: &Options) -> Result<render::Data, String> {
     if tree.person(root).is_none() {
@@ -428,7 +435,7 @@ fn data(tree: &Tree, locations: &Locations, root: &str, options: &Options) -> Re
         persons.push(render::Person { n: *n, stations });
     }
 
-    let name = plain_name(tree, root);
+    let name = shortened(plain_name(tree, root), NAME_MAX);
     let title = cut(&options.title, TITLE_MAX);
     let subtitle = cut(&options.subtitle, SUBTITLE_MAX);
     let (year, month, day) = options.date.unwrap_or_else(|| {
@@ -436,13 +443,14 @@ fn data(tree: &Tree, locations: &Locations, root: &str, options: &Options) -> Re
         (today.year(), today.month(), today.day())
     });
     let records = if tree.info.title.trim().is_empty() { tree.info.name.trim() } else { tree.info.title.trim() };
+    let records = shortened(records.to_string(), NAME_MAX);
     let drawn = format!("Gezeichnet am {day}. {} {year}", MONTHS[(month.clamp(1, 12) - 1) as usize]);
 
     // The lines of the four grandparents, named after their names at birth.
     let mut lines = Vec::new();
     for (n, who) in [(4, "Großvater väterlicherseits"), (5, "Großmutter väterlicherseits"), (6, "Großvater mütterlicherseits"), (7, "Großmutter mütterlicherseits")] {
         if let Some(xref) = ancestors.get(&n) {
-            lines.push((n as u8, format!("Linie {} ({who})", surname(tree, xref))));
+            lines.push((n as u8, format!("Linie {} ({who})", shortened(surname(tree, xref), NAME_MAX))));
         }
     }
     lines.push((0, format!("{name} und Eltern")));

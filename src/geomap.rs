@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use crate::chart::decimal_year;
 use crate::gedcom::Node;
 use crate::model::{Sex, Tree};
+use crate::oldmap::valid;
 use crate::places::{Locations, parse_degrees, split_place};
 
 /// Years per second the animation can run at.
@@ -124,7 +125,7 @@ struct Event {
 fn locate(place: &Node, locations: &Locations) -> Option<(Option<(f64, f64)>, Precision, String)> {
     let name = place.text().trim().to_string();
     if let Some(map) = place.child("MAP") {
-        if let (Some(lat), Some(lon)) = (parse_degrees(&map.child_text("LATI")), parse_degrees(&map.child_text("LONG"))) {
+        if let Some((lat, lon)) = parse_degrees(&map.child_text("LATI")).zip(parse_degrees(&map.child_text("LONG"))).filter(|c| valid(c.0, c.1)) {
             return Some((Some((lat, lon)), Precision::Exact, name));
         }
     }
@@ -135,7 +136,7 @@ fn locate(place: &Node, locations: &Locations) -> Option<(Option<(f64, f64)>, Pr
     let path = split_place(&name);
     for depth in 0..path.len() {
         let levels = path.len() - depth;
-        let Some(coords) = locations.exact(&path[..levels]) else { continue };
+        let Some(coords) = locations.exact(&path[..levels]).filter(|c| valid(c.0, c.1)) else { continue };
         let precision = if levels == 1 {
             // A country has places below it; "Wien" without anything else is a place.
             if depth > 0 || locations.has_children(&path[..1]) { Precision::Unknown } else { Precision::Exact }
@@ -205,8 +206,11 @@ fn person(tree: &Tree, locations: &Locations, xref: &str, missing: &mut HashMap<
     }
     let own = |event: &Option<crate::model::Event>| event.as_ref().filter(|e| e.date.is_valid()).and_then(|e| decimal_year(&e.date));
     let mut born = own(&record.birth).or_else(|| estimated_birth(tree, xref));
+    // A death in a year before the birth cannot be right: it counts as one without a date.
+    // (Within the year of birth the order is open: "1900" stands for the middle of the year.)
+    let death = own(&record.death).filter(|d| born.is_none_or(|b| d.floor() >= b.floor())).map(|d| d.max(born.unwrap_or(d)));
     // `None`: alive.
-    let mut died = if record.dead { own(&record.death).or(born.map(|b| b + MAXIMUM_AGE)) } else { None };
+    let mut died = if record.dead { death.or(born.map(|b| b + MAXIMUM_AGE)) } else { None };
     // The place of death from the burial, if it is not known otherwise.
     if let (false, Some((coords, precision, from, place)), Some(died)) = (death_place, burial, died) {
         events.push(Event { year: round3(died), coords, place, tag: "DEAT".into(), precision, from });
@@ -218,7 +222,7 @@ fn person(tree: &Tree, locations: &Locations, xref: &str, missing: &mut HashMap<
     if born.is_none() {
         born = Some(events[0].year);
     }
-    if record.dead && own(&record.death).is_none() {
+    if record.dead && death.is_none() {
         // Without a date of death nobody is shown long after the last trace.
         let last = events.last().map(|e| e.year + FALLBACK_YEARS_AFTER_LAST_EVENT).unwrap_or(f64::MAX);
         died = Some(died.map_or(last, |d| d.min(last.max(born.unwrap_or(last) + FALLBACK_YEARS_AFTER_LAST_EVENT))));
@@ -240,15 +244,20 @@ pub fn build(tree: &Tree, locations: &Locations, who: Who) -> Journey {
         Who::All => tree.of_type(crate::model::RecordType::Individual).map(|r| r.xref().to_string()).collect(),
         Who::Ancestors(root, generations) => {
             let mut result: Vec<String> = Vec::new();
+            let mut seen: HashSet<String> = HashSet::new();
             let mut level: Vec<String> = if tree.person(root).is_some() { vec![root.to_string()] } else { Vec::new() };
             for _ in 0..generations {
                 let mut next = Vec::new();
                 for xref in level {
-                    if result.contains(&xref) {
+                    if !seen.insert(xref.clone()) {
                         continue;
                     }
-                    next.extend([tree.father(&xref), tree.mother(&xref)].into_iter().flatten().filter(|p| !result.contains(p)));
+                    next.extend([tree.father(&xref), tree.mother(&xref)].into_iter().flatten().filter(|p| !seen.contains(p)));
                     result.push(xref);
+                }
+                // A loop in the data or the first generation is reached.
+                if next.is_empty() {
+                    break;
                 }
                 level = next;
             }
@@ -292,10 +301,11 @@ pub fn build(tree: &Tree, locations: &Locations, who: Who) -> Journey {
     for (place, visitors) in journey.places.iter_mut().zip(&visitors) {
         place.visitors = visitors.len();
     }
-    // From the earliest birth, rounded down to ten years, until today.
+    // From the earliest birth, rounded down to ten years, until today (births in the future,
+    // a typing error, must not turn the span around).
     let today = crate::date::today().1.0;
     journey.end = today;
-    journey.start = journey.persons.iter().map(|p| p.born).reduce(f64::min).map_or(today - 100, |first| ((first / 10.0).floor() * 10.0) as i32);
+    journey.start = journey.persons.iter().map(|p| p.born).reduce(f64::min).map_or(today - 100, |first| ((first / 10.0).floor() * 10.0) as i32).min(today);
     journey.missing = missing.into_iter().map(|(name, persons)| (name, persons.len())).collect();
     journey.missing.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     journey
@@ -820,4 +830,38 @@ mod tests {
         }
     }
 
+
+    fn tree_from(text: &str) -> Tree {
+        let store = Store::open_in_memory().unwrap();
+        let id = store.import("t", "T", text.as_bytes(), "").unwrap().tree_id;
+        store.load(id).unwrap()
+    }
+
+    #[test]
+    fn years_that_cannot_be_right() {
+        const LINZ: &str = "2 PLAC Linz\n3 MAP\n4 LATI N48.3\n4 LONG E14.3\n";
+        // Only somebody born in the future: the span of years must not be turned around.
+        let journey = build(&tree_from(&format!("0 @I1@ INDI\n1 NAME A /B/\n1 BIRT\n2 DATE 9999\n{LINZ}")), &Locations::default(), Who::All);
+        assert!(journey.start <= journey.end, "{} to {}", journey.start, journey.end);
+        // Dead before the birth: as if the date of death were not known.
+        let journey = build(&tree_from(&format!("0 @I1@ INDI\n1 NAME A /B/\n1 BIRT\n2 DATE 1900\n{LINZ}1 DEAT\n2 DATE 1850\n{LINZ}")), &Locations::default(), Who::All);
+        assert!(journey.persons[0].died.is_none_or(|d| d >= journey.persons[0].born), "{:?}", journey.persons[0].died);
+        // Born and dead in the same year stays as it is.
+        let journey = build(&tree_from(&format!("0 @I1@ INDI\n1 NAME A /B/\n1 BIRT\n2 DATE 1900\n{LINZ}1 DEAT\n2 DATE 3 JAN 1900\n{LINZ}")), &Locations::default(), Who::All);
+        assert!(journey.persons[0].died.is_some_and(|d| d.floor() == 1900.0 && d >= journey.persons[0].born));
+    }
+
+    #[test]
+    fn coordinates_that_are_not_on_the_earth() {
+        for (lat, lon) in [("N9999", "E14"), ("inf", "E14"), ("N48", "NaN"), ("N48", "E1e300"), ("-91", "0"), ("0", "181")] {
+            let place = crate::gedcom::parse_record(&format!("0 @X@ INDI\n1 BIRT\n2 PLAC Linz\n3 MAP\n4 LATI {lat}\n4 LONG {lon}\n")).children[0].children[0].clone();
+            assert!(locate(&place, &Locations::default()).is_none_or(|(coords, ..)| coords.is_none()), "{lat} {lon}");
+        }
+    }
+
+    #[test]
+    fn a_loop_of_ancestors_ends_with_any_number_of_generations() {
+        let tree = tree_from("0 @I1@ INDI\n1 NAME A /X/\n1 FAMS @F1@\n1 FAMC @F2@\n1 BIRT\n2 DATE 1900\n0 @I2@ INDI\n1 NAME B /X/\n1 FAMC @F1@\n1 FAMS @F2@\n1 BIRT\n2 DATE 1900\n0 @F1@ FAM\n1 HUSB @I1@\n1 CHIL @I2@\n0 @F2@ FAM\n1 HUSB @I2@\n1 CHIL @I1@\n");
+        assert!(build(&tree, &Locations::default(), Who::Ancestors("I1", usize::MAX)).persons.len() <= 2);
+    }
 }

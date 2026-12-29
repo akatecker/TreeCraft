@@ -426,7 +426,7 @@ impl<'a> Ctx<'a> {
                 }
             }
         }
-        children.sort_by_key(|(child, _)| self.sort_key(child));
+        children.sort_by_cached_key(|(child, _)| self.sort_key(child));
         for (child, nodes) in children {
             units.extend(self.partner_entry(spouse, &child, nodes, Role::Stepchild, 2, None, None, None).map(RawUnit::single));
         }
@@ -549,7 +549,7 @@ impl<'a> Ctx<'a> {
                 }
             }
         }
-        result.sort_by_key(|(child, _, _)| self.sort_key(child));
+        result.sort_by_cached_key(|(child, _, _)| self.sort_key(child));
         result
     }
 
@@ -563,7 +563,7 @@ impl<'a> Ctx<'a> {
                 result.push((child, way));
             }
         }
-        result.sort_by_key(|(child, _)| self.sort_key(child));
+        result.sort_by_cached_key(|(child, _)| self.sort_key(child));
         result
     }
 
