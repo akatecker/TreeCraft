@@ -85,7 +85,9 @@ jobs:
           if-no-files-found: error
 
   macos:
-    runs-on: macos-latest
+    # Die Rechner mit Apple-Prozessor (macos-latest) waren beim ersten Versuch ausgebucht.
+    # Gebaut wird hier wie dort für beide Prozessoren.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
