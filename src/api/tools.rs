@@ -496,7 +496,7 @@ fn list() -> Vec<Tool> {
         "id:string title:string",
         Tree(write::merge_records),
     );
-    let step = || number("Nummer des Schritts (step aus einer Antwort oder change_log). Nötig, wenn er vom Nutzer selbst stammt.", 1, i64::MAX);
+    let step = || number("Nummer des Schritts (step aus einer Antwort oder change_log). Nötig, wenn er nicht aus dieser Sitzung stammt.", 1, i64::MAX);
     let undone = "changed:boolean step:integer label:string records:array next_undo:object|null";
     t.add("undo", "Rückgängig", Change, "Nimmt den letzten Schritt zurück. Schritte des Nutzers nur, wenn step ihn nennt.", &[("step", step())], &[], undone, Tree(write::undo));
     t.add("redo", "Wiederholen", Change, "Wiederholt den Schritt, der zuletzt zurückgenommen wurde.", &[("step", step())], &[], undone, Tree(write::redo));

@@ -865,7 +865,7 @@ fn step_back(cx: &mut Cx<'_>, args: &Args, backwards: bool) -> Result<Value> {
             return Err(ApiError::refused(format!("Als Nächstes lässt sich Schritt {step} („{label}“) {word}, nicht Schritt {wanted}. Es geht nur der Reihe nach; die Schritte zeigt change_log.")));
         }
         None if !label.starts_with(cx.store.label_prefix) => {
-            return Err(ApiError::refused(format!("Schritt {step} („{label}“) stammt nicht von hier, sondern vom Nutzer selbst. Frage ihn; wenn er es will, rufe das Werkzeug mit step={step} auf.")));
+            return Err(ApiError::refused(format!("Schritt {step} („{label}“) stammt nicht aus dieser Sitzung, sondern vom Nutzer oder von einem anderen Programm. Frage den Nutzer; wenn er es will, rufe das Werkzeug mit step={step} auf.")));
         }
         _ => {}
     }
