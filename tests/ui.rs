@@ -666,3 +666,108 @@ fn the_old_map_is_shown_and_written_for_a_plotter_roll() {
     assert_eq!(exported(&harness), DEMO_GEDCOM, "a report changes nothing");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A place search service on this computer (it speaks like Nominatim): it knows Hallstatt
+/// as written, "Sankt Peter" only without its old region and twice, and nothing else.
+/// Returns its address and what it was asked.
+fn place_service() -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = asked.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let mut request = Vec::new();
+            let mut buffer = [0u8; 2048];
+            while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+                match stream.read(&mut buffer) {
+                    Ok(n) if n > 0 => request.extend_from_slice(&buffer[..n]),
+                    _ => break,
+                }
+            }
+            let request = String::from_utf8_lossy(&request).to_string();
+            let line = request.lines().next().unwrap_or("").to_string();
+            assert!(request.to_lowercase().contains("user-agent: treecraft/"), "the program says who it is: {request}");
+            let body = if line.contains("q=Hallstatt%2C%20Ober%C3%B6sterreich%2C%20%C3%96sterreich ") {
+                r#"[{"lat":"47.5622","lon":"13.6493","addresstype":"village","name":"Hallstatt","display_name":"Hallstatt, Bezirk Gmunden, Oberösterreich, Österreich"}]"#
+            } else if line.contains("q=Sankt%20Peter%2C%20%C3%96sterreich ") {
+                r#"[{"lat":"48.25","lon":"14.5","addresstype":"village","name":"Sankt Peter","display_name":"Sankt Peter, Niederösterreich, Österreich"},{"lat":"47.1","lon":"14.2","addresstype":"hamlet","name":"Sankt Peter","display_name":"Sankt Peter, Steiermark, Österreich"}]"#
+            } else {
+                "[]"
+            };
+            log.lock().unwrap().push(line);
+            let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+        }
+    });
+    (address, asked)
+}
+
+#[test]
+fn coordinates_are_found_on_the_internet_and_taken_after_a_look() {
+    let (address, asked) = place_service();
+    let store = Store::open_in_memory().unwrap();
+    store.set_setting("geocode_server", &address).unwrap();
+    let gedcom = "0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Maria /Erfunden/\n1 SEX F\n1 BIRT\n2 DATE 1850\n2 PLAC Hallstatt, Oberösterreich, Österreich\n\
+        1 RESI\n2 PLAC Sankt Peter, Herzogtum Erfunden, Österreich\n1 DEAT\n2 PLAC Nirgendwo, Atlantis\n\
+        1 BURI\n2 PLAC Wien, Österreich\n3 MAP\n4 LATI N48.2082\n4 LONG E16.3738\n0 TRLR\n";
+    store.import("orte", "Orte", gedcom.as_bytes(), "orte.ged").unwrap();
+    let mut harness = harness_with(store);
+    click(&mut harness, "Orte");
+    // Wien has its coordinates in the file; three places have none.
+    assert!(harness.query_by_label("3 Orte der Liste ohne eigene Koordinaten").is_some());
+    click(&mut harness, "Koordinaten im Internet suchen …");
+    // Before anything is sent, the program says what will be sent and where to.
+    assert!(harness.query_by_label_contains("nur die Namen der Orte, keine Personen und keine Daten").is_some());
+    assert!(asked.lock().unwrap().is_empty());
+    shot(&mut harness, "66-koordinaten-frage");
+    click(&mut harness, "Suchen");
+    for _ in 0..200 {
+        harness.run_steps(2);
+        if !app(&harness).geocode_running() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(!app(&harness).geocode_running());
+    harness.run_steps(3);
+    shot(&mut harness, "67-koordinaten-vorschlaege");
+    // Only names of places were asked, the place as written first, then shorter.
+    let questions = asked.lock().unwrap().clone();
+    assert_eq!(questions.len(), 5, "{questions:?}");
+    assert!(questions.iter().all(|q| q.starts_with("GET /search?format=jsonv2&limit=5&accept-language=de&q=") && !q.contains("Maria") && !q.contains("Erfunden%2F") && !q.contains("1850")), "{questions:?}");
+    assert!(questions.iter().any(|q| q.contains("q=Hallstatt%2C%20Ober%C3%B6sterreich%2C%20%C3%96sterreich ")));
+    assert!(questions.iter().any(|q| q.contains("q=Nirgendwo%2C%20Atlantis ")) && questions.iter().any(|q| q.contains("q=Nirgendwo ")));
+    // Hallstatt was found as written and is ticked; Sankt Peter only without its region,
+    // so it waits for a look; nothing was found for the third place.
+    assert!(harness.query_by_label("Hallstatt, Bezirk Gmunden, Oberösterreich, Österreich").is_some());
+    assert!(harness.query_by_label("bitte prüfen").is_some() && harness.query_by_label("nichts gefunden").is_some());
+    assert!(harness.query_by_label_contains("für 2 Orte Vorschläge, 1 ohne Treffer").is_some());
+    assert!(app(&harness).store.locations().unwrap().is_empty(), "nothing is taken unseen");
+    click(&mut harness, "Ausgewählte übernehmen (1)");
+    let rows = app(&harness).store.locations().unwrap();
+    let hallstatt = rows.iter().find(|l| l.name == "Hallstatt").unwrap();
+    assert_eq!((hallstatt.lat, hallstatt.lon), (Some(47.5622), Some(13.6493)));
+    assert_eq!(rows.iter().filter(|l| l.lat.is_some()).count(), 1);
+    assert!(harness.query_by_label("2 Orte der Liste ohne eigene Koordinaten").is_some());
+    // The doubtful one, ticked by hand.
+    harness.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Sankt Peter, Herzogtum Erfunden, Österreich").click();
+    harness.run_steps(3);
+    click(&mut harness, "Ausgewählte übernehmen (1)");
+    let rows = app(&harness).store.locations().unwrap();
+    assert_eq!(rows.iter().find(|l| l.name == "Sankt Peter").map(|l| (l.lat, l.lon)), Some((Some(48.25), Some(14.5))));
+    // A second search asks nothing again: every answer was kept.
+    click(&mut harness, "Koordinaten im Internet suchen …");
+    click(&mut harness, "Suchen");
+    for _ in 0..200 {
+        harness.run_steps(2);
+        if !app(&harness).geocode_running() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(asked.lock().unwrap().len(), 5);
+    assert!(harness.query_by_label("nichts gefunden").is_some());
+    assert_eq!(exported(&harness), gedcom.as_bytes(), "the coordinates are kept beside the tree, the file stays as it was");
+}

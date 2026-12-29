@@ -298,4 +298,18 @@ mod tests {
         search("http://127.0.0.1:9", &["Graz".into()], &kept, &stop, &tx, &|| {});
         assert!(matches!(rx.try_iter().collect::<Vec<_>>().as_slice(), [Event::End]));
     }
+
+    /// One question to the public service (not run with the other tests: it needs the
+    /// internet, and the service asks to be spared). `cargo test --lib public_service -- --ignored`
+    #[test]
+    #[ignore]
+    fn the_public_service_answers() {
+        let place = "Steyr, Oberösterreich, Österreich";
+        let json = Client::new(DEFAULT_SERVER).fetch(&queries(place)[0]).unwrap();
+        let hits = parse(&json).unwrap();
+        let hit = hits.first().expect("Steyr is known");
+        assert!(plausible(place, hit), "{hit:?}");
+        assert!((hit.lat - 48.04).abs() < 0.1 && (hit.lon - 14.42).abs() < 0.1, "{hit:?}");
+        println!("{hits:?}");
+    }
 }
