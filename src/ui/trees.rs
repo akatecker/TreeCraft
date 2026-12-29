@@ -6,13 +6,48 @@ use egui::RichText;
 
 use super::{Action, App, Dialog, View, style, widgets};
 
+/// The file name offered for an export: with the day, so that the imported file is not
+/// overwritten by accident.
+pub(super) fn export_name(name: &str) -> String {
+    let (_, (year, month, day)) = crate::date::today();
+    let name: String = name.chars().map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control() { '_' } else { c }).collect();
+    format!("{name} {year}-{month:02}-{day:02}.ged")
+}
+
+/// Writes a file in one piece: an older file of that name stays as it is until the new
+/// one is complete.
+pub(super) fn write_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let failed = |e: std::io::Error| format!("{} konnte nicht geschrieben werden: {e}", path.display());
+    // A link stays a link: the file it points to is replaced.
+    let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let part = target.with_file_name(format!(".{}.{}.teil", target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), std::process::id()));
+    if let Err(e) = std::fs::write(&part, bytes) {
+        let _ = std::fs::remove_file(&part);
+        // Some folders allow writing a file but not adding one.
+        return if e.kind() == std::io::ErrorKind::PermissionDenied && target.is_file() { std::fs::write(&target, bytes).map_err(failed) } else { Err(failed(e)) };
+    }
+    std::fs::rename(&part, &target).map_err(|e| {
+        let _ = std::fs::remove_file(&part);
+        failed(e)
+    })
+}
+
 impl App {
+    /// The title, with a number behind it if another tree is called that already.
+    pub(super) fn free_title(&self, title: &str) -> String {
+        let taken = |t: &str| self.trees.iter().any(|i| i.title == t);
+        if !taken(title) {
+            return title.to_string();
+        }
+        (2..).map(|n| format!("{title} {n}")).find(|t| !taken(t)).unwrap_or_default()
+    }
+
     pub(super) fn trees_view(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            if ui.button(RichText::new("GEDCOM-Datei importieren …").strong()).clicked() {
+        ui.horizontal_wrapped(|ui| {
+            if ui.button(RichText::new("GEDCOM-Datei importieren …").strong()).on_hover_text("Liest einen Stammbaum aus einem anderen Programm oder von webtrees ein. Die Datei selbst wird nicht verändert.").clicked() {
                 self.actions.push(Action::ImportDialog);
             }
-            if ui.button("Neuer leerer Stammbaum").clicked() {
+            if ui.button("Neuer leerer Stammbaum").on_hover_text("Beginnt einen zweiten Stammbaum. Die vorhandenen bleiben, wie sie sind.").clicked() {
                 self.actions.push(Action::NewTree);
             }
             if ui.button("Beispielbaum laden").on_hover_text("Eine erfundene Familie zum Ausprobieren").clicked() {
@@ -24,49 +59,53 @@ impl App {
         let mut rename = None;
         let mut update_chan = self.store.update_chan;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            ui.set_max_width(980.0);
+            ui.set_max_width(ui.available_width().min(980.0));
             if self.trees.is_empty() {
-                ui.weak("Noch kein Stammbaum vorhanden.");
+                ui.weak("Noch kein Stammbaum vorhanden. Importiere eine GEDCOM-Datei, lade den Beispielbaum oder beginne einen leeren.");
             }
             for info in &self.trees {
                 let actions = &mut self.actions;
                 widgets::card(ui, "", |ui| {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label(RichText::new(&info.title).font(style::semibold(16.0)));
                         if current == Some(info.id) {
                             ui.label(RichText::new("geöffnet").color(style::OK));
                         }
                     });
-                    let records = self.store.count("record", info.id).unwrap_or(0);
-                    let mut about = vec![format!("Kurzname {}", info.name), format!("{records} Datensätze"), format!("angelegt {}", info.created.get(..10).unwrap_or(&info.created))];
-                    about.push(format!("Kodierung {}{}", info.encoding.name(), if info.bom { " mit BOM" } else { "" }));
-                    about.push(format!("Zeilenende {}", info.eol.name()));
-                    ui.label(RichText::new(about.join("  ·  ")).weak());
+                    // Without the head and the end of the file, as in the status bar.
+                    let records = self.store.count("record", info.id).unwrap_or(0).saturating_sub(2);
+                    let about = [format!("Kurzname {}", info.name), format!("{records} Datensätze"), format!("angelegt {}", info.created.get(..10).unwrap_or(&info.created))];
+                    let format = format!("Kodierung {}{}, Zeilenende {}. So wird die Datei auch wieder geschrieben.", info.encoding.name(), if info.bom { " mit BOM" } else { "" }, info.eol.name());
+                    ui.label(RichText::new(about.join("  ·  ")).weak()).on_hover_text(format);
                     if !info.source_file.is_empty() {
-                        ui.label(RichText::new(format!("Importiert aus {}", info.source_file)).small().weak());
+                        widgets::cell(ui, RichText::new(format!("Importiert aus {}", info.source_file)).small().weak());
                     }
-                    ui.label(RichText::new(if info.media_dir.is_empty() { "Medienordner: nicht festgelegt (gesucht wird neben der importierten Datei)".to_string() } else { format!("Medienordner: {}", info.media_dir) }).small().weak());
+                    if info.media_dir.is_empty() {
+                        ui.label(RichText::new("Medienordner: nicht festgelegt").small().weak()).on_hover_text("Bilder und Dokumente werden neben der importierten Datei gesucht.");
+                    } else {
+                        widgets::cell(ui, RichText::new(format!("Medienordner: {}", info.media_dir)).small().weak());
+                    }
                     ui.add_space(4.0);
                     ui.horizontal_wrapped(|ui| {
-                        if current != Some(info.id) && ui.button("Öffnen").clicked() {
+                        if current != Some(info.id) && ui.button("Öffnen").on_hover_text("Mit diesem Stammbaum arbeiten").clicked() {
                             actions.push(Action::OpenTree(info.id));
                         }
                         if ui.button("Exportieren …").on_hover_text("Als GEDCOM-Datei in der Kodierung der importierten Datei. Was nicht geändert wurde, steht Zeichen für Zeichen wieder so in der Datei.").clicked() {
                             actions.push(Action::ExportDialog { tree: info.id, utf8: false });
                         }
-                        if info.encoding != crate::encoding::Encoding::Utf8 && ui.button("Als UTF-8 exportieren …").clicked() {
+                        if info.encoding != crate::encoding::Encoding::Utf8 && ui.button("Als UTF-8 exportieren …").on_hover_text("Für Programme, die mit der alten Kodierung nicht zurechtkommen. Der Inhalt ist derselbe.").clicked() {
                             actions.push(Action::ExportDialog { tree: info.id, utf8: true });
                         }
-                        if ui.button("Umbenennen …").clicked() {
+                        if ui.button("Umbenennen …").on_hover_text("Ändert den Titel und den Kurznamen, nicht die Daten").clicked() {
                             rename = Some(Dialog::Rename { id: info.id, name: info.name.clone(), title: info.title.clone() });
                         }
-                        if ui.button("Medienordner …").clicked() {
+                        if ui.button("Medienordner …").on_hover_text("Wählt den Ordner, in dem die Fotos und Dokumente dieses Stammbaums liegen").clicked() {
                             actions.push(Action::MediaDirDialog(info.id));
                         }
-                        if ui.button("Löschen …").clicked() {
+                        if ui.button("Löschen …").on_hover_text("Entfernt den ganzen Stammbaum aus TreeCraft, nach einer Rückfrage").clicked() {
                             actions.push(Action::Confirm {
                                 title: "Stammbaum löschen?".into(),
-                                text: format!("„{}“ wird mit allen {records} Datensätzen und seinem Änderungsprotokoll aus TreeCraft gelöscht. Das lässt sich nicht zurücknehmen. Die importierte GEDCOM-Datei bleibt unberührt.", info.title),
+                                text: format!("„{}“ wird mit allen {records} Datensätzen und seinem Änderungsprotokoll aus TreeCraft gelöscht. Das lässt sich nicht zurücknehmen.\n\nWenn du ihn vielleicht noch brauchst, exportiere ihn vorher: Was du seit dem Import geändert hast, steht nur hier. Die importierte GEDCOM-Datei bleibt unberührt.", info.title),
                                 button: "Endgültig löschen".into(),
                                 then: Box::new(Action::DeleteTree(info.id)),
                             });
@@ -77,21 +116,23 @@ impl App {
             }
             ui.add_space(8.0);
             widgets::card(ui, "Einstellungen", |ui| {
-                ui.checkbox(&mut update_chan, "Beim Bearbeiten das Änderungsdatum (CHAN) in den Datensatz schreiben");
-                ui.label(RichText::new("So hält es auch webtrees. Ohne Haken ändert sich an einem Datensatz nur, was bearbeitet wurde.").small().weak());
+                ui.checkbox(&mut update_chan, "Beim Bearbeiten das Änderungsdatum in den Datensatz schreiben").on_hover_text("Trägt in jeden geänderten Datensatz ein, wann er zuletzt geändert wurde (GEDCOM-Zeile CHAN), wie es auch webtrees tut. Ohne Haken ändert sich nur, was du bearbeitest.");
             });
             ui.add_space(8.0);
             widgets::card(ui, "Über TreeCraft", |ui| {
                 ui.label(format!("TreeCraft {} – Stammbäume am eigenen Rechner, mit GEDCOM-Import und -Export.", env!("CARGO_PKG_VERSION")));
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("Datenbank: {}", self.store.path.display())).small().weak());
-                    if ui.small_button(format!("Im {} zeigen", crate::platform::FILE_MANAGER)).clicked() {
+                    if ui.small_button(format!("Im {} zeigen", crate::platform::FILE_MANAGER)).on_hover_text("Öffnet den Ordner mit der Datenbank, etwa um sie zu sichern. In ihr stehen alle Stammbäume.").clicked() {
                         if let Some(dir) = self.store.path.parent() {
                             let _ = crate::platform::open_path(dir);
                         }
                     }
+                    widgets::cell(ui, RichText::new(format!("Datenbank: {}", self.store.path.display())).small().weak());
                 });
-                ui.label(RichText::new("TreeCraft arbeitet ohne Internet. Nur die Online-Karte lädt, wenn sie eingeschaltet wird, Kartenbilder von OpenStreetMap.").small().weak());
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("TreeCraft arbeitet ohne Internet.").small().weak());
+                    widgets::help(ui, "Ausnahmen, die du selbst einschaltest: Die Online-Karte lädt Kartenbilder von OpenStreetMap, und die Koordinatensuche schickt nach einer Rückfrage die Namen von Orten an einen Suchdienst.");
+                });
                 ui.label(RichText::new("Freie Software unter der GNU General Public License 3.0 oder später; Teile der Tabellen und Regeln stammen aus webtrees.").small().weak());
             });
             ui.add_space(16.0);
@@ -105,7 +146,18 @@ impl App {
         }
     }
 
-    pub(super) fn import(&mut self, path: &Path) {
+    /// Reads a file as a new tree. A file that is here already is asked about first.
+    pub(super) fn import(&mut self, path: &Path, again: bool) {
+        if let Some(info) = self.trees.iter().find(|t| !t.source_file.is_empty() && Path::new(&t.source_file) == path).filter(|_| !again) {
+            let day = info.created.get(..10).unwrap_or(&info.created);
+            self.dialog = Some(Dialog::Confirm {
+                title: "Datei noch einmal importieren?".into(),
+                text: format!("Diese Datei wurde schon importiert: „{}“ vom {day}.\n\nEin zweiter Import ergibt einen zweiten Stammbaum, der von dem ersten nichts weiß: Was du dort geändert hast, fehlt darin.", info.title),
+                button: "Noch einmal importieren".into(),
+                then: Some(Box::new(Action::ImportAgain(path.to_path_buf()))),
+            });
+            return;
+        }
         let bytes = match std::fs::read(path) {
             Ok(bytes) => bytes,
             Err(e) => {
@@ -114,11 +166,11 @@ impl App {
             }
         };
         let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "Stammbaum".into());
-        match self.store.import(&name, &name, &bytes, &path.to_string_lossy()) {
+        match self.store.import(&name, &self.free_title(&name), &bytes, &path.to_string_lossy()) {
             Ok(report) => {
                 self.open_tree(report.tree_id);
                 self.view = View::Home;
-                self.info(format!("{} importiert: {} Datensätze, Kodierung {}. Die Datei selbst bleibt unverändert.", name, report.records.saturating_sub(1), report.encoding.name()));
+                self.info(format!("{} importiert: {} Datensätze, Kodierung {}. Die Datei selbst bleibt unverändert.", name, report.records.saturating_sub(2), report.encoding.name()));
             }
             Err(e) => self.error(format!("{}: {e}", path.display())),
         }
@@ -126,7 +178,7 @@ impl App {
 
     pub(super) fn export(&mut self, tree: i64, utf8: bool, path: &Path) {
         let result = self.store.export(tree, utf8).map_err(|e| e.to_string()).and_then(|exported| {
-            std::fs::write(path, &exported.bytes).map_err(|e| format!("Die Datei konnte nicht geschrieben werden: {e}"))?;
+            write_file(path, &exported.bytes)?;
             Ok(exported)
         });
         match result {
@@ -139,9 +191,10 @@ impl App {
     }
 
     pub(super) fn load_demo(&mut self) {
-        match self.store.import("Beispiel", "Beispiel: Familie Baumgartner", super::DEMO_GEDCOM, "") {
+        match self.store.import("Beispiel", &self.free_title("Beispiel: Familie Baumgartner"), super::DEMO_GEDCOM, "") {
             Ok(report) => {
-                self.import_places(super::DEMO_PLACES);
+                // Coordinates that are here already are better than those of the example.
+                let _ = self.add_places(super::DEMO_PLACES);
                 self.open_tree(report.tree_id);
                 self.view = View::Home;
                 self.info("Beispielbaum geladen: eine erfundene Familie mit 33 Personen.");

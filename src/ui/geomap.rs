@@ -47,6 +47,15 @@ fn faded(color: Color32, alpha: f32) -> Color32 {
     color.gamma_multiply(alpha.clamp(0.0, 1.0))
 }
 
+impl GeoMapState {
+    /// Another tree has other persons and other years.
+    pub fn forget_tree(&mut self) {
+        self.key.clear();
+        self.list = None;
+        self.playing = false;
+    }
+}
+
 /// The points of a part of a circle, clockwise from the angle `a0` (0 = to the right).
 fn arc(centre: Pos2, r: f32, a0: f32, a1: f32) -> Vec<Pos2> {
     let steps = (((a1 - a0).abs() * r / 2.5).ceil() as usize).clamp(2, 180);
@@ -212,42 +221,42 @@ impl App {
         let (start, end) = (journey.start as f64, journey.end as f64);
         let mut fit = false;
         ui.horizontal_wrapped(|ui| {
-            if ui.selectable_label(!state.all, "Vorfahren von").clicked() {
+            if ui.selectable_label(!state.all, "Vorfahren von").on_hover_text("Nur diese Person und ihre Vorfahren").clicked() {
                 state.all = false;
             }
             if !state.all {
                 widgets::person_line(ui, tree, root, &mut self.actions);
-                if ui.button("Person wählen …").clicked() {
+                if ui.button("Person wählen …").on_hover_text("Die Karte für eine andere Person zeigen").clicked() {
                     self.actions.push(Action::Pick { rtype: RecordType::Individual, target: PickTarget::ChartRoot });
                 }
                 ui.label("Generationen");
-                ui.add(egui::DragValue::new(&mut state.generations).range(1..=10));
+                ui.add(egui::DragValue::new(&mut state.generations).range(1..=10)).on_hover_text("Wie weit zurück die Vorfahren gezeigt werden. Ziehen oder anklicken und tippen.");
             }
             if ui.selectable_label(state.all, "Alle Personen").on_hover_text("Jede Person des Stammbaums, von der ein Ort auf der Karte bekannt ist").clicked() {
                 state.all = true;
             }
         });
-        ui.horizontal(|ui| {
-            if ui.add(egui::Button::new(if state.playing { "Pause" } else { "▶  Abspielen" }).min_size(Vec2::new(104.0, 0.0))).clicked() {
+        ui.horizontal_wrapped(|ui| {
+            if ui.add(egui::Button::new(if state.playing { "Pause" } else { "▶  Abspielen" }).min_size(Vec2::new(104.0, 0.0))).on_hover_text("Lässt die Jahre ablaufen: Die Punkte wandern dorthin, wo die Personen lebten. Ein Klick auf eine Person hält an.").clicked() {
                 state.playing = !state.playing;
                 if state.playing && state.t >= end {
                     state.t = start;
                 }
             }
             ui.label(RichText::new(format!("{}", state.t.floor() as i64)).font(style::bold(20.0)));
-            ui.spacing_mut().slider_width = (ui.available_width() - 330.0).clamp(120.0, 600.0);
+            ui.spacing_mut().slider_width = (ui.available_width() - 330.0).clamp(80.0, 600.0);
             ui.add(egui::Slider::new(&mut state.t, start..=end).show_value(false)).on_hover_text("Das Jahr, das die Karte zeigt");
             egui::ComboBox::from_id_salt("geomap-rate").selected_text(format!("{:.0} Jahre/s", state.rate)).width(92.0).show_ui(ui, |ui| {
                 for rate in geomap::RATES {
                     ui.selectable_value(&mut state.rate, rate, format!("{rate:.0} Jahre/s"));
                 }
-            }).response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Geschwindigkeit"));
+            }).response.on_hover_text("Wie schnell die Jahre beim Abspielen vergehen").widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Geschwindigkeit"));
         });
         ui.horizontal_wrapped(|ui| {
-            if ui.button("−").clicked() {
+            if ui.button("−").on_hover_text("Verkleinern (auch mit dem Mausrad)").clicked() {
                 state.view.zoom = (state.view.zoom - 1.0).max(1.0);
             }
-            if ui.button("+").clicked() {
+            if ui.button("+").on_hover_text("Vergrößern (auch mit dem Mausrad)").clicked() {
                 state.view.zoom = (state.view.zoom + 1.0).min(18.0);
             }
             if ui.button("Ausschnitt").on_hover_text("Den Teil der Karte zeigen, in dem die meisten lebten").clicked() {
@@ -258,14 +267,15 @@ impl App {
             if journey.without > 0 {
                 ui.label(RichText::new(format!("{} ohne Ort auf der Karte", journey.without)).weak()).on_hover_text("Personen, von denen kein Ereignis mit Datum und einem Ort mit Koordinaten bekannt ist.");
             }
-            if !journey.missing.is_empty() && ui.link(format!("{} Orte ohne Koordinaten", journey.missing.len())).on_hover_text("Diese Orte liegen nur ungefähr oder gar nicht auf der Karte. Unter „Orte“ lassen sich die Koordinaten ergänzen.").clicked() {
+            if !journey.missing.is_empty() && ui.link(if journey.missing.len() == 1 { "1 Ort ohne Koordinaten".to_string() } else { format!("{} Orte ohne Koordinaten", journey.missing.len()) }).on_hover_text("Diese Orte liegen nur ungefähr oder gar nicht auf der Karte. Unter „Orte“ lassen sich die Koordinaten ergänzen.").clicked() {
                 self.places.only_missing = true;
+                self.places.filter.clear();
                 self.actions.push(Action::Go(View::Places));
             }
         });
         if journey.persons.is_empty() {
             ui.add_space(12.0);
-            ui.label("Von niemandem ist ein Ereignis mit Datum und einem Ort mit Koordinaten bekannt. Unter „Orte“ lassen sich Koordinaten eintragen oder aus webtrees übernehmen.");
+            ui.label("Noch ist von niemandem ein Ereignis mit Datum und einem Ort mit Koordinaten bekannt. Unter „Orte“ kannst du Koordinaten eintragen, importieren oder im Internet suchen.");
             return;
         }
         if (fit || !state.view.fitted) && ui.available_width() > 50.0 {
@@ -413,7 +423,7 @@ impl App {
                     ui.horizontal(|ui| {
                         // Several points of the map in one circle: zooming in splits it.
                         let spots: std::collections::HashSet<usize> = bubble.members.iter().map(|m| m.state.at).collect();
-                        zoom_in = spots.len() > 1 && ui.button("Heranzoomen").clicked();
+                        zoom_in = spots.len() > 1 && ui.button("Heranzoomen").on_hover_text("Vergrößert, bis die Orte dieses Kreises einzeln zu sehen sind").clicked();
                         close = ui.button("Schließen").clicked();
                     });
                     egui::ScrollArea::vertical().max_height(height - 110.0).id_salt("geomap-list").show(ui, |ui| {

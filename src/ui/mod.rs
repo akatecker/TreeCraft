@@ -142,6 +142,8 @@ pub enum Action {
     OpenTree(i64),
     ImportDialog,
     Import(PathBuf),
+    /// The same file once more: a second tree.
+    ImportAgain(PathBuf),
     LoadDemo,
     NewTree,
     ExportDialog { tree: i64, utf8: bool },
@@ -153,6 +155,10 @@ pub enum Action {
     SaveEdit,
     CancelEdit,
     SaveRaw,
+    /// Save what is open although the record was changed by another program.
+    SaveOver,
+    /// Save the record being edited and go on, unless it could not be saved.
+    SaveAnd(Option<Box<Action>>),
     NewRecord(RecordType),
     Delete(String),
     PersonDialog(PersonTarget),
@@ -217,6 +223,10 @@ pub struct Cache {
     pub locations: Option<crate::places::Locations>,
     pub stats: Option<crate::stats::Stats>,
     pub findings: Option<Vec<crate::checks::Finding>>,
+    /// The folded text of each finding the filter looks in.
+    pub findings_hay: Option<Vec<String>>,
+    /// The anniversaries of (year, month, day or whole month).
+    pub anniversaries: HashMap<(i32, u32, Option<u32>), Vec<crate::stats::Anniversary>>,
     pub duplicates: Option<Vec<crate::checks::Duplicate>>,
     pub search: Option<(String, Vec<(RecordType, Vec<String>)>)>,
     pub scene: Option<(String, crate::chart::Scene)>,
@@ -259,6 +269,11 @@ pub struct App {
     calendar: reports::CalendarState,
     checks: reports::ChecksState,
     changes_selected: Option<i64>,
+    /// A record that was just created and the revision of the tree then: given up without
+    /// an entry, it is taken away again.
+    fresh: Option<(String, i64)>,
+    /// When a click led to another view.
+    view_since: f64,
     /// The window may close: nothing is open any more, or the user said so.
     closing: bool,
     /// When the database was last asked whether another program changed the tree.
@@ -305,6 +320,8 @@ impl App {
             calendar: reports::CalendarState { year, month, living_only: false },
             checks: reports::ChecksState::default(),
             changes_selected: None,
+            fresh: None,
+            view_since: f64::MIN,
             closing: false,
             synced: 0.0,
             now: 0.0,
@@ -350,6 +367,14 @@ impl App {
         self.forward.clear();
         self.relation = (None, None);
         self.changes_selected = None;
+        self.fresh = None;
+        // A filter or a title typed for one tree would only puzzle in another.
+        self.lists.clear();
+        self.checks = reports::ChecksState::default();
+        self.print.forget_tree();
+        self.map.forget_tree();
+        self.geomap.forget_tree();
+        self.places.stop();
         self.places = places::PlacesState::default();
         self.trees = self.store.trees().unwrap_or_default();
     }
@@ -398,6 +423,12 @@ impl App {
 
     /// Leaves the page of a record that does not exist any more.
     fn leave_missing(&mut self) {
+        let gone = |x: &str| self.tree.as_ref().is_some_and(|t| t.get(x).is_none());
+        if self.has_unsaved() && self.editor.as_ref().map(|e| &e.xref).or(self.raw.as_ref().map(|r| &r.xref)).is_some_and(|x| gone(x)) {
+            self.editor = None;
+            self.raw = None;
+            self.error("Der Datensatz wurde inzwischen gelöscht. Deine Eingabe wurde nicht übernommen.");
+        }
         if let Some(tree) = &self.tree {
             self.ws.selected = self.ws.selected.take().filter(|x| tree.get(x).is_some());
         }
@@ -416,7 +447,10 @@ impl App {
     }
 
     pub fn info(&mut self, text: impl Into<String>) {
-        self.status = Some(Status { text: text.into(), error: false, until: self.now + 6.0 });
+        let text = text.into();
+        // Long messages stay longer.
+        let seconds = (4.0 + text.chars().count() as f64 * 0.07).clamp(6.0, 20.0);
+        self.status = Some(Status { text, error: false, until: self.now + seconds });
     }
 
     pub fn error(&mut self, text: impl Into<String>) {
@@ -447,7 +481,22 @@ impl App {
         self.entered_view();
     }
 
+    /// Takes away a record that was just created and never filled in.
+    fn drop_fresh(&mut self) -> bool {
+        let Some((xref, revision)) = self.fresh.take() else { return false };
+        let Some(tree) = self.tree.as_mut().filter(|t| t.revision == revision && t.get(&xref).is_some()) else { return false };
+        // Refused if another program was quicker: then its step would be taken back.
+        if !matches!(self.store.undo_tree(tree), Ok(Some(_))) {
+            return false;
+        }
+        let gone = |v: &View| matches!(v, View::Record(x) if *x == xref);
+        self.back.retain(|v| !gone(v));
+        self.forward.retain(|v| !gone(v));
+        true
+    }
+
     fn entered_view(&mut self) {
+        self.drop_fresh();
         self.editor = None;
         self.raw = None;
         self.show_raw = false;
@@ -523,9 +572,20 @@ impl App {
         // Always there: a bar that comes and goes would renumber every widget after it, and
         // the field being typed in would lose the keyboard.
         egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
-        egui::CentralPanel::default_margins().show(ui, |ui| self.content(ui));
+        egui::CentralPanel::default_margins().show(ui, |ui| {
+            self.content(ui);
+            // The second click of a double click belongs to the view that is gone; it must
+            // not hit what has appeared under the mouse.
+            if self.now - self.view_since < SECOND_CLICK_SECONDS {
+                ui.interact(ui.ctx().content_rect(), egui::Id::unique("second-click"), egui::Sense::CLICK | egui::Sense::DRAG);
+            }
+        });
         self.dialogs(ui.ctx());
+        let before = self.view.clone();
         self.run_actions(ui.ctx());
+        if self.view != before && ui.input(|i| i.pointer.any_released()) {
+            self.view_since = self.now;
+        }
         let requests = std::mem::take(&mut self.script_requests);
         for request in requests {
             self.script_request(ui.ctx(), request);
@@ -534,6 +594,9 @@ impl App {
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
         use egui::{Key, KeyboardShortcut, Modifiers};
+        if self.dialog.is_some() {
+            return;
+        }
         let typing = ctx.egui_wants_keyboard_input();
         let hit = |ctx: &egui::Context, m: Modifiers, k: Key| ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(m, k)));
         if hit(ctx, Modifiers::COMMAND, Key::F) {
@@ -544,15 +607,18 @@ impl App {
                 self.actions.push(Action::SaveRaw);
             } else if self.editor.is_some() {
                 self.actions.push(Action::SaveEdit);
+            } else {
+                self.actions.push(Action::Flush);
             }
         }
-        if hit(ctx, Modifiers::COMMAND, Key::OpenBracket) {
+        // ⌘[ and ⌘] cannot be typed on a German keyboard: there it is ⌘Ö and ⌘Ä, as in the Finder.
+        if hit(ctx, Modifiers::COMMAND, Key::OpenBracket) || hit(ctx, Modifiers::COMMAND, Key::Semicolon) {
             self.actions.push(Action::Back);
         }
-        if hit(ctx, Modifiers::COMMAND, Key::CloseBracket) {
+        if hit(ctx, Modifiers::COMMAND, Key::CloseBracket) || hit(ctx, Modifiers::COMMAND, Key::Quote) {
             self.actions.push(Action::Forward);
         }
-        if !typing && self.dialog.is_none() {
+        if !typing {
             if hit(ctx, Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) {
                 self.actions.push(Action::Redo);
             } else if hit(ctx, Modifiers::COMMAND, Key::Z) {
@@ -592,7 +658,7 @@ impl App {
                         Some(n) => format!("{label}  ·  {n}"),
                         None => label.to_string(),
                     };
-                    if ui.add_enabled(has_tree || view == View::Trees || view == View::Home, egui::Button::selectable(on, text)).clicked() {
+                    if ui.add_enabled(has_tree || view == View::Trees || view == View::Home, egui::Button::selectable(on, text)).on_hover_text(view_help(&view)).on_disabled_hover_text("Dafür muss ein Stammbaum geöffnet sein.").clicked() {
                         this.actions.push(Action::Go(view));
                     }
                 };
@@ -640,32 +706,38 @@ impl App {
     fn topbar(&mut self, ui: &mut egui::Ui) {
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            if ui.add_enabled(!self.back.is_empty(), egui::Button::new("◀")).on_hover_text("Zurück (⌘[)").clicked() {
+            if ui.add_enabled(!self.back.is_empty(), egui::Button::new("◀")).on_hover_text("Zur vorigen Ansicht (⌘Ö)").on_disabled_hover_text("Es gibt keine vorige Ansicht.").clicked() {
                 self.actions.push(Action::Back);
             }
-            if ui.add_enabled(!self.forward.is_empty(), egui::Button::new("▶")).on_hover_text("Vorwärts (⌘])").clicked() {
+            if ui.add_enabled(!self.forward.is_empty(), egui::Button::new("▶")).on_hover_text("Wieder vorwärts (⌘Ä)").on_disabled_hover_text("Vorwärts geht es erst, nachdem du zurückgegangen bist.").clicked() {
                 self.actions.push(Action::Forward);
             }
             ui.add_space(4.0);
-            ui.label(RichText::new(widgets::shorten(&self.title(), 60)).font(style::semibold(15.0)));
+            // What the buttons on the right need stays free, however long the name is.
+            let room = (ui.available_width() - 300.0).max(160.0);
+            let search_width = (room * 0.45).clamp(90.0, 220.0);
+            ui.scope(|ui| {
+                ui.set_max_width(room - search_width);
+                ui.add(egui::Label::new(RichText::new(self.title()).font(style::semibold(15.0))).truncate());
+            });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if self.tree.is_some() {
                     if self.cache.undo.is_none() {
                         self.cache.undo = self.tree.as_ref().map(|t| self.store.undo_state(t.info.id));
                     }
                     let (undo, redo) = self.cache.undo.clone().unwrap_or((None, None));
-                    if ui.add_enabled(redo.is_some(), egui::Button::new("Wiederholen")).on_hover_text(redo.unwrap_or_default()).clicked() {
+                    if ui.add_enabled(redo.is_some(), egui::Button::new("Wiederholen")).on_hover_text(format!("Stellt wieder her: {} (⇧⌘Z)", redo.unwrap_or_default())).on_disabled_hover_text("Es gibt nichts zu wiederholen.").clicked() {
                         self.actions.push(Action::Redo);
                     }
-                    if ui.add_enabled(undo.is_some(), egui::Button::new("Rückgängig")).on_hover_text(undo.unwrap_or_default()).clicked() {
+                    if ui.add_enabled(undo.is_some(), egui::Button::new("Rückgängig")).on_hover_text(format!("Nimmt zurück: {} (⌘Z)", undo.unwrap_or_default())).on_disabled_hover_text("Es gibt nichts zurückzunehmen.").clicked() {
                         self.actions.push(Action::Undo);
                     }
                     ui.add_space(4.0);
-                    if ui.button("+ Person").on_hover_text("Neue Person anlegen").clicked() {
+                    if ui.button("+ Person").on_hover_text("Legt eine Person ohne Verbindung zu anderen an. Verwandte lassen sich im Stammbaum an den leeren Kästchen anlegen.").clicked() {
                         self.actions.push(Action::PersonDialog(PersonTarget::Standalone));
                     }
                     ui.add_space(4.0);
-                    let field = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Suchen (⌘F)").desired_width(220.0));
+                    let field = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Suchen (⌘F)").desired_width(search_width)).on_hover_text("Sucht im ganzen Stammbaum: Namen, Orte, Quellen, Notizen und Kennungen wie I12");
                     if std::mem::take(&mut self.focus_search) {
                         field.request_focus();
                     }
@@ -687,9 +759,11 @@ impl App {
             match &self.status {
                 Some(status) => {
                     let color = if status.error { style::ERROR } else { ui.visuals().text_color() };
-                    ui.label(RichText::new(&status.text).color(color));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         close = ui.small_button("×").on_hover_text("Meldung schließen").clicked();
+                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                            ui.add(egui::Label::new(RichText::new(&status.text).color(color)).truncate());
+                        });
                     });
                 }
                 None => {
@@ -737,21 +811,26 @@ impl App {
         let Some(mut dialog) = self.dialog.take() else { return };
         let mut keep = true;
         let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
-        let modal = egui::Modal::new(egui::Id::unique("dialog")).show(ctx, |ui| match &mut dialog {
+        egui::Modal::new(egui::Id::unique("dialog")).show(ctx, |ui| match &mut dialog {
             Dialog::Confirm { title, text, button, then } => {
                 ui.set_width(420.0);
                 ui.label(RichText::new(title.as_str()).font(style::semibold(16.0)));
                 ui.add_space(6.0);
                 ui.label(text.as_str());
                 ui.add_space(10.0);
+                let for_good = matches!(then.as_deref(), Some(Action::DeleteTree(_) | Action::CancelEdit | Action::SaveOver | Action::SetLocation { coords: None, .. }));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button(button.as_str()).clicked() {
+                    let yes = ui.button(button.as_str());
+                    if yes.clicked() {
                         self.actions.extend(then.take().map(|a| *a));
                         keep = false;
                     }
-                    if ui.button("Abbrechen").clicked() {
+                    let no = ui.button("Abbrechen");
+                    if no.clicked() {
                         keep = false;
                     }
+                    // Enter says yes, but not to what cannot be undone.
+                    first_focus(ui, if for_good { &no } else { &yes });
                 });
             }
             Dialog::Unsaved { then } => {
@@ -761,9 +840,10 @@ impl App {
                 ui.label("Der Datensatz wurde geändert, aber noch nicht gesichert.");
                 ui.add_space(10.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("Sichern").clicked() {
-                        self.actions.push(if self.show_raw && self.raw.is_some() { Action::SaveRaw } else { Action::SaveEdit });
-                        self.actions.extend(then.take().map(|a| *a));
+                    let save = ui.button("Sichern");
+                    first_focus(ui, &save);
+                    if save.clicked() {
+                        self.actions.push(Action::SaveAnd(then.take()));
                         keep = false;
                     }
                     if ui.button("Verwerfen").clicked() {
@@ -783,7 +863,9 @@ impl App {
                 ui.label(format!("{name} ist noch nicht angelegt."));
                 ui.add_space(10.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("Anlegen").clicked() {
+                    let yes = ui.button("Anlegen");
+                    first_focus(ui, &yes);
+                    if yes.clicked() {
                         self.actions.extend(create.take().map(|a| *a));
                         self.actions.extend(then.take().map(|a| *a));
                         keep = false;
@@ -806,15 +888,16 @@ impl App {
                 ui.add_space(6.0);
                 egui::Grid::new("rename").num_columns(2).show(ui, |ui| {
                     ui.label("Titel");
-                    ui.add(egui::TextEdit::singleline(title).desired_width(300.0));
+                    let field = ui.add(egui::TextEdit::singleline(title).desired_width(300.0));
+                    first_focus(ui, &field);
                     ui.end_row();
                     ui.label("Kurzname");
-                    ui.add(egui::TextEdit::singleline(name).desired_width(300.0));
+                    ui.add(egui::TextEdit::singleline(name).desired_width(300.0)).on_hover_text("Unter diesem Namen wird die Datei beim Exportieren vorgeschlagen.");
                     ui.end_row();
                 });
                 ui.add_space(10.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.add_enabled(!name.trim().is_empty(), egui::Button::new("Umbenennen")).clicked() {
+                    if ui.add_enabled(!name.trim().is_empty(), egui::Button::new("Umbenennen")).on_disabled_hover_text("Der Kurzname fehlt.").clicked() || (!name.trim().is_empty() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
                         self.actions.push(Action::RenameTree { id: *id, name: name.trim().to_string(), title: title.trim().to_string() });
                         keep = false;
                     }
@@ -824,7 +907,8 @@ impl App {
                 });
             }
         });
-        if modal.should_close() || escape {
+        // A click beside the dialog does not close it: what was typed would be gone.
+        if escape {
             keep = false;
         }
         // A dialog may have opened the next one (the person dialog opens the picker).
@@ -1010,9 +1094,9 @@ impl App {
 
     fn run(&mut self, ctx: &egui::Context, action: Action) {
         // Leaving a record with unsaved changes asks first.
-        let leaves = matches!(action, Action::Go(_) | Action::EditRaw(_) | Action::Back | Action::Forward | Action::OpenTree(_) | Action::Undo | Action::Redo | Action::Quit | Action::Delete(_) | Action::LoadDemo | Action::NewTree | Action::Import(_));
+        let leaves = matches!(action, Action::Go(_) | Action::Page(_) | Action::Edit(_) | Action::EditRaw(_) | Action::PersonDialog(_) | Action::ShowOnMap { .. } | Action::Back | Action::Forward | Action::OpenTree(_) | Action::Undo | Action::Redo | Action::Quit | Action::Delete(_) | Action::LoadDemo | Action::NewTree | Action::Import(_));
         if leaves && self.has_unsaved() {
-            if matches!(&action, Action::Go(v) if *v == self.view) {
+            if matches!(&action, Action::Go(v) if *v == self.view) || matches!((&action, &self.view), (Action::Page(x), View::Record(y)) if x == y) {
                 return;
             }
             self.dialog = Some(Dialog::Unsaved { then: Some(Box::new(action)) });
@@ -1023,6 +1107,9 @@ impl App {
                 self.dialog = Some(Dialog::HalfEntered { name, create: Some(Box::new(create)), then: Some(Box::new(action)) });
                 return;
             }
+        }
+        if matches!(action, Action::OpenTree(_) | Action::Quit | Action::LoadDemo | Action::NewTree | Action::Import(_)) {
+            self.drop_fresh();
         }
         match action {
             Action::LeaveEntry => self.ws.draft = None,
@@ -1114,9 +1201,10 @@ impl App {
                     self.actions.push(Action::Import(path));
                 }
             }
-            Action::Import(path) => self.import(&path),
+            Action::Import(path) => self.import(&path, false),
+            Action::ImportAgain(path) => self.import(&path, true),
             Action::LoadDemo => self.load_demo(),
-            Action::NewTree => match self.store.create_tree("Neuer Stammbaum", "Neuer Stammbaum") {
+            Action::NewTree => match self.store.create_tree("Neuer Stammbaum", &self.free_title("Neuer Stammbaum")) {
                 Ok(id) => {
                     self.open_tree(id);
                     self.view = View::Home;
@@ -1126,7 +1214,7 @@ impl App {
             },
             Action::ExportDialog { tree, utf8 } => {
                 let name = self.trees.iter().find(|t| t.id == tree).map(|t| t.name.clone()).unwrap_or_else(|| "stammbaum".into());
-                if let Some(path) = rfd::FileDialog::new().set_title("GEDCOM-Datei exportieren").set_file_name(format!("{name}.ged")).add_filter("GEDCOM", &["ged"]).save_file() {
+                if let Some(path) = rfd::FileDialog::new().set_title("GEDCOM-Datei exportieren").set_file_name(trees::export_name(&name)).add_filter("GEDCOM", &["ged"]).save_file() {
                     self.actions.push(Action::Export { tree, utf8, path });
                 }
             }
@@ -1184,8 +1272,24 @@ impl App {
             Action::CancelEdit => {
                 self.editor = None;
                 self.raw = None;
+                if self.drop_fresh() {
+                    self.view = self.back.pop().unwrap_or(View::Home);
+                    self.entered_view();
+                }
+            }
+            Action::SaveAnd(then) => {
+                if self.show_raw && self.raw.is_some() {
+                    self.save_raw();
+                } else {
+                    self.save_editor();
+                }
+                // With a mistake in it the record stays open, with the message.
+                if !self.has_unsaved() {
+                    self.actions.extend(then.map(|a| *a));
+                }
             }
             Action::SaveRaw => self.save_raw(),
+            Action::SaveOver => self.save_over(),
             Action::NewRecord(rtype) => {
                 if rtype == RecordType::Individual {
                     self.actions.push(Action::PersonDialog(PersonTarget::Standalone));
@@ -1193,7 +1297,11 @@ impl App {
                     match self.create_titled(rtype, "") {
                         Ok(xref) => {
                             self.set_view(View::Record(xref.clone()));
-                            self.actions.push(Action::Edit(xref));
+                            self.fresh = self.tree.as_ref().map(|t| (xref.clone(), t.revision));
+                            // Partners and children of a family are added on its page.
+                            if rtype != RecordType::Family {
+                                self.actions.push(Action::Edit(xref));
+                            }
                         }
                         Err(e) => self.error(e),
                     }
@@ -1312,7 +1420,7 @@ impl App {
             }
             Action::ExportPlacesDialog => {
                 if let Some(path) = rfd::FileDialog::new().set_title("Ortsliste exportieren").set_file_name("orte.csv").add_filter("CSV", &["csv"]).save_file() {
-                    let result = self.store.locations().map_err(|e| e.to_string()).and_then(|rows| std::fs::write(&path, crate::places::to_csv(&rows)).map_err(|e| e.to_string()));
+                    let result = self.store.locations().map_err(|e| e.to_string()).and_then(|rows| trees::write_file(&path, crate::places::to_csv(&rows).as_bytes()));
                     match result {
                         Ok(()) => self.info(format!("Ortsliste gesichert: {}", path.display())),
                         Err(e) => self.error(e),
@@ -1517,6 +1625,11 @@ impl eframe::App for App {
     fn on_exit(&mut self) {
         // What is still in a field of the entry form is not lost when the app is closed.
         self.flush_form();
+        self.drop_fresh();
+        // "Quit" in the menu does not ask. Saved is better than lost: it can be undone.
+        if self.has_unsaved() {
+            self.save_over();
+        }
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
@@ -1525,6 +1638,49 @@ impl eframe::App for App {
                 self.script_requests.push(request);
             }
         }
+    }
+}
+
+/// How long after a click that led to another view the next click is ignored there.
+const SECOND_CLICK_SECONDS: f64 = 0.4;
+
+/// Gives a dialog that was just opened its first field or button for the keyboard.
+fn first_focus(ui: &egui::Ui, response: &egui::Response) {
+    if ui.memory(|m| m.focused().is_none()) {
+        response.request_focus();
+    }
+}
+
+/// What is behind an entry of the side bar.
+fn view_help(view: &View) -> &'static str {
+    match view {
+        View::Workspace(_) => "Die Familie rund um eine Person, daneben ihre Felder. Hier wird eingegeben.",
+        View::Home => "Zahlen, letzte Änderungen und Jahrestage auf einen Blick",
+        View::Trees => "Importieren, exportieren, umbenennen, löschen und Einstellungen",
+        View::List(RecordType::Individual) => "Alle Personen als Liste zum Sortieren und Filtern",
+        View::List(RecordType::Family) => "Alle Paare mit Heirat und Zahl der Kinder",
+        View::List(RecordType::Source) => "Woher die Angaben stammen: Kirchenbücher, Urkunden, Bücher",
+        View::List(RecordType::Repository) => "Wo die Quellen liegen: Pfarren, Archive, Bibliotheken",
+        View::List(RecordType::Note) => "Notizen, die mehrere Personen oder Familien gemeinsam verwenden können",
+        View::List(RecordType::Media) => "Fotos und Dokumente, auf die der Stammbaum verweist",
+        View::List(_) => "Alle Datensätze dieser Art",
+        View::Chart(ChartKind::Ancestors, _) => "Eltern, Großeltern und weiter zurück, von links nach rechts",
+        View::Chart(ChartKind::Compact, _) => "Fünf Generationen Vorfahren auf einem Blatt",
+        View::Chart(ChartKind::Descendants, _) => "Kinder, Enkel und deren Nachkommen",
+        View::Chart(ChartKind::Fan, _) => "Die Vorfahren in Ringen um die Person, auf Wunsch mit der Zeit als Abstand",
+        View::Chart(ChartKind::GeoMap, _) => "Spielt auf der Karte ab, wo die Familie im Lauf der Zeit gelebt hat",
+        View::Chart(ChartKind::Lebenswelt, _) => "Wer um eine Person lebte, als sie so und so alt war",
+        View::Relation => "Wie zwei Personen miteinander verwandt sind",
+        View::Print(PrintKind::Engraving, _) => "Ein verzierter Stammbaum zum Drucken, auch in Plakatgröße",
+        View::Print(PrintKind::OldMap, _) => "Die Orte der Vorfahren auf einer Landkarte im alten Stil, zum Drucken",
+        View::Places => "Alle Orte des Stammbaums und ihre Koordinaten",
+        View::Map => "Die Orte des Stammbaums auf der Karte",
+        View::Stats => "Häufige Namen, Lebensalter, Geburten je Jahrhundert und mehr",
+        View::Calendar => "Geburtstage, Hochzeitstage und Todestage nach Monaten",
+        View::Checks => "Sucht Widersprüche, etwa einen Tod vor der Geburt",
+        View::Duplicates => "Sucht Personen, die vielleicht doppelt eingetragen sind",
+        View::Changes => "Wer wann was geändert hat, zum Nachsehen",
+        View::Record(_) | View::Search => "",
     }
 }
 

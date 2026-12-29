@@ -145,6 +145,12 @@ impl MapState {
         }
     }
 
+    /// Another tree lies elsewhere on the map.
+    pub fn forget_tree(&mut self) {
+        self.selected = None;
+        self.view.fitted = false;
+    }
+
     pub fn show(&mut self, lon: f64, lat: f64) {
         self.view.centre = (lon, lat);
         self.view.zoom = self.view.zoom.max(9.0);
@@ -312,26 +318,28 @@ impl App {
         markers.sort_by(|a, b| b.count.cmp(&a.count));
         let missing = places.len() - markers.len();
         let mut fit = false;
-        ui.horizontal(|ui| {
-            if ui.button("−").clicked() {
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("−").on_hover_text("Verkleinern (auch mit dem Mausrad)").clicked() {
                 self.map.view.zoom = (self.map.view.zoom - 1.0).max(1.0);
             }
-            if ui.button("+").clicked() {
+            if ui.button("+").on_hover_text("Vergrößern (auch mit dem Mausrad)").clicked() {
                 self.map.view.zoom = (self.map.view.zoom + 1.0).min(18.0);
             }
-            if ui.button("Alle Orte").clicked() {
+            if ui.button("Alle Orte").on_hover_text("Zeigt den Teil der Karte, in dem alle Orte des Stammbaums liegen").clicked() {
                 fit = true;
             }
             ui.separator();
             self.map.online_switch(&self.store, ui);
-            ui.label(RichText::new(format!("{} Orte auf der Karte", markers.len())).weak());
-            if missing > 0 && ui.link(format!("{missing} ohne Koordinaten")).clicked() {
+            ui.label(RichText::new(match markers.len() { 1 => "1 Ort auf der Karte".to_string(), n => format!("{n} Orte auf der Karte") }).weak());
+            widgets::help(ui, "Ziehen verschiebt die Karte, Scrollen vergrößert sie. Je größer ein Kreis, desto mehr Ereignisse an diesem Ort; ein Klick zeigt sie. Ohne Online-Karte sind nur das Gradnetz und die Orte zu sehen.");
+            if missing > 0 && ui.link(format!("{missing} ohne Koordinaten")).on_hover_text("Diese Orte fehlen auf der Karte. Der Klick zeigt sie in der Ortsliste, wo du Koordinaten eintragen oder suchen kannst.").clicked() {
                 self.places.only_missing = true;
+                self.places.filter.clear();
                 self.actions.push(Action::Go(View::Places));
             }
         });
-        if !self.map.online {
-            ui.label(RichText::new("Ohne Online-Karte: Gradnetz und Orte. Ziehen verschiebt, Scrollen vergrößert.").small().weak());
+        if markers.is_empty() {
+            ui.label("Noch kein Ort hat Koordinaten. Unter „Orte“ kannst du sie eintragen, importieren oder im Internet suchen.");
         }
         if (fit || !self.map.view.fitted) && !markers.is_empty() && ui.available_width() > 50.0 {
             let (lon0, lon1) = markers.iter().fold((f64::MAX, f64::MIN), |a, m| (a.0.min(m.lon), a.1.max(m.lon)));
@@ -386,13 +394,13 @@ impl App {
             let area = egui::Rect::from_min_size(rect.left_bottom() + Vec2::new(10.0, -64.0), Vec2::new(340.0, 54.0));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
             egui::Frame::popup(ui.style()).show(&mut child, |ui| {
-                ui.label(RichText::new(widgets::shorten(&full, 48)).strong());
+                ui.label(RichText::new(widgets::shorten(&full, 48)).strong()).on_hover_text(&full);
                 ui.horizontal(|ui| {
-                    if ui.link("Ereignisse an diesem Ort").clicked() {
+                    if ui.link("Ereignisse an diesem Ort").on_hover_text("Zeigt den Ort in der Ortsliste, mit allen Personen, die dort etwas erlebt haben").clicked() {
                         self.places.selected = Some(full.clone());
                         self.actions.push(Action::Go(View::Places));
                     }
-                    if ui.small_button("×").clicked() {
+                    if ui.small_button("×").on_hover_text("Schließen").clicked() {
                         state.selected = None;
                     }
                 });

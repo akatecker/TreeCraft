@@ -23,7 +23,7 @@ pub struct Row {
 /// (title, initial width); the last column takes the rest.
 fn columns(rtype: RecordType) -> &'static [(&'static str, f32)] {
     match rtype {
-        RecordType::Individual => &[("Name", 250.0), ("", 24.0), ("Geburt", 120.0), ("Geburtsort", 190.0), ("Tod", 120.0), ("Sterbeort", 190.0), ("Kinder", 56.0), ("Kennung", 70.0)],
+        RecordType::Individual => &[("Name", 250.0), ("G.", 28.0), ("Geburt", 120.0), ("Geburtsort", 190.0), ("Tod", 120.0), ("Sterbeort", 190.0), ("Kinder", 56.0), ("Kennung", 70.0)],
         RecordType::Family => &[("Partner", 230.0), ("Partnerin", 230.0), ("Heirat", 120.0), ("Ort", 220.0), ("Kinder", 56.0), ("Kennung", 70.0)],
         RecordType::Source => &[("Titel", 420.0), ("Autor", 220.0), ("Verwendet", 80.0), ("Kennung", 70.0)],
         RecordType::Repository => &[("Name", 380.0), ("Adresse", 300.0), ("Verwendet", 80.0), ("Kennung", 70.0)],
@@ -31,6 +31,49 @@ fn columns(rtype: RecordType) -> &'static [(&'static str, f32)] {
         RecordType::Media => &[("Titel", 320.0), ("Datei", 320.0), ("Art", 70.0), ("Verwendet", 80.0), ("Kennung", 70.0)],
         _ => &[("Bezeichnung", 500.0), ("Verwendet", 80.0), ("Kennung", 70.0)],
     }
+}
+
+/// What a column shows, where its title does not say it.
+fn column_help(title: &str) -> &'static str {
+    match title {
+        "G." => "Geschlecht: m männlich, w weiblich, d divers, leer unbekannt.\n",
+        "Verwendet" => "Wie viele Datensätze darauf verweisen.\n",
+        "Kennung" => "Die Nummer des Datensatzes in der GEDCOM-Datei.\n",
+        "Kinder" => "Zahl der eingetragenen Kinder.\n",
+        _ => "",
+    }
+}
+
+fn add_help(rtype: RecordType) -> &'static str {
+    match rtype {
+        RecordType::Individual => "Legt eine Person ohne Verbindung zu anderen an",
+        RecordType::Family => "Legt eine leere Familie an. Danach fügst du Partner und Kinder hinzu.",
+        RecordType::Source => "Legt eine Quelle an, etwa ein Kirchenbuch oder eine Urkunde",
+        RecordType::Repository => "Legt einen Ort an, an dem Quellen liegen: Pfarre, Archiv, Bibliothek",
+        RecordType::Note => "Legt eine Notiz an, die mehrere Datensätze verwenden können",
+        RecordType::Media => "Legt einen Verweis auf ein Foto oder Dokument an",
+        _ => "Legt einen Datensatz dieser Art an",
+    }
+}
+
+/// Which rows are shown and in which order; worked out again when filter or sorting change.
+fn refresh_order(order: &mut std::collections::HashMap<RecordType, (String, usize, bool, Vec<usize>)>, rtype: RecordType, rows: &[Row], state: &super::ListState, columns: usize) {
+    if order.get(&rtype).is_some_and(|o| o.0 == state.filter && o.1 == state.sort && o.2 == state.descending) {
+        return;
+    }
+    let words: Vec<String> = fold(&state.filter).split_whitespace().map(str::to_string).collect();
+    let mut shown: Vec<usize> = (0..rows.len()).filter(|i| words.iter().all(|w| rows[*i].hay.contains(w.as_str()))).collect();
+    let col = state.sort.min(columns - 1);
+    shown.sort_by(|a, b| {
+        let ordering = match (&rows[*a].keys[col], &rows[*b].keys[col]) {
+            (Key::Num(x), Key::Num(y)) => x.cmp(y),
+            (Key::Text(x), Key::Text(y)) => x.cmp(y),
+            (Key::Num(_), Key::Text(_)) => std::cmp::Ordering::Less,
+            (Key::Text(_), Key::Num(_)) => std::cmp::Ordering::Greater,
+        };
+        if state.descending { ordering.reverse() } else { ordering }
+    });
+    order.insert(rtype, (state.filter.clone(), state.sort, state.descending, shown));
 }
 
 /// Sorts "I9" before "I10".
@@ -150,49 +193,59 @@ impl App {
         let state = self.lists.entry(rtype).or_default();
         let rows = self.cache.lists.entry(rtype).or_insert_with(|| build_rows(tree, rtype));
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut state.filter).hint_text("Liste filtern").desired_width(240.0));
-            if !state.filter.is_empty() && ui.small_button("×").clicked() {
+            ui.add(egui::TextEdit::singleline(&mut state.filter).hint_text("Liste filtern").desired_width(240.0)).on_hover_text("Zeigt nur Zeilen, in denen alle getippten Wörter vorkommen, gleich in welcher Spalte");
+            if !state.filter.is_empty() && ui.small_button("×").on_hover_text("Filter löschen").clicked() {
                 state.filter.clear();
             }
-            let order_len = self.cache.order.get(&rtype).map(|o| o.3.len()).unwrap_or(rows.len());
-            ui.label(RichText::new(if order_len == rows.len() { format!("{} Einträge", rows.len()) } else { format!("{order_len} von {}", rows.len()) }).weak());
+            refresh_order(&mut self.cache.order, rtype, rows, state, cols.len());
+            let shown = self.cache.order[&rtype].3.len();
+            ui.label(RichText::new(if shown == rows.len() { format!("{} Einträge", rows.len()) } else { format!("{shown} von {}", rows.len()) }).weak());
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button(format!("+ {}", rtype.label())).clicked() {
+                if ui.button(format!("+ {}", rtype.label())).on_hover_text(add_help(rtype)).clicked() {
                     self.actions.push(Action::NewRecord(rtype));
                 }
             });
         });
         ui.add_space(4.0);
-        // The order is kept until filter or sorting change.
-        let current = self.cache.order.get(&rtype).is_some_and(|o| o.0 == state.filter && o.1 == state.sort && o.2 == state.descending);
-        if !current {
-            let words: Vec<String> = fold(&state.filter).split_whitespace().map(str::to_string).collect();
-            let mut order: Vec<usize> = (0..rows.len()).filter(|i| words.iter().all(|w| rows[*i].hay.contains(w.as_str()))).collect();
-            let col = state.sort.min(cols.len() - 1);
-            order.sort_by(|a, b| {
-                let ordering = match (&rows[*a].keys[col], &rows[*b].keys[col]) {
-                    (Key::Num(x), Key::Num(y)) => x.cmp(y),
-                    (Key::Text(x), Key::Text(y)) => x.cmp(y),
-                    (Key::Num(_), Key::Text(_)) => std::cmp::Ordering::Less,
-                    (Key::Text(_), Key::Num(_)) => std::cmp::Ordering::Greater,
-                };
-                if state.descending { ordering.reverse() } else { ordering }
+        if rows.is_empty() {
+            ui.weak(format!("Noch keine Einträge. Mit „+ {}“ legst du den ersten an.", rtype.label()));
+            return;
+        }
+        if self.cache.order[&rtype].3.is_empty() {
+            ui.horizontal(|ui| {
+                ui.weak(format!("Keiner der {} Einträge passt zum Filter „{}“.", rows.len(), widgets::shorten(&state.filter, 40)));
+                if ui.button("Filter löschen").clicked() {
+                    state.filter.clear();
+                }
             });
-            self.cache.order.insert(rtype, (state.filter.clone(), state.sort, state.descending, order));
+            return;
         }
         let order = &self.cache.order[&rtype].3;
         let actions = &mut self.actions;
         ui.style_mut().interaction.selectable_labels = false;
-        let mut table = TableBuilder::new(ui).id_salt(("list", rtype.tag())).striped(true).resizable(true).sense(Sense::click()).cell_layout(Layout::left_to_right(Align::Center)).auto_shrink([false, false]);
-        for (i, (_, width)) in cols.iter().enumerate() {
-            table = table.column(if i + 1 == cols.len() { Column::remainder().at_least(*width).clip(true) } else { Column::initial(*width).at_least(20.0).clip(true) });
+        // In a small window names and places give way, so that no column lies outside of it.
+        let widths: Vec<f32> = cols.iter().map(|c| c.1).collect();
+        let gives = |w: f32| w > 120.0;
+        let room = ui.available_width() - cols.len() as f32 * 10.0;
+        let (soft, hard): (Vec<f32>, Vec<f32>) = widths.iter().partition(|w| gives(**w));
+        let (soft, mut hard) = (soft.iter().sum::<f32>(), hard.iter().sum::<f32>());
+        let tight = room < soft + hard;
+        // Dates can do with a little less.
+        let date = if tight { 104.0 } else { 120.0 };
+        hard -= widths.iter().filter(|w| **w == 120.0).count() as f32 * (120.0 - date);
+        let scale = ((room - hard) / soft).clamp(0.3, 1.0);
+        let width = |w: f32| if gives(w) { w * scale } else if w == 120.0 { date } else { w };
+        let step = if tight { (room / 60.0) as i32 } else { 0 };
+        let mut table = TableBuilder::new(ui).id_salt(("list", rtype.tag(), step)).striped(true).resizable(true).sense(Sense::click()).cell_layout(Layout::left_to_right(Align::Center)).auto_shrink([false, false]);
+        for (i, w) in widths.iter().enumerate() {
+            table = table.column(if i + 1 == cols.len() { Column::remainder().at_least(*w).clip(true) } else { Column::initial(width(*w)).at_least(20.0).clip(true) });
         }
         table
             .header(24.0, |mut header| {
                 for (i, (title, _)) in cols.iter().enumerate() {
                     header.col(|ui| {
                         let arrow = if state.sort == i { if state.descending { " ▼" } else { " ▲" } } else { "" };
-                        if ui.add(egui::Button::new(RichText::new(format!("{title}{arrow}")).strong()).frame(false)).clicked() {
+                        if ui.add(egui::Button::new(RichText::new(format!("{title}{arrow}")).strong()).frame(false)).on_hover_text(format!("{}Klicken sortiert danach, noch ein Klick kehrt die Reihenfolge um.", column_help(title))).clicked() {
                             if state.sort == i {
                                 state.descending = !state.descending;
                             } else {
@@ -208,7 +261,7 @@ impl App {
                     let data = &rows[order[row.index()]];
                     for cell in &data.cells {
                         row.col(|ui| {
-                            ui.label(cell);
+                            widgets::cell(ui, cell);
                         });
                     }
                     if row.response().clicked() {
@@ -222,7 +275,7 @@ impl App {
         let Some(tree) = &self.tree else { return };
         let query = self.search.trim().to_string();
         if query.is_empty() {
-            ui.weak("Suchbegriff oben eingeben: Namen, Orte, Texte oder eine Kennung wie I12.");
+            ui.weak("Tippe oben einen Suchbegriff: einen Namen, einen Ort, ein Wort aus einer Notiz oder eine Kennung wie I12.");
             return;
         }
         if self.cache.search.as_ref().is_none_or(|s| s.0 != query) {
@@ -231,6 +284,9 @@ impl App {
         let results = &self.cache.search.as_ref().unwrap().1;
         let total: usize = results.iter().map(|r| r.1.len()).sum();
         ui.label(RichText::new(format!("{total} Treffer für „{query}“")).weak());
+        if total == 0 {
+            ui.weak("Alle Wörter müssen vorkommen. Versuche es mit weniger Wörtern oder nur dem Anfang eines Namens.");
+        }
         let actions = &mut self.actions;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             for (rtype, hits) in results {

@@ -44,6 +44,8 @@ pub fn is_image(path: &std::path::Path) -> bool {
     matches!(path.extension().and_then(|e| e.to_str()).map(|e| e.to_lowercase()).as_deref(), Some("jpg" | "jpeg" | "png" | "gif" | "bmp" | "webp" | "tif" | "tiff"))
 }
 
+const ADD_HELP: &str = "Eine neue Person anlegen oder eine vorhandene wählen";
+
 fn image(ui: &mut egui::Ui, path: &std::path::Path, max_height: f32) -> egui::Response {
     ui.add(egui::Image::from_uri(format!("file://{}", path.display())).max_height(max_height).max_width(ui.available_width().min(max_height * 2.0)).corner_radius(4.0))
 }
@@ -93,7 +95,10 @@ fn fact(ui: &mut egui::Ui, tree: &Tree, record: &str, node: &Node, actions: &mut
         if matches!(node.tag.as_str(), "EVEN" | "FACT") && !kind.is_empty() {
             label = kind.clone();
         }
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(132.0, 20.0), egui::Sense::hover());
+        let (rect, response) = ui.allocate_exact_size(egui::vec2(132.0, 20.0), egui::Sense::hover());
+        if label.chars().count() > 20 {
+            response.on_hover_text(&label);
+        }
         ui.painter().text(rect.left_center(), egui::Align2::LEFT_CENTER, widgets::shorten(&label, 20), style::semibold(13.5), ui.visuals().text_color());
         ui.vertical(|ui| {
             let target = pointer_of(&node.value);
@@ -194,7 +199,7 @@ fn marriage_line(ui: &mut egui::Ui, tree: &Tree, fam: &str, actions: &mut Vec<Ac
         if !text.is_empty() {
             ui.label(RichText::new(text).weak());
         }
-        if ui.link(RichText::new("Familie").small()).on_hover_text(format!("Familie {fam}")).clicked() {
+        if ui.link(RichText::new("Familie").small()).on_hover_text(format!("Zur Seite der Familie {fam}: Heirat, Reihenfolge der Kinder, jemanden aus der Familie lösen")).clicked() {
             actions.push(Action::Go(View::Record(fam.to_string())));
         }
     });
@@ -207,13 +212,13 @@ fn person_family(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec<A
         if parents.is_empty() {
             ui.weak("Keine Eltern erfasst.");
             ui.horizontal(|ui| {
-                if ui.button("+ Vater").clicked() {
+                if ui.button("+ Vater").on_hover_text(ADD_HELP).clicked() {
                     actions.push(add(Relation::Father, None));
                 }
-                if ui.button("+ Mutter").clicked() {
+                if ui.button("+ Mutter").on_hover_text(ADD_HELP).clicked() {
                     actions.push(add(Relation::Mother, None));
                 }
-                if ui.button("+ Geschwister").clicked() {
+                if ui.button("+ Geschwister").on_hover_text(ADD_HELP).clicked() {
                     actions.push(add(Relation::Sibling, None));
                 }
             });
@@ -226,7 +231,7 @@ fn person_family(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec<A
                 match parent {
                     Some(p) => widgets::person_line(ui, tree, p, actions),
                     None => {
-                        if ui.button(label).clicked() {
+                        if ui.button(label).on_hover_text(ADD_HELP).clicked() {
                             actions.push(add(relation, Some(fam)));
                         }
                     }
@@ -241,7 +246,7 @@ fn person_family(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec<A
                     widgets::person_line(ui, tree, child, actions);
                 }
             }
-            if ui.button("+ Geschwister").clicked() {
+            if ui.button("+ Geschwister").on_hover_text(ADD_HELP).clicked() {
                 actions.push(add(Relation::Sibling, Some(fam)));
             }
         }
@@ -258,7 +263,7 @@ fn person_family(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec<A
                 None => {
                     ui.horizontal(|ui| {
                         ui.weak("Partner unbekannt");
-                        if ui.small_button("+ Partner").clicked() {
+                        if ui.small_button("+ Partner").on_hover_text("Trägt den fehlenden Partner dieser Familie ein").clicked() {
                             actions.push(Action::PersonDialog(PersonTarget::Family { fam: fam.clone(), as_child: false }));
                         }
                     });
@@ -275,16 +280,16 @@ fn person_family(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec<A
                     }
                 });
             }
-            if ui.button("+ Kind").clicked() {
+            if ui.button("+ Kind").on_hover_text(ADD_HELP).clicked() {
                 actions.push(add(Relation::Child, Some(fam)));
             }
             ui.separator();
         }
         ui.horizontal(|ui| {
-            if ui.button("+ Partner").clicked() {
+            if ui.button("+ Partner").on_hover_text("Legt eine weitere Familie mit einem neuen Partner an").clicked() {
                 actions.push(add(Relation::Partner, None));
             }
-            if families.is_empty() && ui.button("+ Kind").clicked() {
+            if families.is_empty() && ui.button("+ Kind").on_hover_text(ADD_HELP).clicked() {
                 actions.push(add(Relation::Child, None));
             }
         });
@@ -311,7 +316,7 @@ fn family_members(ui: &mut egui::Ui, tree: &Tree, fam: &str, actions: &mut Vec<A
             });
         }
         if family.husband.is_none() || family.wife.is_none() {
-            if ui.button("+ Partner").clicked() {
+            if ui.button("+ Partner").on_hover_text(ADD_HELP).clicked() {
                 actions.push(Action::PersonDialog(PersonTarget::Family { fam: fam.to_string(), as_child: false }));
             }
         }
@@ -325,10 +330,10 @@ fn family_members(ui: &mut egui::Ui, tree: &Tree, fam: &str, actions: &mut Vec<A
             });
         }
         ui.horizontal(|ui| {
-            if ui.button("+ Kind").clicked() {
+            if ui.button("+ Kind").on_hover_text(ADD_HELP).clicked() {
                 actions.push(Action::PersonDialog(PersonTarget::Family { fam: fam.to_string(), as_child: true }));
             }
-            if family.children.len() > 1 && ui.button("Nach Geburt sortieren").clicked() {
+            if family.children.len() > 1 && ui.button("Nach Geburt sortieren").on_hover_text("Bringt die Kinder in die Reihenfolge ihrer Geburt. In dieser Reihenfolge stehen sie auch in den Diagrammen.").clicked() {
                 actions.push(Action::SortChildren(fam.to_string()));
             }
         });
@@ -366,8 +371,13 @@ impl App {
         };
         let rtype = record.rtype;
         let editing = self.editor.as_ref().is_some_and(|e| e.xref == xref);
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(widgets::shorten(&tree.title(xref), 80)).font(style::bold(21.0)));
+        ui.horizontal_wrapped(|ui| {
+            let title = tree.title(xref);
+            let short = widgets::shorten(&title, 80);
+            let label = ui.label(RichText::new(&short).font(style::bold(21.0)));
+            if short != title {
+                label.on_hover_text(&title);
+            }
             let mut parts = vec![rtype.label().to_string(), xref.to_string()];
             if let Some(p) = tree.person(xref) {
                 parts.insert(1, p.sex.label().to_string());
@@ -378,12 +388,12 @@ impl App {
             }
             ui.label(RichText::new(parts.join("  ·  ")).weak());
         });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if !editing {
-                if ui.button("Bearbeiten").clicked() {
+                if ui.button("Bearbeiten").on_hover_text("Zeigt jede Angabe dieses Datensatzes als Feld, zum Ändern, Ergänzen und Entfernen").clicked() {
                     self.actions.push(Action::Edit(xref.to_string()));
                 }
-                if ui.selectable_label(self.show_raw, "GEDCOM-Text").on_hover_text("Den Datensatz als Text ansehen und ändern").clicked() {
+                if ui.selectable_label(self.show_raw, "GEDCOM-Text").on_hover_text("Zeigt den Datensatz so, wie er in der GEDCOM-Datei steht. Für alles, wofür es kein Feld gibt.").clicked() {
                     if self.show_raw && self.raw.as_ref().is_some_and(|r| r.dirty()) {
                         self.actions.push(Action::Info("Der GEDCOM-Text wurde geändert: erst sichern oder verwerfen.".into()));
                     } else {
@@ -397,8 +407,9 @@ impl App {
                         self.actions.push(Action::Go(View::Workspace(xref.to_string())));
                     }
                     for kind in ChartKind::ALL {
-                        if ui.button(kind.label()).clicked() {
-                            self.actions.push(Action::Go(View::Chart(kind, xref.to_string())));
+                        let view = View::Chart(kind, xref.to_string());
+                        if ui.button(kind.label()).on_hover_text(super::view_help(&view)).clicked() {
+                            self.actions.push(Action::Go(view));
                         }
                     }
                     if ui.button("Verwandtschaft …").on_hover_text("Verwandtschaft dieser Person mit einer anderen").clicked() {
@@ -407,9 +418,14 @@ impl App {
                     }
                 }
                 ui.separator();
-                if ui.button("Löschen").clicked() {
-                    let uses = tree.backlinks(xref).len();
-                    let extra = if uses > 0 { format!(" Die {uses} Verweise darauf werden entfernt.") } else { String::new() };
+                if ui.button("Löschen").on_hover_text("Entfernt den ganzen Datensatz, nach einer Rückfrage. „Rückgängig“ holt ihn zurück.").clicked() {
+                    let extra = match (rtype, tree.backlinks(xref).len()) {
+                        (_, 0) => String::new(),
+                        (RecordType::Family, _) => " Die Personen selbst bleiben erhalten, sind danach aber nicht mehr als Paar, Eltern und Kinder verbunden.".to_string(),
+                        (RecordType::Individual, _) => " Partner, Eltern und Kinder bleiben erhalten, sind aber nicht mehr mit dieser Person verbunden.".to_string(),
+                        (_, 1) => " Der eine Verweis darauf wird entfernt.".to_string(),
+                        (_, uses) => format!(" Die {uses} Verweise darauf werden entfernt."),
+                    };
                     self.actions.push(Action::Confirm {
                         title: format!("{} löschen?", rtype.label()),
                         text: format!("„{}“ wird gelöscht.{extra} Das lässt sich mit „Rückgängig“ zurücknehmen.", tree.title(xref)),
@@ -439,12 +455,12 @@ impl App {
                             image(ui, &path, 420.0);
                         }
                         ui.horizontal(|ui| {
-                            if ui.button("Datei öffnen").clicked() {
+                            if ui.button("Datei öffnen").on_hover_text("Öffnet die Datei mit dem Programm, das auf diesem Rechner dafür zuständig ist").clicked() {
                                 if let Err(e) = crate::platform::open_path(&path) {
                                     actions.push(Action::Error(format!("Die Datei konnte nicht geöffnet werden: {e}")));
                                 }
                             }
-                            ui.label(RichText::new(path.display().to_string()).small().weak());
+                            widgets::cell(ui, RichText::new(path.display().to_string()).small().weak());
                         });
                     }
                     None => {
@@ -452,7 +468,7 @@ impl App {
                         if file.contains("://") {
                             ui.label(RichText::new("Die Datei liegt im Internet und wird nicht geladen.").weak());
                         } else if !file.is_empty() {
-                            ui.label(RichText::new("Die Datei wurde nicht gefunden. Unter „Stammbäume“ lässt sich der Ordner mit den Mediendateien angeben.").color(style::WARNING));
+                            ui.label(RichText::new(format!("Die Datei „{}“ wurde nicht gefunden. Unter „Stammbäume“ lässt sich der Ordner mit den Mediendateien angeben.", file.rsplit(['/', '\\']).next().unwrap_or(&file))).color(style::WARNING));
                         }
                     }
                 }
