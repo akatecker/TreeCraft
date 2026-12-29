@@ -30,3 +30,4 @@ pub mod tags;
 #[cfg(test)]
 mod testdata;
 pub mod ui;
+pub mod update;

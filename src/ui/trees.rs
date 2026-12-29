@@ -123,6 +123,7 @@ impl App {
                     ui.label(t!("Sprache"));
                     self.language_box(ui);
                 });
+                self.update_settings(ui);
                 ui.checkbox(&mut update_chan, t!("Beim Bearbeiten das Änderungsdatum in den Datensatz schreiben")).on_hover_text(t!("Trägt in jeden geänderten Datensatz ein, wann er zuletzt geändert wurde (GEDCOM-Zeile CHAN), wie es auch webtrees tut. Ohne Haken ändert sich nur, was du bearbeitest."));
                 ui.checkbox(&mut export_places, t!("Beim Exportieren die Koordinaten der Orte mitschreiben")).on_hover_text(t!("Schreibt zu jeder Ortsangabe die Koordinaten aus der Ortsliste in die GEDCOM-Datei (MAP, LATI, LONG). Koordinaten, die schon in der Datei stehen, bleiben. Orte, deren Lage nur ungefähr bekannt ist, bekommen keine. Der Stammbaum in TreeCraft ändert sich dadurch nicht."));
             });
@@ -139,7 +140,8 @@ impl App {
                 });
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(t!("TreeCraft arbeitet ohne Internet.")).small().weak());
-                    widgets::help(ui, t!("Ausnahmen, die du selbst einschaltest: Die Online-Karte lädt Kartenbilder von OpenStreetMap, und die Koordinatensuche schickt nach einer Rückfrage die Namen von Orten an einen Suchdienst."));
+                    let asked = t!("Ausnahmen, die du selbst einschaltest: Die Online-Karte lädt Kartenbilder von OpenStreetMap, und die Koordinatensuche schickt nach einer Rückfrage die Namen von Orten an einen Suchdienst.");
+                    widgets::help(ui, &format!("{asked}\n\n{}", t!("Außerdem fragt TreeCraft beim Start bei GitHub nach einer neuen Version. Das lässt sich in den Einstellungen abschalten.")));
                 });
                 ui.label(RichText::new(t!("Freie Software unter der GNU General Public License 3.0 oder später; Teile der Tabellen und Regeln stammen aus webtrees.")).small().weak());
             });

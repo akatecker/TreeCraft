@@ -4,6 +4,9 @@ TreeCraft kann ohne Fenster arbeiten und dabei von anderen Programmen gesteuert 
 allem von KI-Programmen wie Claude. Die KI kann dann Personen suchen, Fakten eintragen und
 ändern, Quellen angeben, Fehler suchen und den GEDCOM-Text bearbeiten.
 
+Wie man damit Ahnenforschung betreibt, Schritt für Schritt und mit fertigen Prompts, steht in
+[Ahnenforschung mit KI](Ahnenforschung-mit-KI.md).
+
 Es gibt zwei Wege, beide im selben Programm:
 
 - **MCP-Server** `treecraft mcp`: für KI-Programme. MCP (Model Context Protocol) ist der
@@ -12,7 +15,7 @@ Es gibt zwei Wege, beide im selben Programm:
 
 ## Datenschutz zuerst lesen
 
-TreeCraft selbst schickt nichts ins Internet. **Was ein Werkzeug antwortet, geht aber an den
+TreeCraft selbst schickt aus deinen Stammbäumen nichts an eine KI. **Was ein Werkzeug antwortet, geht aber an den
 Anbieter der KI, die du verbunden hast** – auch Namen, Geburtsdaten, Orte und Notizen
 **lebender Personen**. Es wird nichts herausgefiltert. Bei Personen, die vermutlich leben, steht
 in der Antwort `"living": true`; das ist ein Hinweis an die KI, kein Schutz.
@@ -43,6 +46,8 @@ woanders, den Pfad anpassen.
 claude mcp add treecraft -- /Applications/TreeCraft.app/Contents/MacOS/TreeCraft mcp
 ```
 
+Das gilt für den Ordner, in dem man gerade ist; mit `--scope user` hinter `add` gilt es überall.
+
 Nur lesen und nur ein Stammbaum:
 
 ```sh
@@ -62,6 +67,9 @@ und Claude Desktop neu starten:
   }
 }
 ```
+
+**ChatGPT** (App für den Computer): Einstellungen → „MCP servers“ → „Add server“, Art STDIO, mit
+demselben Befehl und dem Argument `mcp`; danach neu starten.
 
 Andere MCP-Programme brauchen dieselben Angaben: Befehl, Argument `mcp`, Übertragung „stdio“.
 

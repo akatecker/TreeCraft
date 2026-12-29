@@ -1426,3 +1426,32 @@ fn reports_and_charts_can_be_printed() {
         }
     }
 }
+
+#[test]
+fn a_new_version_is_offered_and_never_installed_unasked() {
+    use treecraft::ui::{Action, View};
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    assert!(harness.query_by_label("Update auf 99.1.0").is_none());
+    let release = treecraft::update::Release { version: "99.1.0".into(), notes: "- Neu: alles".into(), url: "http://127.0.0.1:1/x".into(), sha256: "0".repeat(64), size: 1 };
+    harness.state_mut().as_mut().unwrap().update_found(release);
+    harness.run_steps(3);
+    click(&mut harness, "Update auf 99.1.0");
+    assert!(harness.query_by_label("- Neu: alles").is_some());
+    shot(&mut harness, "60-update");
+    click(&mut harness, "Später");
+    assert!(harness.query_by_label("- Neu: alles").is_none());
+    // The notice stays. A program built by hand (like this test) is not exchanged.
+    click(&mut harness, "Update auf 99.1.0");
+    click(&mut harness, "Installieren und neu starten");
+    assert!(app(&harness).status_text().unwrap().contains("selbst gebaut"));
+    // Can be switched off, and stays off.
+    harness.state_mut().as_mut().unwrap().actions.push(Action::Go(View::Trees));
+    harness.run_steps(3);
+    let label = "Beim Start nach einer neuen Version suchen";
+    harness.get_by_label(label).scroll_to_me();
+    harness.run_steps(3);
+    shot(&mut harness, "61-einstellungen");
+    click(&mut harness, label);
+    assert_eq!(app(&harness).store.setting("updates").as_deref(), Some("0"));
+}

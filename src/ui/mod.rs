@@ -22,6 +22,7 @@ pub mod script;
 pub use charts::Format as ChartFormat;
 pub mod style;
 mod trees;
+mod updates;
 mod widgets;
 mod workspace;
 
@@ -183,6 +184,9 @@ pub enum Action {
     ExportPrint(PrintKind, charts::Format),
     /// Opens the print dialog for the chart or report that is shown.
     PrintSheet,
+    /// Shows what is new in the version that was found.
+    ShowUpdate,
+    InstallUpdate,
     Confirm { title: String, text: String, button: String, then: Box<Action> },
     Info(String),
     Error(String),
@@ -198,6 +202,8 @@ pub enum Dialog {
     Person { target: PersonTarget, new: NewPerson },
     Pick { rtype: RecordType, target: PickTarget, filter: String },
     Rename { id: i64, name: String, title: String },
+    /// A new version of the program.
+    Update(crate::update::Release),
 }
 
 pub struct Status {
@@ -279,6 +285,7 @@ pub struct App {
     view_since: f64,
     /// The window may close: nothing is open any more, or the user said so.
     closing: bool,
+    update: updates::UpdateState,
     /// What was typed into the dialog for a new person before the picker was opened from it.
     typed_person: Option<(PersonTarget, NewPerson)>,
     /// When the database was last asked whether another program changed the tree.
@@ -328,6 +335,7 @@ impl App {
             fresh: None,
             view_since: f64::MIN,
             closing: false,
+            update: updates::UpdateState::default(),
             typed_person: None,
             synced: 0.0,
             now: 0.0,
@@ -598,6 +606,7 @@ impl App {
         }
         ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(SYNC_SECONDS));
         self.refresh_cache();
+        self.poll_update();
         self.shortcuts(ui.ctx());
         egui::Panel::left("nav").exact_size(196.0).resizable(false).show(ui, |ui| self.sidebar(ui));
         egui::Panel::top("top").show(ui, |ui| self.topbar(ui));
@@ -673,6 +682,7 @@ impl App {
         ui.add_space(8.0);
         ui.label(RichText::new("TreeCraft").font(style::bold(18.0)));
         ui.add_space(4.0);
+        self.update_notice(ui);
         let current = self.tree.as_ref().map(|t| t.info.id);
         let name = self.tree.as_ref().map(|t| t.info.title.clone()).unwrap_or_else(|| t!("Kein Stammbaum").into());
         egui::ComboBox::from_id_salt("tree").width(ui.available_width() - 8.0).selected_text(name).show_ui(ui, |ui| {
@@ -927,6 +937,7 @@ impl App {
             }
             Dialog::Person { target, new } => keep = self.person_dialog(ui, target, new),
             Dialog::Pick { rtype, target, filter } => keep = self.pick_dialog(ui, *rtype, target, filter),
+            Dialog::Update(release) => keep = updates::dialog(ui, release, &mut self.actions),
             Dialog::Rename { id, name, title } => {
                 ui.set_width(420.0);
                 ui.label(RichText::new(t!("Stammbaum umbenennen")).font(style::semibold(16.0)));
@@ -1480,6 +1491,8 @@ impl App {
             Action::ExportChart(format) => self.export_chart(format),
             Action::ExportPrint(kind, format) => self.export_print(kind, format),
             Action::PrintSheet => self.print_sheet(),
+            Action::ShowUpdate => self.show_update(),
+            Action::InstallUpdate => self.install_update(ctx),
             Action::Confirm { title, text, button, then } => self.dialog = Some(Dialog::Confirm { title, text, button, then: Some(then) }),
             Action::Info(text) => self.info(text),
             Action::Error(text) => self.error(text),
@@ -1691,6 +1704,7 @@ impl eframe::App for App {
         if self.has_unsaved() {
             self.save_over();
         }
+        self.restart_if_updated();
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
@@ -1768,5 +1782,9 @@ fn run_window() -> Result<(), String> {
         viewport = viewport.with_icon(icon);
     }
     let options = eframe::NativeOptions { viewport, ..Default::default() };
-    eframe::run_native("TreeCraft", options, Box::new(move |cc| Ok(Box::new(App::new(&cc.egui_ctx, store))))).map_err(|e| e.to_string())
+    eframe::run_native("TreeCraft", options, Box::new(move |cc| {
+        let mut app = App::new(&cc.egui_ctx, store);
+        app.first_update_check(&cc.egui_ctx);
+        Ok(Box::new(app))
+    })).map_err(|e| e.to_string())
 }

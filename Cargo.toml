@@ -1,6 +1,6 @@
 [package]
 name = "treecraft"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 description = "TreeCraft – lokale Familienforschung mit verlustfreiem GEDCOM-Import und -Export"
 authors = ["akatecker"]
@@ -39,6 +39,8 @@ unicode-normalization = "0.1"
 ttf-parser = "0.25"
 # Map tiles (only when the user switches the online map on).
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
+# Checks that a new version arrived as it was published.
+sha2 = "0.10"
 # Answers of the place search (only when the user asks for it).
 serde_json = "1"
 

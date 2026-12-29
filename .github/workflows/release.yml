@@ -1,6 +1,7 @@
-# Baut TreeCraft für Windows. Ein Tag wie v0.5.0 legt das Paket unter „Releases“ ab;
-# von Hand gestartet entsteht es nur als Artefakt dieses Laufs.
-name: Windows
+# Baut TreeCraft für Windows und macOS. Ein Tag wie v0.6.0 legt beide Pakete unter „Releases“
+# ab; von dort holt sich das Programm seine Updates (src/update.rs). Von Hand gestartet
+# entstehen sie nur als Artefakte dieses Laufs.
+name: Release
 
 on:
   push:
@@ -12,8 +13,6 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: never
-  # Ohne die Laufzeitbibliothek von Visual C++, die nicht auf jedem Rechner ist.
-  RUSTFLAGS: -C target-feature=+crt-static
   # Schneller übersetzen: keine Angaben für einen Debugger, keine Zwischenstände.
   CARGO_PROFILE_DEV_DEBUG: 0
   CARGO_INCREMENTAL: 0
@@ -22,6 +21,8 @@ jobs:
   test:
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
     steps:
       - uses: actions/checkout@v7
       - run: rustup update stable --no-self-update && rustup default stable
@@ -34,9 +35,12 @@ jobs:
           restore-keys: test-
       - run: cargo test --locked --no-fail-fast
 
-  build:
+  windows:
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      # Ohne die Laufzeitbibliothek von Visual C++, die nicht auf jedem Rechner ist.
+      RUSTFLAGS: -C target-feature=+crt-static
     steps:
       - uses: actions/checkout@v7
       - run: rustup update stable --no-self-update && rustup default stable
@@ -45,8 +49,8 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: build-${{ hashFiles('Cargo.lock') }}
-          restore-keys: build-
+          key: windows-${{ hashFiles('Cargo.lock') }}
+          restore-keys: windows-
       - run: cargo build --release --locked
       - name: Paket packen
         shell: pwsh
@@ -56,13 +60,11 @@ jobs:
           $name = "TreeCraft-$version-Windows-x64"
           New-Item -ItemType Directory "$name/Lizenzen" | Out-Null
           Copy-Item target/release/treecraft.exe "$name/TreeCraft.exe"
-          Copy-Item README.md, CHANGELOG.md $name
+          Copy-Item README.md, README.de.md, CHANGELOG.md $name
           Copy-Item docs $name -Recurse
           Copy-Item LICENSE "$name/Lizenzen/LICENSE.txt"
           Copy-Item assets/fonts/OFL-*.txt "$name/Lizenzen"
           Compress-Archive $name "$name.zip"
-          $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
-          "$hash  $name.zip" | Out-File "$name.zip.sha256" -Encoding ascii
       - name: Programm aus dem Paket starten
         shell: pwsh
         run: |
@@ -79,11 +81,39 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: TreeCraft-Windows
-          path: TreeCraft-*.zip*
+          path: TreeCraft-*.zip
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update && rustup default stable && rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: macos-${{ hashFiles('Cargo.lock') }}
+          restore-keys: macos-
+      - run: UNIVERSAL=1 scripts/bundle.sh
+      - name: Paket packen und prüfen
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          ditto -c -k --keepParent dist/TreeCraft.app "TreeCraft-$version-macOS.zip"
+          mkdir probe && ditto -x -k "TreeCraft-$version-macOS.zip" probe
+          codesign --verify --deep --strict probe/TreeCraft.app
+          lipo probe/TreeCraft.app/Contents/MacOS/TreeCraft -verify_arch arm64 x86_64
+          TREECRAFT_DATA="$RUNNER_TEMP" probe/TreeCraft.app/Contents/MacOS/TreeCraft tools | grep -q search_persons
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TreeCraft-macOS
+          path: TreeCraft-*.zip
           if-no-files-found: error
 
   release:
-    needs: [test, build]
+    needs: [test, windows, macos]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -92,11 +122,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: TreeCraft-Windows
+          merge-multiple: true
+          path: pakete
       - name: Auf Releases legen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
           awk -v v="## $version " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" TreeCraft-*.zip* --verify-tag --title "TreeCraft $version" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" pakete/TreeCraft-*.zip --verify-tag --title "TreeCraft $version" --notes-file notes.md

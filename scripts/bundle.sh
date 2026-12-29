@@ -1,5 +1,6 @@
 #!/bin/zsh
 # Baut TreeCraft.app nach dist/ (macOS). Aufruf: scripts/bundle.sh
+# UNIVERSAL=1 baut für Apple-Prozessoren und Intel zugleich (für die Weitergabe).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -7,10 +8,17 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 app=dist/TreeCraft.app
 export MACOSX_DEPLOYMENT_TARGET=12.0
 
-cargo build --release
+if [[ -n "${UNIVERSAL:-}" ]]; then
+  targets=(aarch64-apple-darwin x86_64-apple-darwin)
+else
+  targets=($(rustc -vV | sed -n 's/^host: //p'))
+fi
+cargo build --release --locked ${targets[@]/#/--target=}
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp target/release/treecraft "$app/Contents/MacOS/TreeCraft"
+binaries=()
+for target in $targets; do binaries+=(target/$target/release/treecraft); done
+lipo -create $binaries -output "$app/Contents/MacOS/TreeCraft"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
 cp assets/fonts/OFL-*.txt "$app/Contents/Resources/"
 
