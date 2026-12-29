@@ -1,5 +1,38 @@
 # Änderungen
 
+## 0.4.0 – 2026-12-29
+
+Quellen, Steuerung durch eine KI, gründliche Prüfung.
+
+- **Quellen neu:** Unter jeder Angabe steht ihre Quelle als Zeile; Fundstelle, Wortlaut und
+  Verlässlichkeit werden dort eingetragen, entfernt wird sie auch dort. Auch der Name und die
+  Person als Ganzes können Quellen haben.
+- **Pfeile in den Diagrammen** zu Kindern, Partnern, Geschwistern oder Eltern und zu weiteren
+  Generationen; die Angaben daneben lassen sich einklappen.
+- **Datumshilfe:** Nach kurzer Zeit im Datumsfeld erscheinen alle Schreibweisen mit Erklärung.
+  Auch `1850-03-12` und `1850-60` werden verstanden.
+- **Beruf** hat Datum und Ort, auch nachträglich. „Gestorben, Datum unbekannt" unter „+ Angabe".
+- **GEDCOM-Text** im Bereich der Angaben, mit „Kopieren" und „Bearbeiten …".
+- **MCP-Server und Befehlszeile** (`treecraft mcp`, `call`, `tools`): 41 Werkzeuge zum Lesen,
+  Ändern und für rohes GEDCOM; jede Änderung ein Schritt, im Protokoll mit „KI:". Fenster und
+  KI dürfen gleichzeitig arbeiten.
+- **Nichts Getipptes geht still verloren:** Rückfrage bei halb eingegebenen Personen und
+  ungesicherten Texten, auch beim Schließen des Fensters und wenn ein anderes Programm
+  denselben Datensatz geändert hat.
+- **Hilfe unter der Maus** statt Erklärtexten in der Oberfläche; gesperrte Knöpfe sagen, warum.
+- **Robuster:** Beschädigte und abgeschnittene Dateien, falsche Angaben zum Zeichensatz und
+  GEDCOM 7 werden gelesen; Dateien ohne GEDCOM werden mit Begründung abgelehnt. Zirkelbezüge
+  und doppelte Verknüpfungen werden verhindert, vorhandene gemeldet.
+- **Behoben:** Rückgängig und Wiederholen stellten Datensätze an die falsche Stelle oder
+  versagten nach dem Import eines weiteren Baums; der zweite Klick eines Doppelklicks traf die
+  neue Ansicht; ein misslungener Export zerstörte die alte Datei; der GEDCOM-Editor verschluckte
+  Leerzeichen vor `CONC`; das Löschen einer Quelle konnte eine Familie mitnehmen.
+- **Schnell auch bei großen Bäumen:** Prüfung, Übersicht und Jahrestage rechnen nur noch, wenn
+  sich etwas geändert hat.
+- Schrift für hebräische, arabische, chinesische, japanische und koreanische Namen.
+- Datenbank: neue Spalte, die Änderungen zählt. Vor der Umstellung entsteht eine Sicherungskopie.
+  **Fassung 0.3 und älter kann die Datenbank danach nicht mehr öffnen.**
+
 ## 0.3.0 – 2026-12-29
 
 Neue Diagramme, Berichte zum Aufhängen, Koordinaten.

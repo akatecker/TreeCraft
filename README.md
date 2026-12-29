@@ -4,7 +4,7 @@ Familienforschung am eigenen Rechner: Stammbäume ansehen, bearbeiten und auswer
 ohne Server, ohne Anmeldung, ohne Internet. TreeCraft liest und schreibt GEDCOM-Dateien
 und übernimmt die wesentlichen Funktionen von [webtrees](https://webtrees.net).
 
-Version 0.2.0 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-or-later
+Version 0.4.0 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-or-later
 
 ## Was es kann
 
@@ -17,8 +17,17 @@ Version 0.2.0 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-o
 - **Eingabe im Stammbaum:** Der Baum um eine Person (Ahnen, Geschwister, Partner, Kinder)
   steht neben ihren Angaben. Ein Klick auf ein leeres Kästchen („+ Vater", „+ Kind" …) legt
   die Person an der richtigen Stelle an. Datum tippen wie geschrieben (`12.3.1850`,
-  `um 1850`), Orte werden vorgeschlagen, jede Zeile wird beim Verlassen gesichert. Eine
-  einmal gewählte „Quelle für neue Angaben" wird an alles Weitere gehängt.
+  `um 1850`), Orte werden vorgeschlagen, jede Zeile wird beim Verlassen gesichert. Bleibt
+  man eine Weile im Datumsfeld, erscheinen die möglichen Schreibweisen mit Erklärung.
+- **Quellen:** Unter jeder Angabe steht, woher sie stammt („Quelle: Titel, S. …" oder
+  „+ Quelle"). Ein Klick darauf zeigt Fundstelle, Wortlaut und Verlässlichkeit zum Ändern
+  und Entfernen. „Für alle weiteren Eingaben" hängt dieselbe Quelle an alles, was danach
+  eingetragen wird, bis man sie beendet.
+- **GEDCOM-Text** der gezeigten Person und ihrer Familien statt der Felder (Schalter
+  „GEDCOM" oben rechts in den Angaben).
+- **Steuerung durch eine KI:** ein eingebauter MCP-Server und dieselben Werkzeuge auf der
+  Befehlszeile – Personen, Angaben und Quellen anlegen und ändern, suchen, prüfen, dazu der
+  rohe GEDCOM-Text. Einrichten und Datenschutz: [docs/API.md](docs/API.md).
 - **Personen, Familien, Quellen, Archive, Notizen, Medien**: sortierbare Listen mit Filter,
   Datensatzansicht mit Familie („Alle Angaben"), Bearbeiten in Feldern oder direkt als
   GEDCOM-Text.
@@ -32,7 +41,9 @@ Version 0.2.0 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-o
   geboren, desto weiter außen) –, Verwandtschaft zwischen zwei Personen. Zum Verschieben und
   Vergrößern, als PDF (auch auf A4 bis A0), PNG oder SVG. Rechts neben jedem Diagramm stehen
   die Angaben der angeklickten Person zum Bearbeiten, wie im Stammbaum; ein Doppelklick
-  macht sie zur Ausgangsperson.
+  macht sie zur Ausgangsperson. Pfeile an der Ausgangsperson führen zu Kindern, Partnern
+  und Geschwistern (bei Nachkommen zu den Eltern), Pfeile am Rand zu weiteren Generationen;
+  der Griff zwischen Diagramm und Angaben blendet die Angaben aus.
 - **GeoMap:** die Familie auf der Karte, abgespielt durch die Zeit – wer wann wo lebte,
   Wege zwischen den Orten, Kreise mit Anzahl, wo mehrere am selben Ort sind.
 - **Lebenswelt:** die Familie, wie eine Person sie zu einem Zeitpunkt ihres Lebens kannte
@@ -82,7 +93,9 @@ auf seiner eigenen Kopie und schreibt erst beim Export wieder eine Datei.
 
 Alle Stammbäume, das Änderungsprotokoll, die Ortskoordinaten und die Einstellungen stehen in
 dieser einen SQLite-Datei. Zur Sicherung genügt eine Kopie davon (bei beendetem Programm)
-oder ein GEDCOM-Export. Mit der Umgebungsvariable `TREECRAFT_DATA=/ein/ordner` arbeitet
+oder ein GEDCOM-Export. Vor einer Umstellung auf eine neue Datenbankversion legt TreeCraft
+daneben `treecraft-sicherung-….sqlite` an (die letzten drei bleiben). Eine ältere Fassung des
+Programms kann die umgestellte Datenbank nicht mehr öffnen. Mit der Umgebungsvariable `TREECRAFT_DATA=/ein/ordner` arbeitet
 TreeCraft in einem anderen Ordner – zum Ausprobieren, ohne die eigenen Bäume zu berühren.
 
 Medien: GEDCOM-Dateien nennen nur Dateinamen. TreeCraft sucht die Bilder neben der
@@ -91,7 +104,8 @@ importierten Datei oder im Medienordner, der sich je Stammbaum festlegen lässt.
 ## Internet
 
 TreeCraft arbeitet ohne Internet und schickt keine Daten weg. Zwei Ausnahmen, beide nur auf
-Wunsch:
+Wunsch (wer eine KI anschließt, gibt ihr und ihrem Anbieter außerdem alles, was sie abfragt,
+siehe [docs/API.md](docs/API.md)):
 
 - Die **Online-Karte** (Haken in der Kartenansicht und in der GeoMap, anfangs aus) lädt
   Kartenbilder von `tile.openstreetmap.org`. Der Dienst erfährt dabei den gezeigten
@@ -132,6 +146,15 @@ cargo test
   Kupferstich-Stammbaum und Alte Landkarte (auch auf Plotterrolle), Koordinatensuche gegen
   einen Test-Suchdienst auf dem eigenen Rechner (nichts geht ins Internet). Mit
   `TREECRAFT_TEST_OUT=/ordner` entsteht je Schritt ein Bild.
+  Ein Zufallstest klickt und tippt wahllos im Eingabeformular und nimmt danach alles zurück
+  (länger: `TREECRAFT_MONKEY=4000`, anderer Startwert: `TREECRAFT_MONKEY_SEED=7`).
+- `tests/ui_traps.rs`: Fallstricke der Bedienung – ungesicherte Änderungen, Doppelklicks,
+  kleine Fenster, lange Namen, unverständliche Dateien.
+- `tests/robustness.rs`: kaputte Dateien, widersprüchliche Daten, zufällige Bearbeitungen;
+  große Bäume mit `cargo test --release --test robustness -- --ignored --nocapture`.
+- `tests/charts_robustness.rs`: Diagramme und Berichte mit denselben Schwierigkeiten.
+- `tests/api.rs`, `tests/mcp.rs`: jedes Werkzeug der Schnittstelle, das Protokoll, mehrere
+  Programme gleichzeitig auf einer Datenbank.
 - Die Tests in `src/` prüfen Datumsangaben, Kodierungen, Prüfregeln, Verwandtschaft, Orte
   und das Eingabeformular: Es zeigt jede Person der echten Dateien, ohne eine Zeile zu
   ändern, und ein getipptes Feld ändert nur seine eigenen Zeilen (übersprungen, wenn die
@@ -169,6 +192,7 @@ Die Schritte stehen am Anfang von `src/ui/script.rs`.
 | `src/paper.rs` | Blätter für die Plotterrolle |
 | `src/geocode.rs` | Koordinatensuche bei einem Ortssuchdienst |
 | `src/fonts.rs`, `assets/fonts/` | Schriften der Berichte (EB Garamond, Pinyon Script) |
+| `src/api/`, `src/mcp.rs`, `src/cli.rs` | Schnittstelle für Programme und KI: Werkzeuge, MCP-Server, Befehlszeile |
 | `src/ui/` | Oberfläche; `workspace.rs` ist der Stammbaum mit dem Eingabeformular |
 
 ## Bekannte Grenzen
@@ -207,6 +231,12 @@ Die Schritte stehen am Anfang von `src/ui/script.rs`.
   Mitteleuropa (Länder, Gebirge, Städte); Flüsse, Seen und Küsten gibt es weltweit.
 - **Lebenswelt:** Das Zeitgeschehen ist eine feste Liste (Welt, Europa, Österreich, Böhmen
   und Mähren, Deutschland). Eine geschiedene Partnerin heißt weiter „Ehefrau".
+- **Zwei Programme zugleich** (Fenster und KI): Das Fenster übernimmt fremde Änderungen nach
+  etwa einer Sekunde. Wurde dieselbe Zeile auf beiden Seiten geändert, gilt die im Baum; das
+  Getippte steht in der Meldung. Alle Beteiligten müssen Fassung 0.4 oder neuer sein.
+- **Koordinaten** und das Löschen ganzer Stammbäume lassen sich nicht rückgängig machen; vorher
+  wird gefragt.
+- **Schrift:** Zusammengesetzte Emoji erscheinen als Kästchen; gespeichert werden sie richtig.
 - **Medien** an Internetadressen werden nicht geladen; angezeigt werden Bilddateien am Rechner.
 - **„Vermutlich lebend"** ist eine Schätzung: kein Tod vermerkt und Geburt vor weniger als
   100 Jahren. Fehlt die Geburt, wird nach Heirat, Kindern, Eltern und Partnern geschätzt;
