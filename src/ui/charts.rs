@@ -30,15 +30,17 @@ pub struct ChartState {
     key: String,
     /// Where the corner of the scene was drawn last.
     origin: Pos2,
+    /// The part of the window the scene is drawn in.
+    rect: egui::Rect,
 }
 
 impl Default for ChartState {
     fn default() -> Self {
-        ChartState { ancestors: 5, descendants: 4, fan: 5, spread: 240.0, time: false, rings: true, zoom: 1.0, offset: Vec2::ZERO, fit: true, paper: 0, key: String::new(), origin: Pos2::ZERO }
+        ChartState { ancestors: 5, descendants: 4, fan: 5, spread: 240.0, time: false, rings: true, zoom: 1.0, offset: Vec2::ZERO, fit: true, paper: 0, key: String::new(), origin: Pos2::ZERO, rect: egui::Rect::NOTHING }
     }
 }
 
-pub(super) const CHART_HINT: &str = "Klick zeigt die Person rechts · Doppelklick macht sie zur Ausgangsperson · Ziehen verschiebt · ⌘ + Scrollen oder Zwei-Finger-Zoom vergrößert";
+pub(super) const CHART_HINT: &str = "Klick: Angaben der Person rechts zeigen\nDoppelklick: Diagramm von dieser Person aus zeigen\nPfeile: dorthin geht der Stammbaum weiter\nZiehen: verschieben\n⌘ + Scrollen oder zwei Finger: vergrößern";
 
 fn c32(c: chart::Rgb) -> Color32 {
     Color32::from_rgb(c.0, c.1, c.2)
@@ -93,6 +95,17 @@ pub(super) fn export_buttons(state: &mut ChartState, actions: &mut Vec<Action>, 
     }
 }
 
+/// An arrow at a box of a chart that leads to more of the tree.
+struct Arrow {
+    /// Point of the drawing it stands at, and where it points.
+    x: f32,
+    y: f32,
+    direction: Vec2,
+    /// At the person the chart starts from; it offers everybody in `groups`.
+    root: bool,
+    groups: Vec<(&'static str, Vec<String>)>,
+}
+
 /// How a person in a chart was clicked.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Click {
@@ -117,9 +130,11 @@ impl App {
             state.key = key.to_string();
             state.fit = true;
         }
+        state.rect = rect;
         if state.fit && rect.width() > 10.0 {
             state.fit = false;
-            let zoom = ((rect.width() - 40.0) / scene.width).min((rect.height() - 40.0) / scene.height);
+            // The margin holds the arrows beside the first and the last boxes.
+            let zoom = ((rect.width() - 60.0) / scene.width).min((rect.height() - 60.0) / scene.height);
             state.zoom = zoom.clamp(0.02, 1.0);
             state.offset = (rect.size() - Vec2::new(scene.width, scene.height) * state.zoom) / 2.0;
         }
@@ -297,6 +312,134 @@ impl App {
         });
     }
 
+    /// The arrows of a chart: where they are in the drawing, where they point, what they do.
+    fn chart_arrows(&self, kind: ChartKind, root: &str) -> Vec<Arrow> {
+        let (Some(tree), Some((_, scene))) = (&self.tree, &self.cache.scene) else { return Vec::new() };
+        let mut out = Vec::new();
+        let boxes: Vec<(&str, f32, f32, f32, f32)> = scene.items.iter().filter_map(|i| if let Item::Rect { x, y, w, h, link: Some(link), .. } = i { Some((link.as_str(), *x, *y, *w, *h)) } else { None }).collect();
+
+        // At the person the chart starts from: the relatives on the other side of the tree.
+        let family = tree.parent_families(root).into_iter().next();
+        let siblings: Vec<String> = family.as_ref().and_then(|f| tree.family(&f.0)).map(|f| f.children.iter().filter(|c| *c != root).cloned().collect()).unwrap_or_default();
+        let partners: Vec<String> = tree.partner_families(root).into_iter().filter_map(|f| f.1).collect();
+        let first = if kind == ChartKind::Descendants { ("Eltern", family.into_iter().flat_map(|f| [f.1, f.2]).flatten().collect()) } else { ("Kinder", tree.children(root)) };
+        let groups: Vec<(&'static str, Vec<String>)> = [first, ("Partner", partners), ("Geschwister", siblings)].into_iter().map(|(name, list): (&str, Vec<String>)| (name, list.into_iter().filter(|x| tree.person(x).is_some()).collect())).filter(|g: &(&str, Vec<String>)| !g.1.is_empty()).collect();
+        if !groups.is_empty() {
+            let at = match kind {
+                ChartKind::Ancestors | ChartKind::Descendants => boxes.iter().filter(|b| b.0 == root).min_by(|a, b| a.1.total_cmp(&b.1)).map(|b| (b.1, b.2 + b.4 / 2.0, Vec2::new(-1.0, 0.0))),
+                // The person stands in the middle; left of the box there is room.
+                ChartKind::Compact => boxes.iter().filter(|b| b.0 == root).min_by(|a, b| ((a.1 + a.3 / 2.0) - scene.width / 2.0).abs().total_cmp(&((b.1 + b.3 / 2.0) - scene.width / 2.0).abs())).map(|b| (b.1, b.2 + b.4 / 2.0, Vec2::new(-1.0, 0.0))),
+                _ => scene.items.iter().find_map(|i| match i {
+                    Item::Wedge { cx, cy, r0, r1, link: Some(link), .. } if link == root && *r0 == 0.0 => Some((*cx, cy + r1 * 0.62, Vec2::new(0.0, 1.0))),
+                    Item::Circle { cx, cy, r, link: Some(link), .. } if link == root => Some((*cx, cy + r * 0.62, Vec2::new(0.0, 1.0))),
+                    _ => None,
+                }),
+            };
+            if let Some((x, y, direction)) = at {
+                out.push(Arrow { x, y, direction, root: true, groups });
+            }
+        }
+
+        // At the last generation: the tree goes on from here.
+        let last = boxes.iter().map(|b| b.1).fold(0.0, f32::max);
+        let mut marked: Vec<&str> = Vec::new();
+        for (xref, x, y, w, h) in &boxes {
+            let (more, at) = match kind {
+                ChartKind::Ancestors => (*x == last && *x > 0.0 && (tree.father(xref).is_some() || tree.mother(xref).is_some()), (x + w, y + h / 2.0, Vec2::new(1.0, 0.0))),
+                ChartKind::Descendants => {
+                    let children = tree.children(xref);
+                    // The partner in the box below has the same children: one arrow is enough.
+                    let own = *x == last && *x > 0.0 && !children.is_empty() && !marked.iter().any(|m| tree.children(m).iter().any(|c| children.contains(c)));
+                    if own {
+                        marked.push(xref);
+                    }
+                    (own, (x + w, y + h / 2.0, Vec2::new(1.0, 0.0)))
+                }
+                ChartKind::Compact => {
+                    // The last generation stands above or below its child, in the outer rows.
+                    let below = boxes.iter().any(|b| b.1 == *x && b.2 > *y && b.2 - y < h * 2.0);
+                    let above = boxes.iter().any(|b| b.1 == *x && b.2 < *y && y - b.2 < h * 2.0);
+                    let more = below != above && (tree.father(xref).is_some() || tree.mother(xref).is_some()) && !self.compact_shows_parents(&boxes, xref);
+                    (more, if below { (x + w / 2.0, *y, Vec2::new(0.0, -1.0)) } else { (x + w / 2.0, y + h, Vec2::new(0.0, 1.0)) })
+                }
+                _ => (false, (0.0, 0.0, Vec2::ZERO)),
+            };
+            if more {
+                out.push(Arrow { x: at.0, y: at.1, direction: at.2, root: false, groups: vec![("", vec![xref.to_string()])] });
+            }
+        }
+        out
+    }
+
+    fn compact_shows_parents(&self, boxes: &[(&str, f32, f32, f32, f32)], xref: &str) -> bool {
+        let Some(tree) = &self.tree else { return false };
+        [tree.father(xref), tree.mother(xref)].into_iter().flatten().any(|p| boxes.iter().any(|b| b.0 == p))
+    }
+
+    /// Draws the arrows on the chart and does what they say.
+    fn draw_arrows(&mut self, ui: &mut egui::Ui, kind: ChartKind, root: &str) {
+        let arrows = self.chart_arrows(kind, root);
+        let Some(tree) = &self.tree else { return };
+        let (zoom, origin, canvas) = (self.chart.zoom, self.chart.origin, self.chart.rect);
+        let old_clip = ui.clip_rect();
+        ui.set_clip_rect(canvas.intersect(old_clip));
+        for (i, arrow) in arrows.iter().enumerate() {
+            // Small charts of many generations have no room for an arrow at every box.
+            if !arrow.root && zoom < 0.3 {
+                continue;
+            }
+            let size = (22.0 * zoom).clamp(if arrow.root { 18.0 } else { 11.0 }, 24.0);
+            let inside = matches!(kind, ChartKind::Fan);
+            let gap = if inside { 0.0 } else { size / 2.0 + 3.0 };
+            let centre = Pos2::new(origin.x + arrow.x * zoom, origin.y + arrow.y * zoom) + arrow.direction * gap;
+            let rect = egui::Rect::from_center_size(centre, Vec2::splat(size));
+            if !canvas.intersects(rect) {
+                continue;
+            }
+            let response = ui.interact(rect, egui::Id::unique(("chart-arrow", i)), Sense::click());
+            let (name, hover) = if arrow.root {
+                let names: Vec<&str> = arrow.groups.iter().map(|g| g.0).collect();
+                let title = names.join(", ");
+                (format!("Weiter zu: {title}"), format!("{title} von {} – das Diagramm von dort aus zeigen", tree.person_name(root)))
+            } else {
+                let person = tree.person_name(&arrow.groups[0].1[0]);
+                let more = if kind == ChartKind::Descendants { "Nachkommen" } else { "Vorfahren" };
+                (format!("Weitere {more}: {person}"), format!("{person} hat weitere {more}. Klick: das Diagramm von hier aus zeigen"))
+            };
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.as_str()));
+            let (fill, ink) = if response.hovered() { (Color32::from_rgb(64, 120, 192), Color32::WHITE) } else { (Color32::from_gray(232), Color32::from_gray(70)) };
+            ui.painter().circle(rect.center(), size / 2.0, fill, Stroke::new(1.0, Color32::from_gray(150)));
+            widgets::arrow(ui.painter(), rect.center(), arrow.direction, size * 0.24, ink);
+            if response.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            let response = response.on_hover_text(hover);
+            if !arrow.root {
+                if response.clicked() {
+                    self.actions.push(Action::Go(View::Chart(kind, arrow.groups[0].1[0].clone())));
+                }
+                continue;
+            }
+            let actions = &mut self.actions;
+            egui::Popup::menu(&response).show(|ui| {
+                ui.set_min_width(200.0);
+                egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+                    for (title, persons) in &arrow.groups {
+                        ui.label(RichText::new(*title).small().weak());
+                        for xref in persons {
+                            let text = format!("{}  {}", widgets::shorten(&tree.person_name(xref), 34), tree.lifespan(xref));
+                            if ui.button(text.trim()).clicked() {
+                                actions.push(Action::Go(View::Chart(kind, xref.clone())));
+                                ui.close();
+                            }
+                        }
+                    }
+                });
+            });
+        }
+        ui.set_clip_rect(old_clip);
+    }
+
     pub(super) fn chart_view(&mut self, ui: &mut egui::Ui, kind: ChartKind, xref: &str) {
         let Some(tree) = &self.tree else { return };
         if tree.person(xref).is_none() {
@@ -352,6 +495,7 @@ impl App {
             ui.separator();
             zoom_buttons(&mut self.chart, ui);
             export_buttons(&mut self.chart, &mut self.actions, ui);
+            widgets::help(ui, CHART_HINT);
         });
         let Some(tree) = &self.tree else { return };
         let generations = match kind {
@@ -371,10 +515,10 @@ impl App {
             };
             self.cache.scene = Some((key.clone(), scene));
         }
-        ui.label(RichText::new(CHART_HINT).small().weak());
         if let Some((link, click)) = self.canvas(ui, &key) {
             self.chart_click(kind, link, click);
         }
+        self.draw_arrows(ui, kind, xref);
     }
 
     pub(super) fn relation_view(&mut self, ui: &mut egui::Ui) {

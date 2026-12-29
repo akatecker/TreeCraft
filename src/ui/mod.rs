@@ -104,9 +104,9 @@ pub enum PickTarget {
     RelationB,
     ChartRoot,
     Person(PersonTarget),
-    /// The source for new entries of the workspace.
-    Sticky,
-    /// A source for the `nth` line with this tag of a record.
+    /// The source of the person being entered.
+    Draft,
+    /// A source for the `nth` line with this tag of a record (empty tag: the record itself).
     Cite { record: String, tag: String, nth: usize },
 }
 
@@ -119,7 +119,14 @@ pub enum Action {
     /// Save what was typed into the entry form (done before every action anyway).
     Flush,
     SetSticky(Option<String>),
-    Cite { record: String, tag: String, nth: usize, source: String, add: bool },
+    Cite { record: String, tag: String, nth: usize, source: String },
+    Uncite { record: String, tag: String, nth: usize, citation: usize },
+    /// The source of the person being entered.
+    DraftSource(String),
+    /// Shows or folds away the column with the fields of a person.
+    FoldDetails(bool),
+    /// Opens the page of a record with its GEDCOM text for editing.
+    EditRaw(String),
     RemoveFact { record: String, tag: String, nth: usize },
     AddChild { anchor: String, family: Option<String> },
     Back,
@@ -310,6 +317,7 @@ impl App {
             Ok(tree) => {
                 self.focus = self.store.setting(&format!("focus_{id}")).filter(|x| tree.person(x).is_some());
                 self.ws = workspace::Workspace::default();
+                self.ws.folded = self.store.setting("details_folded").as_deref() == Some("1");
                 self.ws.sticky = self.store.setting(&format!("sticky_{id}")).filter(|x| tree.get(x).is_some());
                 self.tree = Some(tree);
                 let _ = self.store.set_setting("last_tree", &id.to_string());
@@ -841,7 +849,7 @@ impl App {
         });
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            if matches!(target, PickTarget::Editor(_) | PickTarget::Sticky | PickTarget::Cite { .. }) && rtype != RecordType::Individual && rtype != RecordType::Family {
+            if matches!(target, PickTarget::Editor(_) | PickTarget::Draft | PickTarget::Cite { .. }) && rtype != RecordType::Individual && rtype != RecordType::Family {
                 let label = format!("Neu anlegen: {}", if filter.trim().is_empty() { rtype.label() } else { filter.trim() });
                 if ui.button(widgets::shorten(&label, 48)).clicked() {
                     match self.create_titled(rtype, filter.trim()) {
@@ -910,7 +918,7 @@ impl App {
 
     fn run(&mut self, ctx: &egui::Context, action: Action) {
         // Leaving a record with unsaved changes asks first.
-        let leaves = matches!(action, Action::Go(_) | Action::Back | Action::Forward | Action::OpenTree(_) | Action::Undo | Action::Redo | Action::Quit | Action::Delete(_) | Action::LoadDemo | Action::NewTree | Action::Import(_));
+        let leaves = matches!(action, Action::Go(_) | Action::EditRaw(_) | Action::Back | Action::Forward | Action::OpenTree(_) | Action::Undo | Action::Redo | Action::Quit | Action::Delete(_) | Action::LoadDemo | Action::NewTree | Action::Import(_));
         if leaves && self.has_unsaved() {
             if matches!(&action, Action::Go(v) if *v == self.view) {
                 return;
@@ -964,7 +972,21 @@ impl App {
                 }
                 self.ws.sticky = source;
             }
-            Action::Cite { record, tag, nth, source, add } => self.cite(&record, &tag, nth, &source, add),
+            Action::Cite { record, tag, nth, source } => self.cite(&record, &tag, nth, &source),
+            Action::Uncite { record, tag, nth, citation } => self.uncite(&record, &tag, nth, citation),
+            Action::DraftSource(source) => {
+                if let Some(draft) = &mut self.ws.draft {
+                    draft.new.source = Some(source);
+                }
+            }
+            Action::FoldDetails(folded) => {
+                self.ws.folded = folded;
+                let _ = self.store.set_setting("details_folded", if folded { "1" } else { "0" });
+            }
+            Action::EditRaw(xref) => {
+                self.set_view(View::Record(xref));
+                self.show_raw = true;
+            }
             Action::RemoveFact { record, tag, nth } => self.remove_fact(&record, &tag, nth),
             Action::AddChild { anchor, family } => self.add_child(&anchor, family),
             Action::Back => {
@@ -1166,8 +1188,8 @@ impl App {
                     }
                 }
                 PickTarget::Person(target) => self.add_person(target, None, Some(xref)),
-                PickTarget::Sticky => self.actions.push(Action::SetSticky(Some(xref))),
-                PickTarget::Cite { record, tag, nth } => self.actions.push(Action::Cite { record, tag, nth, source: xref, add: true }),
+                PickTarget::Draft => self.actions.push(Action::DraftSource(xref)),
+                PickTarget::Cite { record, tag, nth } => self.actions.push(Action::Cite { record, tag, nth, source: xref }),
             },
             Action::SetLocation { path, coords } => match self.store.set_location(&path, coords) {
                 Ok(_) => {
@@ -1210,7 +1232,9 @@ impl App {
 
     fn add_person(&mut self, target: PersonTarget, new: Option<NewPerson>, existing: Option<String>) {
         let source = self.sticky_source();
-        let new = new.map(|n| NewPerson { source, ..n });
+        // In the form next to the tree the source can be chosen or taken away.
+        let from_form = self.ws.draft.as_ref().is_some_and(|d| d.target == target);
+        let new = new.map(|n| if from_form { n } else { NewPerson { source, ..n } });
         let Some(tree) = &mut self.tree else { return };
         let store = &self.store;
         let result: Result<(String, bool), String> = (|| match &target {

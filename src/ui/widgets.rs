@@ -17,51 +17,175 @@ pub fn show_date(value: &str) -> String {
     GedDate::parse(value).display()
 }
 
+const NO_DATE: &str = "Wird nicht als Datum erkannt und bleibt so stehen, wie es getippt ist.";
+
+/// A small round question mark for what has no control of its own to explain it on hover.
+pub fn help(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(15.0, 15.0), Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, "Hilfe"));
+    let color = if response.hovered() { ui.visuals().hyperlink_color } else { ui.visuals().weak_text_color() };
+    ui.painter().circle_stroke(rect.center(), 6.5, Stroke::new(1.0, color));
+    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional(10.0), color);
+    response.on_hover_text(text)
+}
+
+/// The ways to write a date that is not one exact day, for the date `typed` so far (or 1850):
+/// what to type and what it means. Every one of them is understood by `normalise_input`.
+pub fn date_forms(typed: &str) -> Vec<(String, &'static str)> {
+    let gedcom = crate::date::normalise_input(typed);
+    let words: Vec<&str> = gedcom.split_whitespace().collect();
+    // The first date in what is typed: "BET 1850 AND 1860" gives "1850".
+    let start = usize::from(words.first().is_some_and(|w| matches!(*w, "ABT" | "BEF" | "AFT" | "FROM" | "TO" | "EST" | "CAL" | "BET")));
+    let end = words.iter().skip(start).position(|w| matches!(*w, "AND" | "TO")).map_or(words.len(), |p| p + start);
+    let first = words.get(start..end).unwrap_or_default().join(" ");
+    let known = !first.is_empty() && GedDate::parse(&first).first.is_some();
+    let base = if known { crate::date::for_input(&first) } else { "1850".to_string() };
+    let year = GedDate::parse(&first).year().filter(|y| known && *y > 0).unwrap_or(1850);
+    let later = year + 10;
+    let mut forms = Vec::new();
+    if !known {
+        forms.push(("12.3.1850".to_string(), "genau dieser Tag"));
+        forms.push(("3.1850".to_string(), "nur der Monat bekannt"));
+        forms.push(("1850".to_string(), "nur das Jahr bekannt"));
+    }
+    forms.extend([
+        (format!("um {base}"), "ungefähr"),
+        (format!("geschätzt {base}"), "grob geschätzt"),
+        (format!("berechnet {base}"), "ausgerechnet, etwa aus dem Alter"),
+        (format!("vor {base}"), "irgendwann davor"),
+        (format!("nach {base}"), "irgendwann danach"),
+        (format!("{base} - {later}"), "ein Zeitpunkt, irgendwann dazwischen"),
+        (format!("von {base} bis {later}"), "ein Zeitraum, etwa ein Beruf"),
+        (format!("ab {base}"), "Beginn bekannt, Ende offen"),
+        (format!("bis {base}"), "Ende bekannt, Beginn offen"),
+    ]);
+    forms
+}
+
+/// A small filled arrow head around `centre`, pointing in `direction` (a unit vector).
+pub fn arrow(painter: &egui::Painter, centre: egui::Pos2, direction: egui::Vec2, size: f32, color: Color32) {
+    let side = direction.rot90() * size;
+    let (tip, back) = (centre + direction * size * 0.8, centre - direction * size * 0.8);
+    painter.add(egui::Shape::convex_polygon(vec![tip, back + side, back - side], color, Stroke::NONE));
+}
+
+/// How long the keyboard rests in a date field before the help opens.
+const DATE_HELP_AFTER: f64 = 1.5;
+
+/// The ways to write a date, next to a date field the keyboard has been in for a while. It
+/// opens to the left of the field, so that it covers no other field; a click takes a line.
+fn date_help(ui: &egui::Ui, field: &egui::Response, value: &mut String) -> bool {
+    let since_id = field.id.with("date-help");
+    if !field.has_focus() && !field.lost_focus() {
+        ui.data_mut(|d| d.remove::<f64>(since_id));
+        return false;
+    }
+    let now = ui.input(|i| i.time);
+    let since = ui.data_mut(|d| *d.get_temp_mut_or(since_id, now));
+    if now - since < DATE_HELP_AFTER {
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64((DATE_HELP_AFTER - (now - since)).max(0.05)));
+        return false;
+    }
+    let forms = date_forms(value);
+    let screen = ui.ctx().content_rect();
+    let width = 330.0;
+    let height = forms.len() as f32 * 22.0 + 46.0;
+    let area = egui::Area::new(field.id.with("date-help-area")).order(egui::Order::Foreground);
+    // Left of the whole row (with its label) if there is room, else below the field.
+    let left = ui.max_rect().left().min(field.rect.left()) - 14.0;
+    let area = if left - width - 14.0 > screen.left() {
+        let top = (field.rect.top() - 8.0).min(screen.bottom() - height).max(screen.top() + 4.0);
+        area.fixed_pos(egui::pos2(left, top)).pivot(egui::Align2::RIGHT_TOP)
+    } else {
+        area.fixed_pos(field.rect.left_bottom() + egui::vec2(0.0, 4.0))
+    };
+    let mut taken = None;
+    area.show(ui.ctx(), |ui| {
+        egui::Frame::popup(ui.style()).show(ui, |ui| {
+            ui.set_width(width);
+            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.spacing_mut().interact_size.y = 18.0;
+            let read = GedDate::parse(&crate::date::normalise_input(value));
+            let (text, color) = if value.trim().is_empty() {
+                ("Datum: so kannst du schreiben".to_string(), ui.visuals().weak_text_color())
+            } else if read.is_valid() {
+                (format!("= {}", read.display()), ui.visuals().text_color())
+            } else {
+                (NO_DATE.to_string(), style::WARNING)
+            };
+            ui.label(RichText::new(text).small().color(color));
+            ui.add_space(3.0);
+            for (form, meaning) in &forms {
+                ui.horizontal(|ui| {
+                    let button = ui.add_sized([150.0, 20.0], egui::Button::selectable(false, form.as_str()).right_text(""));
+                    button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, form.as_str()));
+                    ui.label(RichText::new(*meaning).small().weak());
+                    if button.is_pointer_button_down_on() || button.clicked() {
+                        taken = Some(form.clone());
+                    }
+                });
+            }
+        });
+    });
+    let Some(form) = taken else { return false };
+    *value = form;
+    if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), field.id) {
+        let end = egui::text::CCursor::new(value.chars().count());
+        state.cursor.set_char_range(Some(egui::text::CCursorRange::one(end)));
+        state.store(ui.ctx(), field.id);
+    }
+    ui.memory_mut(|m| m.request_focus(field.id));
+    true
+}
+
+fn date_hover(response: egui::Response, value: &str) -> egui::Response {
+    let date = GedDate::parse(&crate::date::normalise_input(value));
+    if value.trim().is_empty() {
+        response
+    } else if date.is_valid() {
+        response.on_hover_text(date.display())
+    } else {
+        response.on_hover_text(NO_DATE)
+    }
+}
+
 /// A field for a date. What is typed is turned into a GEDCOM date when the field is left.
 pub fn date_field(ui: &mut egui::Ui, value: &mut String, width: f32) -> egui::Response {
-    let response = ui.add(egui::TextEdit::singleline(value).hint_text("Datum").desired_width(width));
-    if response.lost_focus() {
+    let valid = GedDate::parse(&crate::date::normalise_input(value)).is_valid();
+    let mut field = egui::TextEdit::singleline(value).hint_text("Datum").desired_width(width);
+    if !valid {
+        field = field.text_color(style::WARNING);
+    }
+    let response = ui.add(field);
+    let picked = date_help(ui, &response, value);
+    if response.lost_focus() && !picked {
         let normal = crate::date::normalise_input(value);
         if normal != *value {
             *value = normal;
         }
     }
-    let date = GedDate::parse(value);
-    if !value.trim().is_empty() && !date.is_valid() {
-        response.clone().on_hover_text("Dieses Datum wird nicht als GEDCOM-Datum erkannt und als freier Text behalten.")
-    } else if !value.trim().is_empty() {
-        response.clone().on_hover_text(date.display())
-    } else {
-        response
-    }
+    date_hover(response, value)
 }
 
 /// A field for a date the way a person writes it ("12.3.1850", "um 1850"). When the field
 /// is left, what was typed is shown in that short form; a date that is not understood stays
-/// as typed and is marked.
-pub fn typed_date_field(ui: &mut egui::Ui, id: egui::Id, name: &str, value: &mut String, width: f32) -> egui::Response {
-    let gedcom = crate::date::normalise_input(value);
-    let date = GedDate::parse(&gedcom);
-    let empty = value.trim().is_empty();
+/// as typed and is marked. Returns the field and whether a line of the help was taken.
+pub fn typed_date_field(ui: &mut egui::Ui, id: egui::Id, name: &str, value: &mut String, width: f32) -> (egui::Response, bool) {
+    let valid = GedDate::parse(&crate::date::normalise_input(value)).is_valid();
     let mut field = egui::TextEdit::singleline(value).id(id).hint_text("Datum").desired_width(width);
-    if !empty && !date.is_valid() {
+    if !valid {
         field = field.text_color(style::WARNING);
     }
     let response = ui.add(field);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
-    if response.lost_focus() {
+    let picked = date_help(ui, &response, value);
+    if response.lost_focus() && !picked {
         let shown = crate::date::for_input(&crate::date::normalise_input(value));
         if shown != *value {
             *value = shown;
         }
     }
-    if empty {
-        response
-    } else if date.is_valid() {
-        response.on_hover_text(date.display())
-    } else {
-        response.on_hover_text("Dieses Datum wird nicht als GEDCOM-Datum erkannt und als freier Text behalten.")
-    }
+    (date_hover(response, value), picked)
 }
 
 /// Places of the tree that fit what is typed: those that start with it first.
@@ -280,3 +404,24 @@ pub fn figure(ui: &mut egui::Ui, value: &str, caption: &str) -> egui::Response {
 pub const MALE: Color32 = Color32::from_rgb(118, 158, 208);
 pub const FEMALE: Color32 = Color32::from_rgb(214, 140, 166);
 pub const ACCENT: Color32 = Color32::from_rgb(92, 142, 120);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_way_to_write_a_date_that_is_offered_is_understood() {
+        for typed in ["", "1795", "12.3.1850", "um 1790", "1850 - 1860", "von 3.1820 bis 1855", "vor 3.11.1900", "BET 1850 AND 1860", "Ostern 1850", "um", "-", "@@"] {
+            for (form, meaning) in date_forms(typed) {
+                let gedcom = crate::date::normalise_input(&form);
+                assert!(GedDate::parse(&gedcom).first.is_some(), "{typed}: {form} ({meaning}) gives {gedcom}");
+                assert_eq!(crate::date::for_input(&gedcom), form, "{typed}: {form} is shown the way it was offered");
+            }
+        }
+        // What is typed already is taken over.
+        let forms: Vec<String> = date_forms("12.3.1795").into_iter().map(|f| f.0).collect();
+        assert!(forms.contains(&"um 12.3.1795".to_string()) && forms.contains(&"von 12.3.1795 bis 1805".to_string()), "{forms:?}");
+        assert_eq!(date_forms("um 1790")[0].0, "um 1790");
+        assert_eq!(date_forms("Ostern")[0].0, "12.3.1850");
+    }
+}

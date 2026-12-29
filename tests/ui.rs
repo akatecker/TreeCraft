@@ -399,10 +399,12 @@ fn a_family_is_entered_in_the_tree() {
     assert!(!export_text(&harness).contains("1 OCCU Leineweber"));
     assert_eq!(app(&harness).tree.as_ref().unwrap().count(RecordType::Individual), 34);
 
-    // A source for new entries: chosen once, cited for everything entered after that.
-    click(&mut harness, "Quelle wählen …");
+    // A source for new entries: chosen once at any fact, cited for everything entered after.
+    click(&mut harness, "Quelle angeben: Geburt");
     harness.get_all_by_label_contains("(S1)").next().expect("the first source in the list").click();
     harness.run_steps(4);
+    click(&mut harness, "Für alle weiteren Eingaben");
+    assert!(harness.query_by_label("Neue Angaben bekommen:").is_some());
     type_into(&mut harness, "Tod: Datum", "3.4.1820");
     harness.get_by_role_and_label(INPUT, "Vornamen").focus();
     harness.run_steps(4);
@@ -430,8 +432,11 @@ fn a_family_is_entered_in_the_tree() {
         assert_eq!(app(&harness).shown_person(), Some(father.as_str()), "the father stays selected");
     }
 
-    // Father, death and two children: four steps back give the file as it was.
-    for _ in 0..4 {
+    click(&mut harness, "Beenden");
+    assert!(harness.query_by_label("Neue Angaben bekommen:").is_none());
+
+    // Father, source, death and two children: five steps back give the file as it was.
+    for _ in 0..5 {
         click(&mut harness, "Rückgängig");
     }
     assert_eq!(exported(&harness), DEMO_GEDCOM);
@@ -837,4 +842,186 @@ fn the_lebenswelt_shows_a_life_at_one_point_in_time() {
     assert!(svg.contains("<circle") && svg.contains("Rosalia"));
     std::fs::remove_dir_all(&dir).ok();
     assert_eq!(exported(&harness), DEMO_GEDCOM, "looking changes nothing");
+}
+
+/// Leaves the field that has the keyboard, so that its row is saved.
+fn leave(harness: &mut Ui<'_>) {
+    harness.get_by_role_and_label(INPUT, "Vornamen").focus();
+    harness.run_steps(4);
+}
+
+fn open_person(harness: &mut Ui<'_>, name: &str) {
+    click(harness, "Beispielbaum laden");
+    click(harness, "Personen  ·  33");
+    click(harness, name);
+}
+
+#[test]
+fn an_occupation_gets_its_dates_later() {
+    let mut harness = harness();
+    open_person(&mut harness, "Baumgartner, Karl");
+    // Karl's occupation is there without a date: date and place can be added.
+    assert_eq!(harness.get_by_role_and_label(INPUT, "Beruf").value().as_deref(), Some("Buchhalter"));
+    type_into(&mut harness, "Beruf: Datum", "von 1875 bis 1910");
+    leave(&mut harness);
+    type_into(&mut harness, "Beruf: Ort", "Prag");
+    leave(&mut harness);
+    assert!(export_text(&harness).contains("1 OCCU Buchhalter\n2 DATE FROM 1875 TO 1910\n2 PLAC Prag\n"));
+    shot(&mut harness, "70-beruf-mit-datum");
+    click(&mut harness, "Rückgängig");
+    click(&mut harness, "Rückgängig");
+    assert_eq!(exported(&harness), DEMO_GEDCOM);
+    // Somebody without an occupation: the fields for date and place come with the first letter.
+    click(&mut harness, "Personen  ·  33");
+    click(&mut harness, "Baumgartner, Lena");
+    assert!(harness.query_by_role_and_label(INPUT, "Beruf: Datum").is_none());
+    type_into(&mut harness, "Beruf", "Ä");
+    assert!(harness.query_by_role_and_label(INPUT, "Beruf: Datum").is_some());
+}
+
+#[test]
+fn a_source_is_cited_described_and_removed_at_a_fact() {
+    use egui::accesskit::Role;
+    let mut harness = harness();
+    open_person(&mut harness, "Baumgartner, Karl");
+    let facts = |harness: &Ui<'_>| export_text(harness).split("0 @I10@ INDI").nth(1).unwrap().split("\n0 ").next().unwrap().to_string();
+    assert!(!facts(&harness).contains("1 OCCU Buchhalter\n2 SOUR"));
+    // Choosing a source at the occupation opens page and words at once.
+    click(&mut harness, "Quelle angeben: Beruf");
+    harness.get_all_by_label_contains("(S2)").next().unwrap().click();
+    harness.run_steps(4);
+    assert!(facts(&harness).contains("1 OCCU Buchhalter\n2 SOUR @S2@\n"));
+    assert!(harness.get_by_role_and_label(INPUT, "Beruf: Fundstelle").is_focused(), "the page comes next");
+    harness.event(egui::Event::Text("S. 44".into()));
+    harness.run_steps(3);
+    harness.get_by_role_and_label(Role::MultilineTextInput, "Beruf: Wortlaut").focus();
+    harness.run_steps(2);
+    harness.event(egui::Event::Text("Karl B., Buchhalter".into()));
+    harness.run_steps(3);
+    shot(&mut harness, "71-quelle-offen");
+    leave(&mut harness);
+    assert!(facts(&harness).contains("1 OCCU Buchhalter\n2 SOUR @S2@\n3 PAGE S. 44\n3 DATA\n4 TEXT Karl B., Buchhalter\n"), "{}", facts(&harness));
+    // Another fact: the source used last is offered directly.
+    let title = app(&harness).tree.as_ref().unwrap().title("S2");
+    click(&mut harness, "Quelle angeben: Tod");
+    shot(&mut harness, "72-quelle-vorschlag");
+    click(&mut harness, &title);
+    let death = facts(&harness).split("1 DEAT").nth(1).unwrap().split("\n1 ").next().unwrap().to_string();
+    assert!(death.contains("2 SOUR @S2@"), "{death}");
+    // Removed at this fact only; the source itself stays.
+    click(&mut harness, "Entfernen");
+    let death = facts(&harness).split("1 DEAT").nth(1).unwrap().split("\n1 ").next().unwrap().to_string();
+    assert!(!death.contains("@S2@"), "{death}");
+    assert!(app(&harness).tree.as_ref().unwrap().get("S2").is_some());
+    while exported(&harness) != DEMO_GEDCOM {
+        click(&mut harness, "Rückgängig");
+    }
+}
+
+#[test]
+fn the_ways_to_write_a_date_are_shown_after_a_while() {
+    let mut harness = harness();
+    open_person(&mut harness, "Baumgartner, Lena");
+    harness.get_by_role_and_label(INPUT, "Tod: Datum").focus();
+    harness.run_steps(3);
+    assert!(harness.query_by_label("um 1850").is_none(), "not at once");
+    harness.run_steps(10);
+    assert!(harness.query_by_label("um 1850").is_some() && harness.query_by_label("von 1850 bis 1860").is_some());
+    shot(&mut harness, "73-datumshilfe");
+    // A click takes the line; the keyboard stays in the field and nothing is saved yet.
+    let line = harness.get_by_label("nach 1850").rect().center();
+    click_at(&mut harness, line, 1);
+    assert_eq!(harness.get_by_role_and_label(INPUT, "Tod: Datum").value().as_deref(), Some("nach 1850"));
+    assert!(harness.get_by_role_and_label(INPUT, "Tod: Datum").is_focused());
+    assert_eq!(exported(&harness), DEMO_GEDCOM);
+    leave(&mut harness);
+    assert!(export_text(&harness).contains("2 DATE AFT 1850\n"));
+    assert!(harness.query_by_label("um 1850").is_none(), "the help goes with the keyboard");
+}
+
+#[test]
+fn the_gedcom_text_stands_in_for_the_fields() {
+    let mut harness = harness();
+    open_person(&mut harness, "Baumgartner, Karl");
+    let raw = |harness: &Ui<'_>, start: &str| harness.query_all_by_label_contains(start).next().is_some();
+    assert!(!raw(&harness, "0 @I10@ INDI"));
+    click(&mut harness, "GEDCOM");
+    shot(&mut harness, "74-gedcom-im-detail");
+    assert!(raw(&harness, "0 @I10@ INDI"));
+    assert!(harness.query_by_role_and_label(INPUT, "Vornamen").is_none());
+    // The family is one click away, and the choice stays for the next person.
+    let fam = app(&harness).tree.as_ref().unwrap().partner_families("I10")[0].0.clone();
+    click(&mut harness, &format!("Eigene Familie {fam}"));
+    assert!(raw(&harness, &format!("0 @{fam}@ FAM")));
+    harness.get_by_role_and_label(egui::accesskit::Role::Button, "Rosalia Nagy 1855–1930").click();
+    harness.run_steps(4);
+    let wife = app(&harness).shown_person().unwrap().to_string();
+    assert!(raw(&harness, &format!("0 @{wife}@ INDI")));
+    click(&mut harness, "Bearbeiten …");
+    assert_eq!(app(&harness).title(), "Rosalia Nagy");
+    assert!(harness.query_by_role(egui::accesskit::Role::MultilineTextInput).is_some(), "the text can be changed on her page");
+    assert_eq!(exported(&harness), DEMO_GEDCOM);
+}
+
+#[test]
+fn arrows_lead_to_more_of_the_tree() {
+    use treecraft::ui::{ChartKind, View};
+    let mut harness = harness();
+    open_person(&mut harness, "Baumgartner, Karl");
+    let tree = app(&harness).tree.as_ref().unwrap();
+    let child = tree.children("I10")[0].clone();
+    let child_name = format!("{}  {}", tree.person_name(&child), tree.lifespan(&child));
+    // Down again from an ancestor, in every chart of ancestors.
+    for (view, kind) in [("Ahnentafel", ChartKind::Ancestors), ("Kompakte Ahnentafel", ChartKind::Compact), ("Fächer", ChartKind::Fan)] {
+        harness.get_all_by_label(view).next().unwrap().click();
+        harness.run_steps(4);
+        assert_eq!(app(&harness).view, View::Chart(kind, "I10".into()));
+        shot(&mut harness, &format!("75-pfeil-{}", view.to_lowercase().replace(' ', "-")));
+        harness.get_by_label_contains("Weiter zu: Kinder").click();
+        harness.run_steps(4);
+        shot(&mut harness, &format!("76-pfeil-menue-{}", view.to_lowercase().replace(' ', "-")));
+        click(&mut harness, child_name.trim());
+        assert_eq!(app(&harness).view, View::Chart(kind, child.clone()), "{view}");
+        click(&mut harness, "◀");
+    }
+    // Up from the root of the descendants.
+    harness.get_all_by_label("Nachkommen").next().unwrap().click();
+    harness.run_steps(4);
+    shot(&mut harness, "75-pfeil-nachkommen");
+    assert!(harness.query_by_label_contains("Weiter zu: Eltern").is_some());
+
+    // The fields fold away for more room, and come back when somebody is entered.
+    assert!(harness.query_by_role_and_label(INPUT, "Vornamen").is_some());
+    click(&mut harness, "Angaben ausblenden");
+    assert!(harness.query_by_role_and_label(INPUT, "Vornamen").is_none());
+    shot(&mut harness, "77-angaben-ausgeblendet");
+    click(&mut harness, "Angaben einblenden");
+    assert!(harness.query_by_role_and_label(INPUT, "Vornamen").is_some());
+}
+
+#[test]
+fn arrows_stand_where_the_ancestors_go_on() {
+    // Eight generations in a line; the chart shows five.
+    let mut text = "0 HEAD\n1 CHAR UTF-8\n".to_string();
+    for i in 1..=8 {
+        text += &format!("0 @I{i}@ INDI\n1 NAME Person{i} /Muster/\n1 SEX M\n");
+        if i > 1 { text += &format!("1 FAMS @F{}@\n", i - 1); }
+        if i < 8 { text += &format!("1 FAMC @F{i}@\n"); }
+    }
+    for i in 1..8 { text += &format!("0 @F{i}@ FAM\n1 HUSB @I{}@\n1 CHIL @I{i}@\n", i + 1); }
+    text += "0 TRLR\n";
+    let store = Store::open_in_memory().unwrap();
+    store.import("t", "T", text.as_bytes(), "").unwrap();
+    let mut harness = harness_with(store);
+    for view in ["Ahnentafel", "Kompakte Ahnentafel"] {
+        harness.get_all_by_label(view).next().unwrap().click();
+        harness.run_steps(4);
+        shot(&mut harness, &format!("78-weiter-{}", view.to_lowercase().replace(' ', "-")));
+        click(&mut harness, "Weitere Vorfahren: Person5 Muster");
+        assert!(matches!(&app(&harness).view, treecraft::ui::View::Chart(_, x) if x == "I5"), "{view}");
+        click(&mut harness, "Weiter zu: Kinder");
+        click(&mut harness, "Person4 Muster");
+        click(&mut harness, "◀");
+        click(&mut harness, "◀");
+    }
 }

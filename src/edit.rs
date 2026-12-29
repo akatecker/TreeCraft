@@ -251,6 +251,16 @@ pub fn fact_position(record: &Node, tag: &str, nth: usize) -> Option<usize> {
     record.children.iter().enumerate().filter(|(_, c)| c.tag == tag).nth(nth).map(|(i, _)| i)
 }
 
+/// The `nth` line with this tag of a record, or the record itself for an empty tag (sources
+/// can be cited for a person as a whole).
+pub fn fact<'a>(record: &'a Node, tag: &str, nth: usize) -> Option<&'a Node> {
+    if tag.is_empty() { Some(record) } else { fact_position(record, tag, nth).map(|i| &record.children[i]) }
+}
+
+pub fn fact_mut<'a>(record: &'a mut Node, tag: &str, nth: usize) -> Option<&'a mut Node> {
+    if tag.is_empty() { Some(record) } else { fact_position(record, tag, nth).map(|i| &mut record.children[i]) }
+}
+
 /// Where a new line with this tag belongs: birth and baptism after name and sex, a marriage
 /// after the partners, notes at the end, everything else after the facts that are there.
 fn new_fact_position(record: &Node, tag: &str) -> usize {
@@ -306,8 +316,71 @@ pub fn cite(fact: &mut Node, source: &str, eol: Eol) -> bool {
     if fact.children.iter().any(|c| c.tag == "SOUR" && c.pointer() == Some(source)) {
         return false;
     }
-    fact.add("SOUR", &pointer_value(source), eol);
+    let pos = if fact.level == 0 { new_fact_position(fact, "SOUR") } else { fact.children.len() };
+    fact.children.insert(pos, Node::new(fact.level + 1, "SOUR", &pointer_value(source)).with_eol(eol));
     true
+}
+
+/// Removes the `nth` citation below a fact (with everything that belongs to it).
+pub fn remove_citation(fact: &mut Node, nth: usize) -> bool {
+    let Some(pos) = fact_position(fact, "SOUR", nth) else { return false };
+    fact.children.remove(pos);
+    true
+}
+
+/// What a citation says about the source: where in it, how reliable, and its words.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct CitationText {
+    pub page: String,
+    /// "0" to "3", or empty.
+    pub quality: String,
+    pub text: String,
+}
+
+/// The words of a citation stand below `DATA` for a source record and directly below the
+/// line for a source that is only described there.
+fn quoted(citation: &Node) -> Option<&Node> {
+    citation.child("DATA").and_then(|d| d.child("TEXT")).or_else(|| citation.child("TEXT"))
+}
+
+pub fn citation_text(citation: &Node) -> CitationText {
+    CitationText { page: citation.child_text("PAGE"), quality: citation.child_text("QUAY"), text: quoted(citation).map(Node::text).unwrap_or_default() }
+}
+
+/// Changes what differs between `old` and `new` in a citation; other lines stay.
+pub fn set_citation_text(citation: &mut Node, old: &CitationText, new: &CitationText, eol: Eol) {
+    let level = citation.level + 1;
+    if new.page != old.page {
+        if citation.child("PAGE").is_some() || new.page.trim().is_empty() {
+            citation.set_child_text("PAGE", new.page.trim(), eol);
+        } else {
+            let mut line = Node::new(level, "PAGE", "").with_eol(eol);
+            line.set_text(new.page.trim(), eol);
+            let pos = citation.children.iter().rposition(|c| matches!(c.tag.as_str(), "CONT" | "CONC")).map_or(0, |p| p + 1);
+            citation.children.insert(pos, line);
+        }
+    }
+    if new.quality != old.quality {
+        citation.set_child_text("QUAY", &new.quality, eol);
+    }
+    if new.text != old.text {
+        let text = new.text.trim_end();
+        if citation.pointer().is_none() || (citation.child("TEXT").is_some() && citation.child("DATA").is_none_or(|d| d.child("TEXT").is_none())) {
+            citation.set_child_text("TEXT", text, eol);
+            return;
+        }
+        if citation.child("DATA").is_none() {
+            if text.is_empty() {
+                return;
+            }
+            let pos = citation.children.iter().rposition(|c| matches!(c.tag.as_str(), "CONT" | "CONC" | "PAGE" | "EVEN")).map_or(0, |p| p + 1);
+            citation.children.insert(pos, Node::new(level, "DATA", "").with_eol(eol));
+        }
+        if let Some(data) = citation.child_mut("DATA") {
+            data.set_child_text("TEXT", text, eol);
+        }
+        citation.children.retain(|c| !(c.tag == "DATA" && c.value.is_empty() && c.children.is_empty()));
+    }
 }
 
 /// Removes the citation of a source below a fact (with page and quality).
@@ -915,5 +988,41 @@ mod tests {
         assert_eq!(guess_sex(&tree, "Kim"), Sex::Unknown);
         assert_eq!(guess_sex(&tree, "Peter"), Sex::Unknown);
         assert_eq!(guess_sex(&tree, ""), Sex::Unknown);
+    }
+
+    #[test]
+    fn a_citation_is_changed_line_by_line() {
+        let text = "0 @I1@ INDI\n1 NAME Eva /Muster/\n1 BIRT\n2 DATE 1850\n2 SOUR @S1@\n3 PAGE S. 4\n3 _X eigen\n2 SOUR Familienbibel\n1 CHAN\n2 DATE 1 JAN 2020\n";
+        let mut node = crate::gedcom::parse_record(text);
+        let birth = fact_mut(&mut node, "BIRT", 0).unwrap();
+        let first = &mut birth.children[1];
+        let old = citation_text(first);
+        assert_eq!(old, CitationText { page: "S. 4".into(), ..CitationText::default() });
+        // Nothing different: nothing is written.
+        set_citation_text(first, &old, &old.clone(), Eol::Lf);
+        assert_eq!(crate::gedcom::write_record(&node), text);
+        let first = &mut fact_mut(&mut node, "BIRT", 0).unwrap().children[1];
+        set_citation_text(first, &old, &CitationText { page: "S. 5".into(), quality: "3".into(), text: "getauft\nam Sonntag".into() }, Eol::Lf);
+        // A source that is only described has its words directly below it.
+        let second = &mut fact_mut(&mut node, "BIRT", 0).unwrap().children[2];
+        set_citation_text(second, &CitationText::default(), &CitationText { page: "vorne".into(), text: "Eva".into(), ..CitationText::default() }, Eol::Lf);
+        let expected = text
+            .replace("3 PAGE S. 4\n", "3 PAGE S. 5\n3 DATA\n4 TEXT getauft\n5 CONT am Sonntag\n")
+            .replace("3 _X eigen\n", "3 _X eigen\n3 QUAY 3\n")
+            .replace("2 SOUR Familienbibel\n", "2 SOUR Familienbibel\n3 PAGE vorne\n3 TEXT Eva\n");
+        assert_eq!(crate::gedcom::write_record(&node), expected);
+        // Emptied again: the lines go, also the DATA that only held the words.
+        let first = &mut fact_mut(&mut node, "BIRT", 0).unwrap().children[1];
+        let now = citation_text(first);
+        set_citation_text(first, &now, &CitationText { page: "S. 4".into(), ..CitationText::default() }, Eol::Lf);
+        let second = &mut fact_mut(&mut node, "BIRT", 0).unwrap().children[2];
+        let now = citation_text(second);
+        set_citation_text(second, &now, &CitationText::default(), Eol::Lf);
+        assert_eq!(crate::gedcom::write_record(&node), text);
+        // The person as a whole: before the change date.
+        assert!(cite(fact_mut(&mut node, "", 0).unwrap(), "S2", Eol::Lf));
+        assert_eq!(crate::gedcom::write_record(&node), text.replace("1 CHAN\n", "1 SOUR @S2@\n1 CHAN\n"));
+        assert!(remove_citation(fact_mut(&mut node, "", 0).unwrap(), 0) && !remove_citation(fact_mut(&mut node, "", 0).unwrap(), 0));
+        assert_eq!(crate::gedcom::write_record(&node), text);
     }
 }
