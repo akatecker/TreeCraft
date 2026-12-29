@@ -2,6 +2,7 @@
 //! `crate::lebenswelt`) – the circle of relatives, a narrative, the life situations and
 //! what happened in the family and in the world.
 
+use crate::i18n::{tr, tn, t, tf};
 use egui::RichText;
 
 use super::charts::{export_buttons, zoom_buttons};
@@ -61,34 +62,34 @@ impl App {
         let shown = view.as_ref().ok();
         ui.horizontal_wrapped(|ui| {
             widgets::person_line(ui, tree, xref, actions);
-            if ui.button("Person wählen …").on_hover_text("Die Lebenswelt einer anderen Person zeigen").clicked() {
+            if ui.button(t!("Person wählen …")).on_hover_text(t!("Die Lebenswelt einer anderen Person zeigen")).clicked() {
                 actions.push(Action::Pick { rtype: RecordType::Individual, target: PickTarget::ChartRoot });
             }
             ui.separator();
             // The point in time: an age of the person or a year.
-            ui.label(lw::LABEL_WHEN);
+            ui.label(tr(lw::LABEL_WHEN));
             let by_age = matches!(state.options.when, When::Age(_));
-            if ui.selectable_label(by_age, lw::LABEL_AGE).on_hover_text("Den Zeitpunkt nach dem Alter der Person wählen").clicked() && !by_age {
+            if ui.selectable_label(by_age, tr(lw::LABEL_AGE)).on_hover_text(t!("Den Zeitpunkt nach dem Alter der Person wählen")).clicked() && !by_age {
                 state.options.when = When::Age(shown.and_then(|v| v.age).unwrap_or(lw::DEFAULT_AGE).min(lw::MAX_AGE));
             }
-            if ui.selectable_label(!by_age, lw::LABEL_YEAR).on_hover_text("Den Zeitpunkt nach dem Kalenderjahr wählen").clicked() && by_age {
+            if ui.selectable_label(!by_age, tr(lw::LABEL_YEAR)).on_hover_text(t!("Den Zeitpunkt nach dem Kalenderjahr wählen")).clicked() && by_age {
                 state.options.when = When::Year(shown.map(|v| v.year).unwrap_or_else(|| crate::date::today().1.0));
             }
             match &mut state.options.when {
                 When::Age(age) => {
-                    ui.add(egui::DragValue::new(age).range(0..=lw::MAX_AGE).suffix(" Jahre")).on_hover_text("Das Alter der Person; gezeigt wird ihr Geburtstag in diesem Alter. Ziehen oder anklicken und tippen.");
+                    ui.add(egui::DragValue::new(age).range(0..=lw::MAX_AGE).suffix(t!(" Jahre"))).on_hover_text(t!("Das Alter der Person; gezeigt wird ihr Geburtstag in diesem Alter. Ziehen oder anklicken und tippen."));
                 }
                 When::Year(year) => {
-                    ui.add(egui::DragValue::new(year).range(1..=9999)).on_hover_text("Gezeigt wird die Mitte dieses Jahres. Ziehen oder anklicken und tippen.");
+                    ui.add(egui::DragValue::new(year).range(1..=9999)).on_hover_text(t!("Gezeigt wird die Mitte dieses Jahres. Ziehen oder anklicken und tippen."));
                 }
             }
             for step in shown.map(|v| v.steps.as_slice()).unwrap_or_default() {
-                if ui.add_enabled(step.possible, egui::Button::new(&step.label)).on_hover_text(format!("{} {}", step.delta.abs(), if step.delta.abs() == 1 { "Jahr" } else { "Jahre" }) + if step.delta < 0 { " früher" } else { " später" }).on_disabled_hover_text("Weiter geht es in diese Richtung nicht: vor der Geburt oder nach der heutigen Zeit.").clicked() {
+                if ui.add_enabled(step.possible, egui::Button::new(&step.label)).on_hover_text(if step.delta < 0 { tn!(-step.delta, "1 Jahr früher", "{n} Jahre früher", n = -step.delta) } else { tn!(step.delta, "1 Jahr später", "{n} Jahre später", n = step.delta) }).on_disabled_hover_text(t!("Weiter geht es in diese Richtung nicht: vor der Geburt oder nach der heutigen Zeit.")).clicked() {
                     state.options.when = step.when;
                 }
             }
             ui.separator();
-            ui.label(lw::LABEL_WINDOW);
+            ui.label(tr(lw::LABEL_WINDOW));
             egui::ComboBox::from_id_salt("lw-window")
                 .selected_text(lw::window_label(state.options.window))
                 .width(120.0)
@@ -98,19 +99,19 @@ impl App {
                     }
                 })
                 .response
-                .on_hover_text("Wie weit „Familie und Zeitgeschehen“ und die Erzählung zurückschauen")
-                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, lw::LABEL_WINDOW));
+                .on_hover_text(t!("Wie weit „Familie und Zeitgeschehen“ und die Erzählung zurückschauen"))
+                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, tr(lw::LABEL_WINDOW)));
             ui.separator();
-            ui.label(lw::LABEL_TOGGLES);
-            ui.checkbox(&mut state.options.show_dead, lw::LABEL_SHOW_DEAD).on_hover_text("Auch wer zu diesem Zeitpunkt schon gestorben war, aber noch wichtig: Eltern, Partner, Kinder, erlebte Großeltern und kürzlich Verstorbene");
-            ui.checkbox(&mut state.options.show_spouses, lw::LABEL_SHOW_SPOUSES).on_hover_text("Auch die Partner der Verwandten und die Familie des eigenen Partners");
+            ui.label(tr(lw::LABEL_TOGGLES));
+            ui.checkbox(&mut state.options.show_dead, tr(lw::LABEL_SHOW_DEAD)).on_hover_text(t!("Auch wer zu diesem Zeitpunkt schon gestorben war, aber noch wichtig: Eltern, Partner, Kinder, erlebte Großeltern und kürzlich Verstorbene"));
+            ui.checkbox(&mut state.options.show_spouses, tr(lw::LABEL_SHOW_SPOUSES)).on_hover_text(t!("Auch die Partner der Verwandten und die Familie des eigenen Partners"));
             ui.separator();
             zoom_buttons(&mut self.chart, ui);
             export_buttons(&mut self.chart, actions, ui);
             if let Some(view) = shown {
-                if ui.button("Text kopieren").on_hover_text("Erzählung, Lebenssituation und Zeitgeschehen als Text in die Zwischenablage").clicked() {
+                if ui.button(t!("Text kopieren")).on_hover_text(t!("Erzählung, Lebenssituation und Zeitgeschehen als Text in die Zwischenablage")).clicked() {
                     ui.ctx().copy_text(view.text());
-                    actions.push(Action::Info("Der Text liegt in der Zwischenablage.".into()));
+                    actions.push(Action::Info(t!("Der Text liegt in der Zwischenablage.").into()));
                 }
             }
         });
@@ -124,10 +125,10 @@ impl App {
         };
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(&view.title).font(style::semibold(16.0)));
-            widgets::help(ui, &format!("{}\n\n{}", lw::HINT, lw::NOTE));
+            widgets::help(ui, &format!("{}\n\n{}", tr(lw::HINT), tr(lw::NOTE)));
             // The same time through the eyes of the person chosen in the circle.
             if let Some(other) = selected.as_deref().filter(|s| *s != xref).and_then(|s| view.person(s)).filter(|p| p.can_switch) {
-                if ui.button(lw::view_from(&other.given)).on_hover_text(format!("Zeigt das Jahr {} aus der Sicht dieser Person.", view.year)).clicked() {
+                if ui.button(lw::view_from(&other.given)).on_hover_text(tf!("Zeigt das Jahr {} aus der Sicht dieser Person.", view.year)).clicked() {
                     state.options.when = When::Year(view.year);
                     actions.push(Action::Go(View::Chart(ChartKind::Lebenswelt, other.xref.clone())));
                 }
@@ -142,9 +143,9 @@ impl App {
         let given = view.given.clone();
         egui::Panel::bottom("lebenswelt-text").resizable(true).default_size((ui.available_height() * 0.42).max(180.0)).min_size(120.0).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.selectable_value(&mut state.tab, Tab::Story, lw::LABEL_STORY).on_hover_text(lw::LABEL_STORY_HINT);
-                ui.selectable_value(&mut state.tab, Tab::Table, lw::LABEL_TABLE).on_hover_text("Wie alt jeder war, wo er lebte und was er tat");
-                ui.selectable_value(&mut state.tab, Tab::Timeline, format!("{} {}–{}", lw::LABEL_TIMELINE, view.timeline.from, view.timeline.to)).on_hover_text("Was in diesen Jahren in der Familie und in der Welt geschah");
+                ui.selectable_value(&mut state.tab, Tab::Story, tr(lw::LABEL_STORY)).on_hover_text(tr(lw::LABEL_STORY_HINT));
+                ui.selectable_value(&mut state.tab, Tab::Table, tr(lw::LABEL_TABLE)).on_hover_text(t!("Wie alt jeder war, wo er lebte und was er tat"));
+                ui.selectable_value(&mut state.tab, Tab::Timeline, format!("{} {}–{}", tr(lw::LABEL_TIMELINE), view.timeline.from, view.timeline.to)).on_hover_text(t!("Was in diesen Jahren in der Familie und in der Welt geschah"));
             });
             ui.separator();
             if state.tab == Tab::Timeline {
@@ -172,7 +173,7 @@ impl App {
 
 fn toggle<T: Copy + PartialEq>(ui: &mut egui::Ui, chosen: &mut Vec<T>, value: T, label: &str) {
     let on = chosen.contains(&value);
-    if ui.selectable_label(on, label).on_hover_text(if on { "Wird gezeigt. Ein Klick blendet es aus." } else { "Ist ausgeblendet. Ein Klick zeigt es wieder." }).clicked() {
+    if ui.selectable_label(on, label).on_hover_text(if on { t!("Wird gezeigt. Ein Klick blendet es aus.") } else { t!("Ist ausgeblendet. Ein Klick zeigt es wieder.") }).clicked() {
         if on {
             chosen.retain(|c| *c != value);
         } else {
@@ -250,7 +251,7 @@ fn timeline(ui: &mut egui::Ui, view: &lw::View, given: &str, categories: &[Categ
     let today = view.timeline.today_index();
     let mark = |ui: &mut egui::Ui| {
         ui.add_space(4.0);
-        ui.label(RichText::new(format!("{}: {}", lw::LABEL_TODAY, view.now)).color(widgets::ACCENT).strong());
+        ui.label(RichText::new(format!("{}: {}", tr(lw::LABEL_TODAY), view.now)).color(widgets::ACCENT).strong());
         ui.add_space(4.0);
     };
     let mut any = false;
@@ -288,6 +289,6 @@ fn timeline(ui: &mut egui::Ui, view: &lw::View, given: &str, categories: &[Categ
     }
     if !any {
         let hidden = categories.is_empty() || regions.is_empty() || view.timeline.events.iter().any(|e| !e.shown(categories, regions));
-        ui.label(RichText::new(if hidden { "Alles ausgeblendet. Oben wählst du, welche Arten von Ereignissen und welche Länder gezeigt werden." } else { lw::LABEL_NO_EVENTS }).weak());
+        ui.label(RichText::new(if hidden { t!("Alles ausgeblendet. Oben wählst du, welche Arten von Ereignissen und welche Länder gezeigt werden.") } else { tr(lw::LABEL_NO_EVENTS) }).weak());
     }
 }

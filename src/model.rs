@@ -1,6 +1,7 @@
 //! The tree in memory: records as GEDCOM nodes plus what is derived from them
 //! (names, key events, family links, back references).
 
+use crate::i18n::{t, tf};
 use std::collections::HashMap;
 
 use unicode_normalization::UnicodeNormalization;
@@ -92,31 +93,31 @@ impl RecordType {
 
     pub fn label(self) -> &'static str {
         match self {
-            RecordType::Individual => "Person",
-            RecordType::Family => "Familie",
-            RecordType::Source => "Quelle",
-            RecordType::Repository => "Archiv",
-            RecordType::Note => "Notiz",
-            RecordType::Media => "Medienobjekt",
-            RecordType::Submitter => "Einsender",
-            RecordType::Header => "Dateikopf",
-            RecordType::Trailer => "Dateiende",
-            RecordType::Other => "Sonstiger Datensatz",
+            RecordType::Individual => t!("Person"),
+            RecordType::Family => t!("Familie"),
+            RecordType::Source => t!("Quelle"),
+            RecordType::Repository => t!("Archiv"),
+            RecordType::Note => t!("Notiz"),
+            RecordType::Media => t!("Medienobjekt"),
+            RecordType::Submitter => t!("Einsender"),
+            RecordType::Header => t!("Dateikopf"),
+            RecordType::Trailer => t!("Dateiende"),
+            RecordType::Other => t!("Sonstiger Datensatz"),
         }
     }
 
     pub fn plural(self) -> &'static str {
         match self {
-            RecordType::Individual => "Personen",
-            RecordType::Family => "Familien",
-            RecordType::Source => "Quellen",
-            RecordType::Repository => "Archive",
-            RecordType::Note => "Notizen",
-            RecordType::Media => "Medien",
-            RecordType::Submitter => "Einsender",
-            RecordType::Header => "Dateikopf",
-            RecordType::Trailer => "Dateiende",
-            RecordType::Other => "Sonstige",
+            RecordType::Individual => t!("Personen"),
+            RecordType::Family => t!("Familien"),
+            RecordType::Source => t!("Quellen"),
+            RecordType::Repository => t!("Archive"),
+            RecordType::Note => t!("Notizen"),
+            RecordType::Media => t!("Medien"),
+            RecordType::Submitter => t!("Einsender"),
+            RecordType::Header => t!("Dateikopf"),
+            RecordType::Trailer => t!("Dateiende"),
+            RecordType::Other => t!("Sonstige"),
         }
     }
 
@@ -146,10 +147,10 @@ pub enum Sex {
 impl Sex {
     pub fn label(self) -> &'static str {
         match self {
-            Sex::Male => "männlich",
-            Sex::Female => "weiblich",
-            Sex::Other => "divers",
-            Sex::Unknown => "unbekannt",
+            Sex::Male => t!("männlich"),
+            Sex::Female => t!("weiblich"),
+            Sex::Other => t!("divers"),
+            Sex::Unknown => t!("unbekannt"),
         }
     }
 
@@ -486,7 +487,7 @@ impl Tree {
 
     /// What to call a record in lists and links.
     pub fn title(&self, xref: &str) -> String {
-        let Some(record) = self.get(xref) else { return if xref.is_empty() { "Datensatz ohne Kennung".to_string() } else { format!("@{xref}@ (fehlt)") } };
+        let Some(record) = self.get(xref) else { return if xref.is_empty() { t!("Datensatz ohne Kennung").to_string() } else { tf!("@{xref}@ (fehlt)") } };
         let node = &record.node;
         let first_line = |text: String| text.lines().next().unwrap_or("").trim().to_string();
         let title = match record.rtype {

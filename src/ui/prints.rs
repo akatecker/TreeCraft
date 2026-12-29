@@ -3,6 +3,7 @@
 //! Both are drawings made in one piece (`crate::kupferstich`, `crate::oldmap`). The window
 //! shows a picture of the sheet and writes it as PDF, PNG or SVG.
 
+use crate::i18n::{tr, t, tf};
 use std::sync::mpsc::{Receiver, channel};
 
 use egui::{Color32, Pos2, RichText, Sense, Vec2};
@@ -22,8 +23,8 @@ impl PrintKind {
 
     pub fn label(self) -> &'static str {
         match self {
-            PrintKind::Engraving => "Kupferstich-Stammbaum",
-            PrintKind::OldMap => "Alte Landkarte",
+            PrintKind::Engraving => t!("Kupferstich-Stammbaum"),
+            PrintKind::OldMap => t!("Alte Landkarte"),
         }
     }
 }
@@ -98,7 +99,7 @@ impl App {
                 PrintKind::Engraving => crate::kupferstich::svg(tree, root, &self.print.engraving),
                 PrintKind::OldMap => match &self.cache.locations {
                     Some(locations) => crate::oldmap::svg(tree, locations, root, &self.print.oldmap),
-                    None => Err("Die Orte konnten nicht gelesen werden.".into()),
+                    None => Err(t!("Die Orte konnten nicht gelesen werden.").into()),
                 },
             };
             let state = &mut self.print;
@@ -134,12 +135,12 @@ impl App {
     pub(super) fn print_view(&mut self, ui: &mut egui::Ui, kind: PrintKind, root: &str) {
         let Some(tree) = &self.tree else { return };
         if tree.person(root).is_none() {
-            ui.label("Diese Person gibt es nicht mehr.");
+            ui.label(t!("Diese Person gibt es nicht mehr."));
             return;
         }
         ui.horizontal_wrapped(|ui| {
             widgets::person_line(ui, tree, root, &mut self.actions);
-            if ui.button("Person wählen …").on_hover_text("Den Bericht für eine andere Person zeichnen").clicked() {
+            if ui.button(t!("Person wählen …")).on_hover_text(t!("Den Bericht für eine andere Person zeichnen")).clicked() {
                 self.actions.push(Action::Pick { rtype: RecordType::Individual, target: PickTarget::ChartRoot });
             }
             ui.separator();
@@ -155,28 +156,28 @@ impl App {
         let state = &mut self.print;
         let ready = matches!(state.svg, Some(Ok(_)));
         ui.horizontal_wrapped(|ui| {
-            if ui.button("−").on_hover_text("Verkleinern").clicked() {
+            if ui.button("−").on_hover_text(t!("Verkleinern")).clicked() {
                 state.zoom = (state.zoom / 1.25).max(0.02);
             }
-            if ui.button("+").on_hover_text("Vergrößern").clicked() {
+            if ui.button("+").on_hover_text(t!("Vergrößern")).clicked() {
                 state.zoom = (state.zoom * 1.25).min(8.0);
             }
-            if ui.button("Einpassen").on_hover_text("Zeigt das ganze Blatt. Ziehen verschiebt es, ein Doppelklick vergrößert.").clicked() {
+            if ui.button(t!("Einpassen")).on_hover_text(t!("Zeigt das ganze Blatt. Ziehen verschiebt es, ein Doppelklick vergrößert.")).clicked() {
                 state.fit = true;
             }
             ui.separator();
             for (label, format, about) in [
-                ("PDF …", Format::Pdf, "Zum Drucken und Weitergeben, in der gewählten Blattgröße"),
-                ("PNG …", Format::Png, "Als Bild, etwa für ein Textdokument oder eine Nachricht"),
-                ("SVG …", Format::Svg, "Als Zeichnung, die sich in einem Grafikprogramm weiter bearbeiten lässt"),
+                (t!("PDF …"), Format::Pdf, t!("Zum Drucken und Weitergeben, in der gewählten Blattgröße")),
+                (t!("PNG …"), Format::Png, t!("Als Bild, etwa für ein Textdokument oder eine Nachricht")),
+                (t!("SVG …"), Format::Svg, t!("Als Zeichnung, die sich in einem Grafikprogramm weiter bearbeiten lässt")),
             ] {
-                if ui.add_enabled(ready, egui::Button::new(label)).on_hover_text(about).on_disabled_hover_text("Es gibt noch keine Zeichnung.").clicked() {
+                if ui.add_enabled(ready, egui::Button::new(label)).on_hover_text(about).on_disabled_hover_text(t!("Es gibt noch keine Zeichnung.")).clicked() {
                     self.actions.push(Action::ExportPrint(kind, format));
                 }
             }
             if let Some(Ok(svg)) = &state.svg {
                 if let Some((w, h)) = paper_size(svg) {
-                    ui.label(RichText::new(format!("Blatt {w:.0} × {h:.0} mm")).weak()).on_hover_text("Das PDF hat genau diese Größe. Beim Drucken auf kleineres Papier „an Seite anpassen“ wählen.");
+                    ui.label(RichText::new(tf!("Blatt {w:.0} × {h:.0} mm")).weak()).on_hover_text(t!("Das PDF hat genau diese Größe. Beim Drucken auf kleineres Papier „an Seite anpassen“ wählen."));
                 }
             }
         });
@@ -217,7 +218,7 @@ impl App {
                 painter.image(texture.id(), sheet, egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
             }
             _ => {
-                note("Die Zeichnung entsteht …", weak);
+                note(t!("Die Zeichnung entsteht …"), weak);
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(150));
             }
         }
@@ -228,17 +229,17 @@ impl App {
         let View::Print(_, root) = &self.view else { return };
         let (extension, filter) = match format {
             Format::Pdf => ("pdf", "PDF"),
-            Format::Png => ("png", "PNG-Bild"),
-            Format::Svg => ("svg", "SVG-Zeichnung"),
+            Format::Png => ("png", t!("PNG-Bild")),
+            Format::Svg => ("svg", t!("SVG-Zeichnung")),
         };
         let paper = match kind {
             PrintKind::Engraving => self.print.engraving.format.name(),
             PrintKind::OldMap => self.print.oldmap.format.name(),
         };
         let name: String = format!("{} {} {paper}", kind.label(), tree.person_name(root)).chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' { c } else { '_' }).collect();
-        let Some(path) = rfd::FileDialog::new().set_title("Bericht sichern").set_file_name(format!("{name}.{extension}")).add_filter(filter, &[extension]).save_file() else { return };
+        let Some(path) = rfd::FileDialog::new().set_title(t!("Bericht sichern")).set_file_name(format!("{name}.{extension}")).add_filter(filter, &[extension]).save_file() else { return };
         match self.write_print(format, &path) {
-            Ok(()) => self.info(format!("Bericht gesichert: {}", path.display())),
+            Ok(()) => self.info(tf!("Bericht gesichert: {}", path.display())),
             Err(e) => self.error(e),
         }
     }
@@ -248,7 +249,7 @@ impl App {
         let svg = match &self.print.svg {
             Some(Ok(svg)) => svg,
             Some(Err(e)) => return Err(e.clone()),
-            None => return Err("Kein Bericht geöffnet.".into()),
+            None => return Err(t!("Kein Bericht geöffnet.").into()),
         };
         let bytes = match format {
             Format::Pdf => crate::render::pdf_from_svg(svg)?,
@@ -272,7 +273,7 @@ impl App {
 /// the drawing is not made anew with every letter.
 fn committed_text(ui: &mut egui::Ui, label: &str, draft: &mut String, value: &mut String, hint: &str, width: f32, max_chars: usize) {
     ui.label(label);
-    let response = ui.add(egui::TextEdit::singleline(draft).hint_text(hint).desired_width(width).char_limit(max_chars)).on_hover_text("Leer gelassen, setzt TreeCraft den Text ein, der grau im Feld steht. Übernommen wird mit Enter oder beim Verlassen des Feldes.");
+    let response = ui.add(egui::TextEdit::singleline(draft).hint_text(hint).desired_width(width).char_limit(max_chars)).on_hover_text(t!("Leer gelassen, setzt TreeCraft den Text ein, der grau im Feld steht. Übernommen wird mit Enter oder beim Verlassen des Feldes."));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));
     if response.lost_focus() && draft.trim() != value.as_str() {
         *value = draft.trim().to_string();
@@ -281,9 +282,9 @@ fn committed_text(ui: &mut egui::Ui, label: &str, draft: &mut String, value: &mu
 
 fn choice_help(name: &str) -> &'static str {
     match name {
-        "Papierformat" => "Die Größe des Blatts. Für einen Ausdruck auf A4 oder A3 dieselbe Größe wählen, sonst wird die Schrift klein.",
-        "Ausrichtung" => "Das Blatt quer oder hoch",
-        _ => "Der Hintergrund: Pergamentton oder weiß, wenn du auf getöntes Papier druckst",
+        "Papierformat" => t!("Die Größe des Blatts. Für einen Ausdruck auf A4 oder A3 dieselbe Größe wählen, sonst wird die Schrift klein."),
+        "Ausrichtung" => t!("Das Blatt quer oder hoch"),
+        _ => t!("Der Hintergrund: Pergamentton oder weiß, wenn du auf getöntes Papier druckst"),
     }
 }
 
@@ -315,17 +316,17 @@ fn engraving_options(ui: &mut egui::Ui, state: &mut PrintState, hints: &(String,
         }
     }
     ui.separator();
-    ui.label("Generationen").on_hover_text(k::GENERATIONS_HINT);
-    ui.add(egui::DragValue::new(&mut options.generations).range(k::MIN_GENERATIONS..=k::MAX_GENERATIONS)).on_hover_text(k::GENERATIONS_HINT);
-    choice(ui, "k-format", "Papierformat", &mut options.format, &k::Format::ALL, |f| f.label().to_string(), 86.0, |f| f.name().to_string());
-    choice(ui, "k-orientation", "Ausrichtung", &mut options.orientation, &k::Orientation::ALL, |o| o.label().to_string(), 96.0, |o| o.label().to_string());
-    choice(ui, "k-paper", "Papier", &mut options.paper, &k::Paper::ALL, |p| p.label().to_string(), 96.0, |p| p.label().to_string());
+    ui.label(t!("Generationen")).on_hover_text(tr(k::GENERATIONS_HINT));
+    ui.add(egui::DragValue::new(&mut options.generations).range(k::MIN_GENERATIONS..=k::MAX_GENERATIONS)).on_hover_text(tr(k::GENERATIONS_HINT));
+    choice(ui, "k-format", t!("Papierformat"), &mut options.format, &k::Format::ALL, |f| f.label().to_string(), 86.0, |f| f.name().to_string());
+    choice(ui, "k-orientation", t!("Ausrichtung"), &mut options.orientation, &k::Orientation::ALL, |o| o.label().to_string(), 96.0, |o| o.label().to_string());
+    choice(ui, "k-paper", t!("Papier"), &mut options.paper, &k::Paper::ALL, |p| p.label().to_string(), 96.0, |p| p.label().to_string());
     ui.end_row();
-    committed_text(ui, "Titel", &mut state.title, &mut options.title, &hints.0, 260.0, k::MAX_TITLE_CHARS);
-    committed_text(ui, "Untertitel", &mut state.subtitle, &mut options.subtitle, &hints.1, 260.0, k::MAX_SUBTITLE_CHARS);
+    committed_text(ui, t!("Titel"), &mut state.title, &mut options.title, &hints.0, 260.0, k::MAX_TITLE_CHARS);
+    committed_text(ui, t!("Untertitel"), &mut state.subtitle, &mut options.subtitle, &hints.1, 260.0, k::MAX_SUBTITLE_CHARS);
     let mut year = options.year.unwrap_or(crate::date::today().1.0);
-    ui.label("Jahr im Stein").on_hover_text("Die Jahreszahl, die in den Feldstein am Fuß des Baums gemeißelt ist.");
-    if ui.add(egui::DragValue::new(&mut year).range(1000..=2999)).on_hover_text("Ziehen oder anklicken und tippen").changed() {
+    ui.label(t!("Jahr im Stein")).on_hover_text(t!("Die Jahreszahl, die in den Feldstein am Fuß des Baums gemeißelt ist."));
+    if ui.add(egui::DragValue::new(&mut year).range(1000..=2999)).on_hover_text(t!("Ziehen oder anklicken und tippen")).changed() {
         options.year = Some(year);
     }
 }
@@ -338,13 +339,13 @@ fn before_bracket(label: &str) -> String {
 fn oldmap_options(ui: &mut egui::Ui, state: &mut PrintState) {
     use crate::oldmap as m;
     let options = &mut state.oldmap;
-    ui.label("Generationen").on_hover_text(m::GENERATIONS_HINT);
-    ui.add(egui::DragValue::new(&mut options.generations).range(m::GENERATIONS_MIN..=m::GENERATIONS_MAX)).on_hover_text(m::GENERATIONS_HINT);
-    choice(ui, "m-format", "Papierformat", &mut options.format, &m::Format::ALL, |f| f.label().to_string(), 86.0, |f| f.name().to_string());
-    choice(ui, "m-orientation", "Ausrichtung", &mut options.orientation, &m::Orientation::ALL, |o| o.label().to_string(), 96.0, |o| before_bracket(o.label()));
-    choice(ui, "m-paper", "Papier", &mut options.paper, &m::Paper::ALL, |p| p.label().to_string(), 96.0, |p| before_bracket(p.label()));
-    ui.checkbox(&mut options.towns, "Kleinere Städte").on_hover_text(m::TOWNS_LABEL);
+    ui.label(t!("Generationen")).on_hover_text(tr(m::GENERATIONS_HINT));
+    ui.add(egui::DragValue::new(&mut options.generations).range(m::GENERATIONS_MIN..=m::GENERATIONS_MAX)).on_hover_text(tr(m::GENERATIONS_HINT));
+    choice(ui, "m-format", t!("Papierformat"), &mut options.format, &m::Format::ALL, |f| f.label().to_string(), 86.0, |f| f.name().to_string());
+    choice(ui, "m-orientation", t!("Ausrichtung"), &mut options.orientation, &m::Orientation::ALL, |o| o.label().to_string(), 96.0, |o| before_bracket(o.label()));
+    choice(ui, "m-paper", t!("Papier"), &mut options.paper, &m::Paper::ALL, |p| p.label().to_string(), 96.0, |p| before_bracket(p.label()));
+    ui.checkbox(&mut options.towns, t!("Kleinere Städte")).on_hover_text(tr(m::TOWNS_LABEL));
     ui.end_row();
-    committed_text(ui, "Titel", &mut state.map_title, &mut options.title, m::TITLE_PLACEHOLDER, 260.0, m::TITLE_MAX);
-    committed_text(ui, "Untertitel", &mut state.map_subtitle, &mut options.subtitle, m::SUBTITLE_PLACEHOLDER, 260.0, m::SUBTITLE_MAX);
+    committed_text(ui, t!("Titel"), &mut state.map_title, &mut options.title, tr(m::TITLE_PLACEHOLDER), 260.0, m::TITLE_MAX);
+    committed_text(ui, t!("Untertitel"), &mut state.map_subtitle, &mut options.subtitle, tr(m::SUBTITLE_PLACEHOLDER), 260.0, m::SUBTITLE_MAX);
 }

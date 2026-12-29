@@ -8,6 +8,7 @@
 //! its changes in `tree.revision`; a tree in memory remembers the revision it was read at and
 //! is refused as stale when it is written after somebody else changed the database.
 
+use crate::i18n::{tr, t, mark, tf};
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
@@ -28,13 +29,13 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-const STALE: &str = "Der Stammbaum wurde inzwischen von einem anderen Programm geändert. Er wurde neu gelesen, die Änderung wurde nicht ausgeführt.";
+const STALE: &str = mark!("Der Stammbaum wurde inzwischen von einem anderen Programm geändert. Er wurde neu gelesen, die Änderung wurde nicht ausgeführt.");
 
 impl Error {
     /// The tree was changed by another program since it was read. Nothing was written and the
     /// tree in memory was read again, so the same change can be tried once more.
     pub fn is_stale(&self) -> bool {
-        self.0 == STALE
+        self.0 == tr(STALE)
     }
 }
 
@@ -42,13 +43,13 @@ impl From<rusqlite::Error> for Error {
     fn from(e: rusqlite::Error) -> Error {
         use rusqlite::ErrorCode as Code;
         let reason = match e.sqlite_error_code() {
-            Some(Code::NotADatabase | Code::DatabaseCorrupt) => "Die Datenbank ist beschädigt oder keine TreeCraft-Datenbank. Sie wurde nicht verändert",
-            Some(Code::DatabaseBusy | Code::DatabaseLocked) => "Die Datenbank wird gerade von einem anderen Programm benutzt (läuft TreeCraft zweimal?). Es wurde nichts geändert",
-            Some(Code::ReadOnly) => "Die Datenbank ist schreibgeschützt. Es wurde nichts geändert",
-            Some(Code::DiskFull) => "Der Datenträger ist voll. Es wurde nichts geändert",
-            Some(Code::CannotOpen) => "Die Datei kann nicht geöffnet oder angelegt werden",
-            Some(Code::SystemIoFailure) => "Die Datenbank kann nicht gelesen oder geschrieben werden (ist der Datenträger noch verbunden?)",
-            _ => return Error(format!("Datenbankfehler: {e}")),
+            Some(Code::NotADatabase | Code::DatabaseCorrupt) => t!("Die Datenbank ist beschädigt oder keine TreeCraft-Datenbank. Sie wurde nicht verändert"),
+            Some(Code::DatabaseBusy | Code::DatabaseLocked) => t!("Die Datenbank wird gerade von einem anderen Programm benutzt (läuft TreeCraft zweimal?). Es wurde nichts geändert"),
+            Some(Code::ReadOnly) => t!("Die Datenbank ist schreibgeschützt. Es wurde nichts geändert"),
+            Some(Code::DiskFull) => t!("Der Datenträger ist voll. Es wurde nichts geändert"),
+            Some(Code::CannotOpen) => t!("Die Datei kann nicht geöffnet oder angelegt werden"),
+            Some(Code::SystemIoFailure) => t!("Die Datenbank kann nicht gelesen oder geschrieben werden (ist der Datenträger noch verbunden?)"),
+            _ => return Error(tf!("Datenbankfehler: {e}")),
         };
         Error(format!("{reason} ({e})."))
     }
@@ -56,7 +57,7 @@ impl From<rusqlite::Error> for Error {
 
 impl From<std::io::Error> for Error {
     fn from(e: std::io::Error) -> Error {
-        Error(format!("Dateifehler: {e}"))
+        Error(tf!("Dateifehler: {e}"))
     }
 }
 
@@ -257,7 +258,7 @@ fn backup(conn: &Connection, path: &Path, version: i64) -> Result<()> {
     let _ = std::fs::remove_file(&part);
     let failed = |e: Error| {
         let _ = std::fs::remove_file(&part);
-        Error(format!("Vor der Umstellung der Datenbank auf die neue Version konnte keine Sicherungskopie angelegt werden; die Datenbank blieb unverändert. {e}"))
+        Error(tf!("Vor der Umstellung der Datenbank auf die neue Version konnte keine Sicherungskopie angelegt werden; die Datenbank blieb unverändert. {e}"))
     };
     conn.execute("VACUUM INTO ?1", [part.to_string_lossy()]).map_err(|e| failed(e.into()))?;
     let copied: i64 = Connection::open(&part).and_then(|c| c.query_row("PRAGMA user_version", [], |r| r.get(0))).map_err(|e| failed(e.into()))?;
@@ -307,26 +308,26 @@ fn refusal(bytes: &[u8], text: &str, pieces: &[&str]) -> Option<String> {
         }
     }
     if header {
-        return Some("Die Datei enthält nur einen Dateikopf, aber keine Datensätze (keine Personen, keine Familien). Ist sie vollständig?".into());
+        return Some(t!("Die Datei enthält nur einen Dateikopf, aber keine Datensätze (keine Personen, keine Familien). Ist sie vollständig?").into());
     }
     if text.trim().is_empty() {
-        return Some("Die Datei ist leer.".into());
+        return Some(t!("Die Datei ist leer.").into());
     }
     let start = text.trim_start().get(..15).unwrap_or("").to_lowercase();
     let what = if bytes.starts_with(b"PK\x03\x04") {
-        "eine ZIP-Datei. Entpacke sie zuerst und importiere die GEDCOM-Datei (.ged) daraus"
+        t!("eine ZIP-Datei. Entpacke sie zuerst und importiere die GEDCOM-Datei (.ged) daraus")
     } else if bytes.starts_with(b"%PDF") {
-        "ein PDF"
+        t!("ein PDF")
     } else if bytes.starts_with(b"\x89PNG") || bytes.starts_with(b"\xFF\xD8\xFF") || bytes.starts_with(b"GIF8") {
-        "ein Bild"
+        t!("ein Bild")
     } else if bytes.starts_with(b"SQLite format 3") {
-        "eine Datenbank"
+        t!("eine Datenbank")
     } else if start.starts_with("<!doctype html") || start.starts_with("<html") {
-        "eine HTML-Seite (wurde statt der Datei eine Webseite gespeichert?)"
+        t!("eine HTML-Seite (wurde statt der Datei eine Webseite gespeichert?)")
     } else {
-        return Some("Das ist keine GEDCOM-Datei: Es gibt darin keine einzige Zeile, mit der ein Datensatz beginnt (wie „0 @I1@ INDI“).".into());
+        return Some(t!("Das ist keine GEDCOM-Datei: Es gibt darin keine einzige Zeile, mit der ein Datensatz beginnt (wie „0 @I1@ INDI“).").into());
     };
-    Some(format!("Das ist keine GEDCOM-Datei, sondern {what}."))
+    Some(tf!("Das ist keine GEDCOM-Datei, sondern {what}."))
 }
 
 impl Store {
@@ -347,7 +348,7 @@ impl Store {
         conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")?;
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version as usize > SCHEMA.len() {
-            return Err(Error("Die Datenbank stammt von einer neueren TreeCraft-Version.".into()));
+            return Err(Error(t!("Die Datenbank stammt von einer neueren TreeCraft-Version.").into()));
         }
         if version > 0 && (version as usize) < SCHEMA.len() {
             backup(&conn, &path, version)?;
@@ -418,13 +419,13 @@ impl Store {
     }
 
     pub fn tree_info(&self, tree_id: i64) -> Result<TreeInfo> {
-        self.trees()?.into_iter().find(|t| t.id == tree_id).ok_or_else(|| Error("Der Stammbaum existiert nicht mehr.".into()))
+        self.trees()?.into_iter().find(|t| t.id == tree_id).ok_or_else(|| Error(t!("Der Stammbaum existiert nicht mehr.").into()))
     }
 
     /// A name that no tree has yet ("Name", "Name 2", …).
     pub fn free_name(&self, wanted: &str) -> Result<String> {
         let wanted = tidy_name(wanted, NAME_LENGTH);
-        let wanted = if wanted.is_empty() { "Stammbaum".to_string() } else { wanted };
+        let wanted = if wanted.is_empty() { t!("Stammbaum").to_string() } else { wanted };
         let taken: std::collections::HashSet<String> = self.trees()?.into_iter().map(|t| t.name).collect();
         let mut name = wanted.clone();
         let mut n = 2;
@@ -469,13 +470,13 @@ impl Store {
         let mut notes = Vec::new();
         let broken = decoded.text.chars().filter(|c| encoding::is_broken(*c)).count();
         if broken > 0 {
-            notes.push(format!("{broken} beschädigte Zeichen in der Datei können nicht angezeigt werden; beim Export stehen sie wieder so da."));
+            notes.push(tf!("{broken} beschädigte Zeichen in der Datei können nicht angezeigt werden; beim Export stehen sie wieder so da."));
         }
         if !trailer {
-            notes.push("Am Ende der Datei fehlt die Schlusszeile (TRLR) – vielleicht ist sie nicht vollständig.".to_string());
+            notes.push(t!("Am Ende der Datei fehlt die Schlusszeile (TRLR) – vielleicht ist sie nicht vollständig.").to_string());
         }
         if !persons {
-            notes.push("Die Datei enthält keine Personen.".to_string());
+            notes.push(t!("Die Datei enthält keine Personen.").to_string());
         }
         Ok(ImportReport { tree_id, records: pieces.len(), encoding: decoded.encoding, note: (!notes.is_empty()).then(|| notes.join(" ")) })
     }
@@ -494,12 +495,12 @@ impl Store {
     pub fn rename_tree(&self, tree_id: i64, name: &str, title: &str) -> Result<()> {
         let (name, title) = (&tidy_name(name, NAME_LENGTH), &tidy_name(title, 2 * NAME_LENGTH));
         if name.is_empty() {
-            return Err(Error("Der Stammbaum braucht einen Namen.".into()));
+            return Err(Error(t!("Der Stammbaum braucht einen Namen.").into()));
         }
         let title = if title.is_empty() { name } else { title };
         let exists: Option<i64> = self.conn.query_row("SELECT id FROM tree WHERE name = ?1 AND id <> ?2", params![name, tree_id], |r| r.get(0)).optional()?;
         if exists.is_some() {
-            return Err(Error(format!("Es gibt schon einen Stammbaum mit dem Namen „{name}“.")));
+            return Err(Error(tf!("Es gibt schon einen Stammbaum mit dem Namen „{name}“.")));
         }
         self.conn.execute("UPDATE tree SET name = ?1, title = ?2 WHERE id = ?3", params![name, title, tree_id])?;
         Ok(())
@@ -547,8 +548,8 @@ impl Store {
     /// transaction that writes.
     fn check_revision(&self, tree: &Tree) -> Result<()> {
         match self.revision(tree.info.id)? {
-            None => Err(Error("Der Stammbaum existiert nicht mehr.".into())),
-            Some(r) if r != tree.revision => Err(Error(STALE.into())),
+            None => Err(Error(t!("Der Stammbaum existiert nicht mehr.").into())),
+            Some(r) if r != tree.revision => Err(Error(tr(STALE).into())),
             Some(_) => Ok(()),
         }
     }
@@ -617,9 +618,9 @@ impl Store {
         let note = if force_utf8 {
             None
         } else if info.encoding.is_exact() {
-            Some(format!("Der Stammbaum enthält Zeichen, die es in {} nicht gibt. Die Datei wurde deshalb als UTF-8 geschrieben.", info.encoding.name()))
+            Some(tf!("Der Stammbaum enthält Zeichen, die es in {} nicht gibt. Die Datei wurde deshalb als UTF-8 geschrieben.", info.encoding.name()))
         } else {
-            Some(format!("{} kann nur gelesen werden. Die Datei wurde als UTF-8 geschrieben.", info.encoding.name()))
+            Some(tf!("{} kann nur gelesen werden. Die Datei wurde als UTF-8 geschrieben.", info.encoding.name()))
         };
         let bom = info.bom && info.encoding == Encoding::Utf8;
         Ok(Exported { bytes: encoding::encode(&text, Encoding::Utf8, bom).unwrap_or_default(), encoding: Encoding::Utf8, note, coords: 0 })
@@ -662,7 +663,7 @@ impl Store {
         for change in changes {
             match change {
                 Change::Update { id, mut node } => {
-                    let Some(pos) = tree.records.iter().position(|r| r.id == id) else { return Err(Error("Der Datensatz existiert nicht mehr.".into())) };
+                    let Some(pos) = tree.records.iter().position(|r| r.id == id) else { return Err(Error(t!("Der Datensatz existiert nicht mehr.").into())) };
                     let old = gedcom::write_record(&tree.records[pos].node);
                     if gedcom::write_record(&node) == old {
                         continue;
@@ -868,7 +869,7 @@ impl Store {
     pub fn count(&self, table: &str, tree_id: i64) -> Result<i64> {
         let table = match table {
             "record" | "name" | "event" | "link" | "change" => table,
-            _ => return Err(Error("unbekannte Tabelle".into())),
+            _ => return Err(Error(t!("unbekannte Tabelle").into())),
         };
         Ok(self.conn.query_row(&format!("SELECT COUNT(*) FROM {table} WHERE tree_id = ?1"), [tree_id], |r| r.get(0))?)
     }

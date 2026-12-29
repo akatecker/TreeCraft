@@ -3,6 +3,7 @@
 //! The editor works on a copy of the record. Lines that are not touched keep their exact
 //! original text, whatever tags they use.
 
+use crate::i18n::{tr, t, mark, tf};
 use egui::{Align, Layout, RichText};
 
 use super::{Action, App, PickTarget, style, widgets};
@@ -44,9 +45,9 @@ impl RawEdit {
 /// Asks before the fields replace what another program wrote into the record.
 fn changed_elsewhere() -> Action {
     Action::Confirm {
-        title: "Trotzdem sichern?".into(),
-        text: "Der Datensatz wurde inzwischen von einem anderen Programm geändert. Wenn du sicherst, gilt dein Stand, und die andere Änderung fällt weg. „Rückgängig“ holt sie zurück.".into(),
-        button: "Trotzdem sichern".into(),
+        title: t!("Trotzdem sichern?").into(),
+        text: t!("Der Datensatz wurde inzwischen von einem anderen Programm geändert. Wenn du sicherst, gilt dein Stand, und die andere Änderung fällt weg. „Rückgängig“ holt sie zurück.").into(),
+        button: t!("Trotzdem sichern").into(),
         then: Box::new(Action::SaveOver),
     }
 }
@@ -143,7 +144,7 @@ struct Cx<'a> {
 
 /// The menu of lines that can be added below a line.
 fn add_menu(ui: &mut egui::Ui, cx: &mut Cx<'_>, path: &[usize], parent: &str, choices: &[&str], label: &str) {
-    let about = if path.is_empty() { "Eine weitere Angabe zu diesem Datensatz" } else { "Etwas zu dieser Angabe ergänzen: Datum, Ort, Quelle, Notiz und anderes" };
+    let about = if path.is_empty() { t!("Eine weitere Angabe zu diesem Datensatz") } else { t!("Etwas zu dieser Angabe ergänzen: Datum, Ort, Quelle, Notiz und anderes") };
     let menu = ui.menu_button(label, |ui| {
         egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
             for tag in choices {
@@ -154,10 +155,10 @@ fn add_menu(ui: &mut egui::Ui, cx: &mut Cx<'_>, path: &[usize], parent: &str, ch
             }
             ui.separator();
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(cx.custom_tag).hint_text("Kennzeichen, z. B. _XYZ").desired_width(150.0)).on_hover_text("Für Angaben, die in der Liste fehlen: das Kennzeichen, unter dem sie in der GEDCOM-Datei stehen sollen. Eigene Kennzeichen beginnen mit einem Unterstrich.");
+                ui.add(egui::TextEdit::singleline(cx.custom_tag).hint_text(t!("Kennzeichen, z. B. _XYZ")).desired_width(150.0)).on_hover_text(t!("Für Angaben, die in der Liste fehlen: das Kennzeichen, unter dem sie in der GEDCOM-Datei stehen sollen. Eigene Kennzeichen beginnen mit einem Unterstrich."));
                 let tag = cx.custom_tag.trim().to_uppercase();
                 let valid = !tag.is_empty() && tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && !matches!(tag.as_str(), "CONT" | "CONC");
-                if ui.add_enabled(valid, egui::Button::new("Hinzufügen")).on_disabled_hover_text("Ein Kennzeichen besteht aus Buchstaben ohne Umlaute, Ziffern und Unterstrichen.").clicked() {
+                if ui.add_enabled(valid, egui::Button::new(t!("Hinzufügen"))).on_disabled_hover_text(t!("Ein Kennzeichen besteht aus Buchstaben ohne Umlaute, Ziffern und Unterstrichen.")).clicked() {
                     cx.ops.push((path.to_vec(), Op::Add(tag)));
                     cx.custom_tag.clear();
                     ui.close();
@@ -225,10 +226,10 @@ fn value_field(ui: &mut egui::Ui, cx: &mut Cx<'_>, node: &mut Node, path: &[usiz
                         ui.label(&node.value);
                     }
                     None => {
-                        ui.weak("– nicht gewählt –");
+                        ui.weak(t!("– nicht gewählt –"));
                     }
                 }
-                if ui.button("Wählen …").on_hover_text("Einen anderen Datensatz verknüpfen oder einen neuen anlegen").clicked() {
+                if ui.button(t!("Wählen …")).on_hover_text(t!("Einen anderen Datensatz verknüpfen oder einen neuen anlegen")).clicked() {
                     cx.actions.push(Action::Pick { rtype, target: PickTarget::Editor(path.to_vec()) });
                 }
             });
@@ -238,7 +239,7 @@ fn value_field(ui: &mut egui::Ui, cx: &mut Cx<'_>, node: &mut Node, path: &[usiz
             let shown = if text.is_empty() { "–".to_string() } else { tags::choice_label(choices, &text) };
             egui::ComboBox::from_id_salt(id).selected_text(shown).width(220.0).show_ui(ui, |ui| {
                 for (value, label) in choices {
-                    ui.selectable_value(&mut text, value.to_string(), *label);
+                    ui.selectable_value(&mut text, value.to_string(), tr(label));
                 }
             }).response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, label.as_str()));
         }
@@ -250,16 +251,16 @@ fn value_field(ui: &mut egui::Ui, cx: &mut Cx<'_>, node: &mut Node, path: &[usiz
                 }
                 let date = GedDate::parse(&text);
                 if text.trim().is_empty() {
-                    response.on_hover_text("Zum Beispiel 12.3.1850, 3.1850, um 1850, vor 1900 oder 1850–1860");
+                    response.on_hover_text(t!("Zum Beispiel 12.3.1850, 3.1850, um 1850, vor 1900 oder 1850–1860"));
                 } else if date.is_valid() {
                     ui.label(RichText::new(date.display()).weak());
                 } else {
-                    ui.label(RichText::new("nicht als Datum erkannt – bleibt so stehen").small().color(style::WARNING));
+                    ui.label(RichText::new(t!("nicht als Datum erkannt – bleibt so stehen")).small().color(style::WARNING));
                 }
             });
         }
         ValueKind::Place => {
-            let response = ui.add(egui::TextEdit::singleline(&mut text).id(id).hint_text("Ort, Bezirk, Land").desired_width(width));
+            let response = ui.add(egui::TextEdit::singleline(&mut text).id(id).hint_text(t!("Ort, Bezirk, Land")).desired_width(width));
             if response.gained_focus() || response.changed() {
                 *cx.suggest = Some(id);
             }
@@ -289,20 +290,20 @@ fn value_field(ui: &mut egui::Ui, cx: &mut Cx<'_>, node: &mut Node, path: &[usiz
             }
         }
         ValueKind::Text => {
-            let hint = if node.tag == "NAME" && parent == "INDI" { "Vornamen /Nachname/" } else { "" };
+            let hint = if node.tag == "NAME" && parent == "INDI" { t!("Vornamen /Nachname/") } else { "" };
             let response = ui.add(egui::TextEdit::singleline(&mut text).id(id).hint_text(hint).desired_width(width));
             if response.gained_focus() {
                 *cx.suggest = None;
             }
             let trimmed = text.trim();
             if node.tag == "NAME" && parent == "INDI" {
-                response.on_hover_text("Der Nachname steht zwischen Schrägstrichen: Maria Anna /Huber/");
+                response.on_hover_text(t!("Der Nachname steht zwischen Schrägstrichen: Maria Anna /Huber/"));
                 if !trimmed.contains('/') && trimmed.contains(' ') {
                     let (given, surname) = trimmed.rsplit_once(' ').unwrap_or_default();
-                    ui.label(RichText::new(format!("Ohne Nachnamen. Er gehört zwischen Schrägstriche: {given} /{surname}/")).small().color(style::WARNING));
+                    ui.label(RichText::new(tf!("Ohne Nachnamen. Er gehört zwischen Schrägstriche: {given} /{surname}/")).small().color(style::WARNING));
                 }
             } else if matches!(node.tag.as_str(), "LATI" | "LONG") && !trimmed.is_empty() && crate::places::parse_degrees(trimmed).is_none() {
-                ui.label(RichText::new(format!("Keine Koordinate. Richtig wäre zum Beispiel {}.", if node.tag == "LATI" { "N48.30639" } else { "E14.28611" })).small().color(style::WARNING));
+                ui.label(RichText::new(tf!("Keine Koordinate. Richtig wäre zum Beispiel {}.", if node.tag == "LATI" { "N48.30639" } else { "E14.28611" })).small().color(style::WARNING));
             }
         }
     }
@@ -335,24 +336,24 @@ fn edit_line(ui: &mut egui::Ui, cx: &mut Cx<'_>, node: &mut Node, path: &mut Vec
                     if let Some(x) = pointer_of(&node.value) {
                         widgets::short_link(ui, cx.tree, x, ((width - 30.0) / 7.5).clamp(12.0, 70.0) as usize, cx.actions);
                     }
-                    widgets::help(ui, "Wer zu welcher Familie gehört, änderst du nicht hier, sondern auf der Seite der Person oder der Familie. So stimmen immer beide Seiten überein.");
+                    widgets::help(ui, t!("Wer zu welcher Familie gehört, änderst du nicht hier, sondern auf der Seite der Person oder der Familie. So stimmen immer beide Seiten überein."));
                 });
             } else if node.tag.is_empty() {
-                ui.label(RichText::new("(Zeile ohne GEDCOM-Aufbau – bleibt unverändert)").small().weak());
+                ui.label(RichText::new(t!("(Zeile ohne GEDCOM-Aufbau – bleibt unverändert)")).small().weak());
             } else {
                 value_field(ui, cx, node, path, parent, width);
             }
         });
         ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
             if !locked {
-                if ui.small_button("×").on_hover_text("Zeile mit allem darunter entfernen").clicked() {
+                if ui.small_button("×").on_hover_text(t!("Zeile mit allem darunter entfernen")).clicked() {
                     cx.ops.push((path.clone(), Op::Delete));
                 }
                 if depth == 0 {
-                    if ui.small_button("▼").on_hover_text("Eine Zeile nach unten").clicked() {
+                    if ui.small_button("▼").on_hover_text(t!("Eine Zeile nach unten")).clicked() {
                         cx.ops.push((path.clone(), Op::Down));
                     }
-                    if ui.small_button("▲").on_hover_text("Eine Zeile nach oben. Bei mehreren Namen oder Berufen gilt der oberste.").clicked() {
+                    if ui.small_button("▲").on_hover_text(t!("Eine Zeile nach oben. Bei mehreren Namen oder Berufen gilt der oberste.")).clicked() {
                         cx.ops.push((path.clone(), Op::Up));
                     }
                 }
@@ -381,14 +382,14 @@ fn edit_line(ui: &mut egui::Ui, cx: &mut Cx<'_>, node: &mut Node, path: &mut Vec
 /// Throwing away what was typed is the one step here that cannot be undone.
 fn discard_question() -> Action {
     Action::Confirm {
-        title: "Änderungen verwerfen?".into(),
-        text: "Was du seit dem letzten Sichern eingegeben hast, geht verloren. Das lässt sich nicht zurücknehmen.".into(),
-        button: "Verwerfen".into(),
+        title: t!("Änderungen verwerfen?").into(),
+        text: t!("Was du seit dem letzten Sichern eingegeben hast, geht verloren. Das lässt sich nicht zurücknehmen.").into(),
+        button: t!("Verwerfen").into(),
         then: Box::new(Action::CancelEdit),
     }
 }
 
-const SAVE_HELP: &str = "Schreibt die Änderungen in den Stammbaum. „Rückgängig“ nimmt sie wieder zurück. (⌘S)";
+const SAVE_HELP: &str = mark!("Schreibt die Änderungen in den Stammbaum. „Rückgängig“ nimmt sie wieder zurück. (⌘S)");
 
 impl App {
     /// The fields of the record being edited.
@@ -405,15 +406,15 @@ impl App {
         });
         let dirty = editor.dirty();
         ui.horizontal(|ui| {
-            if ui.add_enabled(dirty, egui::Button::new(RichText::new("Sichern").strong())).on_hover_text(SAVE_HELP).on_disabled_hover_text("Noch nichts geändert.").clicked() {
+            if ui.add_enabled(dirty, egui::Button::new(RichText::new(t!("Sichern")).strong())).on_hover_text(tr(SAVE_HELP)).on_disabled_hover_text(t!("Noch nichts geändert.")).clicked() {
                 self.actions.push(Action::SaveEdit);
             }
-            let leave = if dirty { ui.button("Verwerfen").on_hover_text("Vergisst alles, was seit dem letzten Sichern eingegeben wurde") } else { ui.button("Schließen") };
+            let leave = if dirty { ui.button(t!("Verwerfen")).on_hover_text(t!("Vergisst alles, was seit dem letzten Sichern eingegeben wurde")) } else { ui.button(t!("Schließen")) };
             if leave.clicked() {
                 self.actions.push(if dirty { discard_question() } else { Action::CancelEdit });
             }
             if dirty {
-                ui.label(RichText::new("Geändert, noch nicht gesichert").color(style::WARNING));
+                ui.label(RichText::new(t!("Geändert, noch nicht gesichert")).color(style::WARNING));
             }
         });
         ui.add_space(4.0);
@@ -446,7 +447,7 @@ impl App {
                 path.pop();
             }
             ui.add_space(6.0);
-            add_menu(ui, &mut cx, &[], &record_tag, tags::record_lines(*rtype), "+ Zeile hinzufügen");
+            add_menu(ui, &mut cx, &[], &record_tag, tags::record_lines(*rtype), t!("+ Zeile hinzufügen"));
             ui.add_space(20.0);
         });
         let ops = std::mem::take(&mut cx.ops);
@@ -506,15 +507,15 @@ impl App {
         }
         let dirty = raw.dirty();
         ui.horizontal(|ui| {
-            if ui.add_enabled(dirty, egui::Button::new(RichText::new("Sichern").strong())).on_hover_text(SAVE_HELP).on_disabled_hover_text("Noch nichts geändert.").clicked() {
+            if ui.add_enabled(dirty, egui::Button::new(RichText::new(t!("Sichern")).strong())).on_hover_text(tr(SAVE_HELP)).on_disabled_hover_text(t!("Noch nichts geändert.")).clicked() {
                 self.actions.push(Action::SaveRaw);
             }
-            if ui.add_enabled(dirty, egui::Button::new("Verwerfen")).on_hover_text("Vergisst alles, was seit dem letzten Sichern eingegeben wurde").on_disabled_hover_text("Noch nichts geändert.").clicked() {
+            if ui.add_enabled(dirty, egui::Button::new(t!("Verwerfen"))).on_hover_text(t!("Vergisst alles, was seit dem letzten Sichern eingegeben wurde")).on_disabled_hover_text(t!("Noch nichts geändert.")).clicked() {
                 self.actions.push(discard_question());
             }
-            widgets::help(ui, "Der Datensatz, wie er in der GEDCOM-Datei steht. Jede Zeile besteht aus Ebene, Kennzeichen und Wert, zum Beispiel „2 DATE 12 MAR 1850“. Was tiefer steht, gehört zur Zeile darüber.");
+            widgets::help(ui, t!("Der Datensatz, wie er in der GEDCOM-Datei steht. Jede Zeile besteht aus Ebene, Kennzeichen und Wert, zum Beispiel „2 DATE 12 MAR 1850“. Was tiefer steht, gehört zur Zeile darüber."));
             if dirty {
-                ui.label(RichText::new("Geändert, noch nicht gesichert").color(style::WARNING));
+                ui.label(RichText::new(t!("Geändert, noch nicht gesichert")).color(style::WARNING));
             }
         });
         if let Some(error) = &raw.error {
@@ -553,11 +554,11 @@ impl App {
             self.actions.push(changed_elsewhere());
             return;
         }
-        let label = format!("{} bearbeitet", widgets::shorten(&tree.title(&editor.xref), 60));
+        let label = tf!("{} bearbeitet", widgets::shorten(&tree.title(&editor.xref), 60));
         match crate::edit::save_record(&self.store, tree, editor.id, editor.result(), &label) {
             Ok(changed) => {
                 self.editor = None;
-                self.info(if changed { "Gesichert." } else { "Nichts geändert." });
+                self.info(if changed { t!("Gesichert.") } else { t!("Nichts geändert.") });
             }
             Err(e) => self.error(e.to_string()),
         }
@@ -575,7 +576,7 @@ impl App {
         };
         let expected = tree.get(&raw.xref).map(|r| r.node.tag.clone()).unwrap_or_default();
         if node.tag != expected {
-            raw.error = Some(format!("Die Art des Datensatzes ({expected}) kann nicht geändert werden."));
+            raw.error = Some(tf!("Die Art des Datensatzes ({expected}) kann nicht geändert werden."));
             return;
         }
         if tree.get(&raw.xref).is_some_and(|r| RawEdit::new(r).text != raw.original) {
@@ -588,11 +589,11 @@ impl App {
             let uses = tree.backlinks(&raw.xref).len();
             let old = &raw.xref;
             raw.error = if new_xref.is_empty() {
-                Some(format!("In der ersten Zeile fehlt die Kennung @{old}@. Ohne sie ginge der Datensatz verloren."))
+                Some(tf!("In der ersten Zeile fehlt die Kennung @{old}@. Ohne sie ginge der Datensatz verloren."))
             } else if tree.get(&new_xref).is_some() {
-                Some(format!("Die Kennung @{new_xref}@ gehört schon einem anderen Datensatz. Hier muss @{old}@ stehen."))
+                Some(tf!("Die Kennung @{new_xref}@ gehört schon einem anderen Datensatz. Hier muss @{old}@ stehen."))
             } else if uses > 0 {
-                Some(format!("Die Kennung @{old}@ muss bleiben: {uses} andere Datensätze verweisen darauf."))
+                Some(tf!("Die Kennung @{old}@ muss bleiben: {uses} andere Datensätze verweisen darauf."))
             } else {
                 None
             };
@@ -600,7 +601,7 @@ impl App {
                 return;
             }
         }
-        let label = format!("{} als GEDCOM-Text bearbeitet", widgets::shorten(&tree.title(&raw.xref), 60));
+        let label = tf!("{} als GEDCOM-Text bearbeitet", widgets::shorten(&tree.title(&raw.xref), 60));
         match crate::edit::save_record(&self.store, tree, raw.id, node, &label) {
             Ok(changed) => {
                 let old = raw.xref.clone();
@@ -611,7 +612,7 @@ impl App {
                         self.view = super::View::Record(new_xref);
                     }
                 }
-                self.info(if changed { "Gesichert." } else { "Nichts geändert." });
+                self.info(if changed { t!("Gesichert.") } else { t!("Nichts geändert.") });
             }
             Err(e) => raw.error = Some(e.to_string()),
         }

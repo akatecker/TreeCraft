@@ -1,6 +1,7 @@
 //! Reading the tree the way the original module reads it through webtrees: which date counts
 //! as birth or death, ages, the order of facts, estimated births, "presumably dead".
 
+use crate::i18n::{tn, t};
 use std::collections::HashSet;
 
 use crate::date::{self, GedDate};
@@ -114,16 +115,15 @@ pub(super) fn age(from: &Dt, to: &Dt) -> Age {
 impl Age {
     /// "30 Jahre", "5 Monate", "12 Tage".
     pub fn text(&self) -> String {
-        let plural = |n: i32, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
         if self.years > 0 {
-            plural(self.years, "Jahr", "Jahre")
+            tn!(self.years, "1 Jahr", "{n} Jahre", n = self.years)
         } else if self.months > 0 {
-            plural(self.months, "Monat", "Monate")
+            tn!(self.months, "1 Monat", "{n} Monate", n = self.months)
         } else if self.exact || self.days > 0 {
-            plural(self.days, "Tag", "Tage")
+            tn!(self.days, "1 Tag", "{n} Tage", n = self.days)
         } else {
             // webtrees shows nothing here (a birth known by its year only, in that year).
-            "unter 1 Jahr".to_string()
+            t!("unter 1 Jahr").to_string()
         }
     }
 }

@@ -1,0 +1,281 @@
+{
+    "genitive": [
+        {
+            "as": "d’{1}",
+            "start": "aeiouyàâäéèêëîïôöûüœæh"
+        },
+        {
+            "as": "de {1}"
+        }
+    ],
+    "who_ref": "{2} ({1})",
+    "who": "{2} ({1})",
+    "who_age": "{2} ({1}, {3})",
+    "who_ref_age": "{2} ({1}, {3})",
+    "h_me": "Moi",
+    "h_parents": "Parents, frères et sœurs",
+    "h_relatives": "Grands-parents et autres proches",
+    "h_descendants": "Enfants et petits-enfants",
+    "h_family": "Ce qui s’est passé dans la famille ces {1} dernières années",
+    "h_world": "Ce qui s’est passé dans le monde ces {1} dernières années",
+    "intro": "Nous sommes en {1}. Je m’appelle {2} et j’ai {3}.",
+    "intro_noage": "Nous sommes en {1}. Je m’appelle {2}.",
+    "unborn_me": "Nous sommes en {1}. Je ne suis pas encore de ce monde : je naîtrai en {2}.",
+    "dead_me": "Nous sommes en {1}. Je ne suis plus de ce monde : mon décès remonte à {2}.",
+    "age_0": "moins d’un an",
+    "age_1": "1 an",
+    "age_n": "{1} ans",
+    "approx": "environ {1}",
+    "baby": "bébé",
+    "live_in": "J’habite à {1}.",
+    "born_in": "J’ai vu le jour à {1}.",
+    "last_place": "Le dernier lieu connu de ma vie est {1} ({2} {3}).",
+    "occupation": "Mon métier : {1}.",
+    "married": "Mon mariage avec {1} date de {2}.",
+    "partner": "Je vis avec {1} depuis {2} au plus tard.",
+    "divorced": "{1} et moi avons divorcé en {2}.",
+    "widowed": "Mon veuvage date de {2}, quand {1} nous a quittés.",
+    "single": "Je suis célibataire.",
+    "engaged": "Je vais épouser {1} : le mariage est prévu en {2}.",
+    "engaged_now": "Je vais épouser {1} : le mariage est prévu plus tard cette année.",
+    "together": "Je suis en couple avec {1}.",
+    "kids": "J’ai {1} : {2}.",
+    "kids_1": "un enfant",
+    "kids_n": "{1} enfants",
+    "my": [
+        "Mon",
+        "Ma",
+        "Mon",
+        "Mon"
+    ],
+    "is_age": "{1} a {2}.",
+    "is_age_occ": "{1} a {2} et travaille comme {3}.",
+    "no_dates": "Aucune date de vie n’est connue pour {1}.",
+    "died": "{1} nous a quittés en {2}, {3}{4}.",
+    "died_unknown": "{1} nous a quittés, à une date inconnue.",
+    "died_0": "à moins d’un an",
+    "died_1": "à 1 an",
+    "died_n": "à {1} ans",
+    "when_i": ", quand j’avais {1} ans",
+    "when_i_0": ", dans ma première année",
+    "when_i_1": ", quand j’avais 1 an",
+    "i_was_1": "j’avais 1 an",
+    "before_me": ", avant ma naissance",
+    "parents_married": "Le mariage de mes parents date de {1}.",
+    "parents_divorced": "Mes parents ont divorcé en {1}.",
+    "step_0": "Mon père est marié avec {1}.",
+    "step_1": "Ma mère est mariée avec {1}.",
+    "siblings": "Mes frères et sœurs : {1}.",
+    "siblings_none": "Je n’ai ni frère ni sœur.",
+    "detail": "{1} : {2}.",
+    "grandparents": "Parmi mes grands-parents, {1} sont encore en vie.",
+    "grandparents_1": "Parmi mes grands-parents, {1} est encore en vie.",
+    "grandparents_none": "Mes grands-parents ne sont plus en vie.",
+    "side": "{1} : {2}.",
+    "side_0": "Du côté de mon père",
+    "side_1": "Du côté de ma mère",
+    "also": "ainsi que {1}",
+    "cousins_range": "{1} cousins et cousines de {2} à {3} ans",
+    "nephews_list": "Mes neveux et nièces : {1}.",
+    "nephews_range": "J’ai {1} neveux et nièces de {2} à {3} ans.",
+    "h_partner": "{1} et sa famille",
+    "pf_parents": "Parents {1} : {2}.",
+    "pf_siblings": "Frères et sœurs {1} : {2}.",
+    "pf_grandparents": "Grands-parents {1} : {2}.",
+    "pf_aunts": "Oncles et tantes {1} : {2}.",
+    "pf_nephews": "Neveux et nièces {1} : {2}.",
+    "pf_cousin_kids": "Enfants des cousins et cousines {1} : {2}.",
+    "with": "avec",
+    "pf_cousins": "Cousins et cousines {1} : {2}.",
+    "pf_children": "Enfants {1} d’une autre relation : {2}.",
+    "pf_range": "{1}, de {2} à {3} ans",
+    "partner_word": "partenaire",
+    "grandkids_list": "Mes petits-enfants : {1}.",
+    "grandkids_range": "J’ai {1} petits-enfants de {2} à {3} ans.",
+    "ggkids_list": "Mes arrière-petits-enfants : {1}.",
+    "ev_birth": "{1} a vu le jour.",
+    "ev_birth_me": "J’ai vu le jour.",
+    "ev_death": "{1} nous a quittés {2}.",
+    "ev_death_noage": "{1} nous a quittés.",
+    "ev_marr": "{1} et {2} ont célébré leur mariage.",
+    "ev_marr_me": "J’ai épousé {1}.",
+    "ev_div": "{1} et {2} ont divorcé.",
+    "ev_div_me": "{1} et moi avons divorcé.",
+    "ev_own": "{1}.",
+    "i_was": "j’avais {1} ans",
+    "i_was_0": "ma première année",
+    "before_birth": "avant ma naissance",
+    "family_none": "Rien n’est consigné dans la famille pour ces années.",
+    "and": " et ",
+    "rel.focus": [
+        "moi",
+        "moi",
+        "moi"
+    ],
+    "rel.parent": [
+        "père",
+        "mère",
+        "parent"
+    ],
+    "rel.stepparent": [
+        "beau-père",
+        "belle-mère",
+        "beau-parent"
+    ],
+    "rel.grandparent": [
+        "grand-père",
+        "grand-mère",
+        "grand-parent"
+    ],
+    "rel.sibling": [
+        "frère",
+        "sœur",
+        "frère/sœur"
+    ],
+    "rel.half_sibling": [
+        "demi-frère",
+        "demi-sœur",
+        "demi-frère/sœur"
+    ],
+    "rel.sibling_spouse": [
+        "beau-frère",
+        "belle-sœur",
+        "beau-frère/belle-sœur"
+    ],
+    "rel.aunt": [
+        "oncle",
+        "tante",
+        "oncle/tante"
+    ],
+    "rel.aunt_spouse": [
+        "oncle",
+        "tante",
+        "oncle/tante"
+    ],
+    "rel.cousin": [
+        "cousin",
+        "cousine",
+        "cousin/cousine"
+    ],
+    "rel.nephew": [
+        "neveu",
+        "nièce",
+        "neveu/nièce"
+    ],
+    "rel.spouse": [
+        "mari",
+        "épouse",
+        "conjoint"
+    ],
+    "rel.fiance": [
+        "fiancé",
+        "fiancée",
+        "fiancé/fiancée"
+    ],
+    "rel.partner": [
+        "compagnon",
+        "compagne",
+        "partenaire"
+    ],
+    "rel.inlaw": [
+        "beau-père",
+        "belle-mère",
+        "beau-parent"
+    ],
+    "rel.inlaw_pending": [
+        "père {1}",
+        "mère {1}",
+        "parent {1}"
+    ],
+    "rel.partner_sibling": [
+        "beau-frère",
+        "belle-sœur",
+        "beau-frère/belle-sœur"
+    ],
+    "rel.partner_sibling_pending": [
+        "frère {1}",
+        "sœur {1}",
+        "frère/sœur {1}"
+    ],
+    "rel.partner_sibling_spouse": [
+        "mari {1}",
+        "épouse {1}",
+        "conjoint {1}"
+    ],
+    "rel.partner_sibling_spouse_pending": [
+        "compagnon {1}",
+        "compagne {1}",
+        "partenaire {1}"
+    ],
+    "rel.partner_nephew": [
+        "neveu {1}",
+        "nièce {1}",
+        "neveu/nièce {1}"
+    ],
+    "rel.partner_cousin_spouse": [
+        "mari {1}",
+        "épouse {1}",
+        "conjoint {1}"
+    ],
+    "rel.partner_cousin_spouse_pending": [
+        "compagnon {1}",
+        "compagne {1}",
+        "partenaire {1}"
+    ],
+    "rel.partner_cousin_child": [
+        "fils {1}",
+        "fille {1}",
+        "enfant {1}"
+    ],
+    "rel.partner_grandparent": [
+        "grand-père {1}",
+        "grand-mère {1}",
+        "grand-parent {1}"
+    ],
+    "rel.partner_aunt": [
+        "oncle {1}",
+        "tante {1}",
+        "oncle/tante {1}"
+    ],
+    "rel.partner_cousin": [
+        "cousin {1}",
+        "cousine {1}",
+        "cousin/cousine {1}"
+    ],
+    "rel.stepchild": [
+        "beau-fils",
+        "belle-fille",
+        "beau-fils/belle-fille"
+    ],
+    "rel.stepchild_pending": [
+        "fils {1}",
+        "fille {1}",
+        "enfant {1}"
+    ],
+    "rel.child": [
+        "fils",
+        "fille",
+        "enfant"
+    ],
+    "rel.child_spouse": [
+        "gendre",
+        "belle-fille",
+        "gendre/belle-fille"
+    ],
+    "rel.grandchild": [
+        "petit-fils",
+        "petite-fille",
+        "petit-enfant"
+    ],
+    "rel.grandchild_spouse": [
+        "petit-gendre",
+        "petite-belle-fille",
+        "conjoint"
+    ],
+    "rel.greatgrandchild": [
+        "arrière-petit-fils",
+        "arrière-petite-fille",
+        "arrière-petit-enfant"
+    ],
+    "later": "plus tard"
+}

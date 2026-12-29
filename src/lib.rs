@@ -12,6 +12,7 @@ pub mod fonts;
 pub mod gedcom;
 pub mod geocode;
 pub mod geomap;
+pub mod i18n;
 pub mod kupferstich;
 pub mod lebenswelt;
 pub mod mcp;

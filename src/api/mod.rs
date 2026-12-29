@@ -12,6 +12,7 @@ mod read;
 mod tools;
 mod write;
 
+use crate::i18n::ta;
 use serde_json::{Map, Value, json};
 
 use crate::model::{Record, RecordType, Tree};
@@ -153,7 +154,7 @@ impl Api {
             // A misspelt name shows at the start, not with the first call. Only the user reads
             // this; the AI is not told the names of the other trees.
             let names: Vec<String> = api.store.trees()?.iter().map(|t| format!("„{}“", t.name)).collect();
-            api.select(None).map_err(|e| store::Error(format!("{} Vorhanden: {}.", e.message, names.join(", "))))?;
+            api.select(None).map_err(|e| store::Error(ta!("{} Vorhanden: {}.", e.message, names.join(", "))))?;
         }
         Ok(api)
     }
@@ -175,12 +176,12 @@ impl Api {
     }
 
     pub fn call(&mut self, tool: &str, args: &Value) -> Result<Value> {
-        let tool = find(tool).ok_or_else(|| ApiError::new(ErrorKind::UnknownTool, format!("Das Werkzeug „{tool}“ gibt es nicht. Vorhanden: {}.", self.tools().map(|t| t.name).collect::<Vec<_>>().join(", "))))?;
+        let tool = find(tool).ok_or_else(|| ApiError::new(ErrorKind::UnknownTool, ta!("Das Werkzeug „{tool}“ gibt es nicht. Vorhanden: {}.", self.tools().map(|t| t.name).collect::<Vec<_>>().join(", "))))?;
         if self.read_only && tool.access != Access::Read {
-            return Err(ApiError::new(ErrorKind::ReadOnly, format!("„{}“ ändert etwas, TreeCraft läuft hier aber nur zum Lesen (--read-only). Ändern kann der Nutzer selbst im Programm oder indem er den Server ohne --read-only startet.", tool.name)));
+            return Err(ApiError::new(ErrorKind::ReadOnly, ta!("„{}“ ändert etwas, TreeCraft läuft hier aber nur zum Lesen (--read-only). Ändern kann der Nutzer selbst im Programm oder indem er den Server ohne --read-only startet.", tool.name)));
         }
         if self.only.is_some() && tool.makes_tree() {
-            return Err(ApiError::refused("Der Server ist mit --tree auf einen Stammbaum festgelegt und legt keine neuen an."));
+            return Err(ApiError::refused(ta!("Der Server ist mit --tree auf einen Stammbaum festgelegt und legt keine neuen an.")));
         }
         let args = Args(checked(tool, args)?);
         self.store.refresh_settings();
@@ -191,7 +192,7 @@ impl Api {
                 let mut attempt = 0;
                 loop {
                     self.open(id)?;
-                    let Some(tree) = &mut self.tree else { return Err(ApiError::not_found("Der Stammbaum existiert nicht mehr.")) };
+                    let Some(tree) = &mut self.tree else { return Err(ApiError::not_found(ta!("Der Stammbaum existiert nicht mehr."))) };
                     let result = run(&mut Cx { store: &self.store, tree }, &args);
                     match result {
                         // Nothing was written and the tree is up to date again: the whole call
@@ -201,7 +202,7 @@ impl Api {
                             std::thread::sleep(std::time::Duration::from_millis(attempt as u64));
                         }
                         Err(e) if e.kind == ErrorKind::Stale => {
-                            return Err(ApiError::new(e.kind, "Ein anderes Programm ändert den Stammbaum gerade ununterbrochen. Es wurde nichts geändert; versuche es gleich noch einmal."));
+                            return Err(ApiError::new(e.kind, ta!("Ein anderes Programm ändert den Stammbaum gerade ununterbrochen. Es wurde nichts geändert; versuche es gleich noch einmal.")));
                         }
                         result => return result,
                     }
@@ -229,19 +230,19 @@ impl Api {
                 .map(|t| t.id)
         };
         if let Some(only) = &self.only {
-            let id = by_name(only).ok_or_else(|| ApiError::not_found(format!("Den Stammbaum „{only}“, auf den der Server mit --tree festgelegt ist, gibt es nicht. Der Nutzer muss den Namen in den Einstellungen des Servers berichtigen.")))?;
+            let id = by_name(only).ok_or_else(|| ApiError::not_found(ta!("Den Stammbaum „{only}“, auf den der Server mit --tree festgelegt ist, gibt es nicht. Der Nutzer muss den Namen in den Einstellungen des Servers berichtigen.")))?;
             return match wanted {
-                Some(name) if by_name(name) != Some(id) => Err(ApiError::refused(format!("Der Server ist auf den Stammbaum „{only}“ festgelegt. Lass den Parameter tree weg."))),
+                Some(name) if by_name(name) != Some(id) => Err(ApiError::refused(ta!("Der Server ist auf den Stammbaum „{only}“ festgelegt. Lass den Parameter tree weg."))),
                 _ => Ok(id),
             };
         }
         let names = || trees.iter().map(|t| format!("„{}“", t.name)).collect::<Vec<_>>().join(", ");
         match wanted {
-            Some(name) => by_name(name).ok_or_else(|| ApiError::not_found(format!("Den Stammbaum „{name}“ gibt es nicht. Vorhanden: {}. Die Namen liefert list_trees.", names()))),
+            Some(name) => by_name(name).ok_or_else(|| ApiError::not_found(ta!("Den Stammbaum „{name}“ gibt es nicht. Vorhanden: {}. Die Namen liefert list_trees.", names()))),
             None => match trees.as_slice() {
-                [] => Err(ApiError::not_found("Es gibt noch keinen Stammbaum. Lege einen mit create_tree an oder lies eine Datei mit import_gedcom ein.")),
+                [] => Err(ApiError::not_found(ta!("Es gibt noch keinen Stammbaum. Lege einen mit create_tree an oder lies eine Datei mit import_gedcom ein."))),
                 [tree] => Ok(tree.id),
-                _ => Err(ApiError::arguments(format!("Es gibt mehrere Stammbäume: {}. Gib mit dem Parameter tree an, welcher gemeint ist; wenn das nicht klar ist, frage den Nutzer.", names()))),
+                _ => Err(ApiError::arguments(ta!("Es gibt mehrere Stammbäume: {}. Gib mit dem Parameter tree an, welcher gemeint ist; wenn das nicht klar ist, frage den Nutzer.", names()))),
             },
         }
     }
@@ -260,16 +261,16 @@ impl Cx<'_> {
     /// The record with this id, whatever it is.
     fn record(&self, id: &str) -> Result<&Record> {
         self.tree.get(id).ok_or_else(|| {
-            let found = if id.is_empty() { "Die Kennung ist leer.".to_string() } else { format!("Im Stammbaum „{}“ gibt es keinen Datensatz mit der Kennung „{id}“.", self.tree.info.name) };
-            ApiError::not_found(format!("{found} Personen findest du mit search_persons, alles andere mit list_records."))
+            let found = if id.is_empty() { ta!("Die Kennung ist leer.").to_string() } else { ta!("Im Stammbaum „{}“ gibt es keinen Datensatz mit der Kennung „{id}“.", self.tree.info.name) };
+            ApiError::not_found(ta!("{found} Personen findest du mit search_persons, alles andere mit list_records."))
         })
     }
 
     fn record_of(&self, id: &str, rtype: RecordType) -> Result<&Record> {
         let record = self.record(id)?;
         if record.rtype != rtype {
-            let hint = if rtype == RecordType::Individual { "Personen findest du mit search_persons." } else { "Suche mit list_records." };
-            return Err(ApiError::not_found(format!("„{id}“ ist nicht vom Typ {}, sondern {} („{}“). {hint}", rtype.label(), record.rtype.label(), self.tree.title(id))));
+            let hint = if rtype == RecordType::Individual { ta!("Personen findest du mit search_persons.") } else { ta!("Suche mit list_records.") };
+            return Err(ApiError::not_found(ta!("„{id}“ ist nicht vom Typ {}, sondern {} („{}“). {hint}", rtype.label(), record.rtype.label(), self.tree.title(id))));
         }
         Ok(record)
     }
@@ -288,7 +289,7 @@ fn checked(tool: &Tool, args: &Value) -> Result<Map<String, Value>> {
     let mut args = match args {
         Value::Null => Map::new(),
         Value::Object(map) => map.clone(),
-        _ => return Err(ApiError::arguments(format!("Die Parameter von „{}“ müssen ein JSON-Objekt sein.", tool.name))),
+        _ => return Err(ApiError::arguments(ta!("Die Parameter von „{}“ müssen ein JSON-Objekt sein.", tool.name))),
     };
     args.retain(|_, v| !v.is_null());
     let args = Value::Object(args);
@@ -297,7 +298,7 @@ fn checked(tool: &Tool, args: &Value) -> Result<Map<String, Value>> {
         return Err(ApiError::arguments(format!("{}: {problem} Parameter: {}.", tool.name, if known.is_empty() { "keine".to_string() } else { known.join(", ") })));
     }
     if let Some(path) = control_character(&args, "") {
-        return Err(ApiError::arguments(format!("{}: {path} enthält ein Steuerzeichen, das in GEDCOM nicht erlaubt ist.", tool.name)));
+        return Err(ApiError::arguments(ta!("{}: {path} enthält ein Steuerzeichen, das in GEDCOM nicht erlaubt ist.", tool.name)));
     }
     match args {
         Value::Object(map) => Ok(map),
@@ -316,7 +317,7 @@ fn control_character(value: &Value, path: &str) -> Option<String> {
 
 /// Checks a value against the part of JSON Schema the tool list uses.
 pub fn validate(schema: &Value, value: &Value, path: &str) -> std::result::Result<(), String> {
-    let name = if path.is_empty() { "Die Angabe".to_string() } else { format!("„{path}“") };
+    let name = if path.is_empty() { ta!("Die Angabe").to_string() } else { format!("„{path}“") };
     let kinds: Vec<&str> = match &schema["type"] {
         Value::String(kind) => vec![kind],
         Value::Array(kinds) => kinds.iter().filter_map(Value::as_str).collect(),
@@ -334,25 +335,25 @@ pub fn validate(schema: &Value, value: &Value, path: &str) -> std::result::Resul
     };
     if !kinds.is_empty() && !kinds.iter().any(|k| is(k)) {
         let german = |kind: &str| match kind {
-            "object" => "ein Objekt",
-            "array" => "eine Liste",
-            "string" => "ein Text",
-            "integer" => "eine ganze Zahl",
-            "number" => "eine Zahl",
-            "boolean" => "true oder false",
+            "object" => ta!("ein Objekt"),
+            "array" => ta!("eine Liste"),
+            "string" => ta!("ein Text"),
+            "integer" => ta!("eine ganze Zahl"),
+            "number" => ta!("eine Zahl"),
+            "boolean" => ta!("true oder false"),
             _ => "leer",
         };
-        return Err(format!("{name} muss {} sein.", kinds.iter().map(|k| german(k)).collect::<Vec<_>>().join(" oder ")));
+        return Err(ta!("{name} muss {} sein.", kinds.iter().map(|k| german(k)).collect::<Vec<_>>().join(ta!(" oder "))));
     }
     if let Some(allowed) = schema["enum"].as_array() {
         if !allowed.contains(value) {
-            return Err(format!("{name} muss einer dieser Werte sein: {}.", allowed.iter().map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string())).collect::<Vec<_>>().join(", ")));
+            return Err(ta!("{name} muss einer dieser Werte sein: {}.", allowed.iter().map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string())).collect::<Vec<_>>().join(", ")));
         }
     }
     if let Some(number) = value.as_f64() {
         if schema["minimum"].as_f64().is_some_and(|m| number < m) || schema["maximum"].as_f64().is_some_and(|m| number > m) {
             let end = |key: &str| schema[key].as_i64().map(|v| v.to_string()).unwrap_or_else(|| "beliebig".into());
-            return Err(format!("{name} muss zwischen {} und {} liegen.", end("minimum"), end("maximum")));
+            return Err(ta!("{name} muss zwischen {} und {} liegen.", end("minimum"), end("maximum")));
         }
     }
     if let Some(list) = value.as_array() {
@@ -363,13 +364,13 @@ pub fn validate(schema: &Value, value: &Value, path: &str) -> std::result::Resul
     if let Some(map) = value.as_object() {
         for key in schema["required"].as_array().into_iter().flatten().filter_map(Value::as_str) {
             if !map.contains_key(key) {
-                return Err(format!("„{key}“ fehlt."));
+                return Err(ta!("„{key}“ fehlt."));
             }
         }
         for (key, item) in map {
             match schema["properties"].get(key) {
                 Some(inner) => validate(inner, item, key)?,
-                None if schema["additionalProperties"] == json!(false) => return Err(format!("„{key}“ ist unbekannt.")),
+                None if schema["additionalProperties"] == json!(false) => return Err(ta!("„{key}“ ist unbekannt.")),
                 None => {}
             }
         }

@@ -2,6 +2,7 @@
 //! below it the next step of kinship), the life situation of each of them at the point in
 //! time, and the rules that leave out whom the person does not know (any more).
 
+use crate::i18n::{tr, tn, t, tf};
 use std::collections::HashSet;
 
 use super::data::{self, DAYS_PER_YEAR, Dt};
@@ -698,7 +699,7 @@ impl<'a> Ctx<'a> {
             sex,
             given: data::given_name(tree, xref),
             name: data::full_name(tree, xref),
-            relation: if role == Role::Focus { super::LABEL_FOCUS.to_string() } else { self.relation_name(&entry.nodes) },
+            relation: if role == Role::Focus { tr(super::LABEL_FOCUS).to_string() } else { self.relation_name(&entry.nodes) },
             rel: String::new(),
             age: None,
             approx: false,
@@ -774,7 +775,7 @@ impl<'a> Ctx<'a> {
 
         let death = data::death(tree, xref);
         let Some(birth) = data::birth_or_estimate(tree, xref) else {
-            node.headline = "Lebensdaten unbekannt".to_string();
+            node.headline = t!("Lebensdaten unbekannt").to_string();
             return node;
         };
         node.birth_year = Some(birth.year);
@@ -783,7 +784,7 @@ impl<'a> Ctx<'a> {
         if birth.mid() > self.target_jd {
             node.state = State::Unborn;
             node.mark = String::new();
-            node.headline = format!("geboren {}", birth.year);
+            node.headline = tf!("geboren {}", birth.year);
             return node;
         }
 
@@ -807,18 +808,17 @@ impl<'a> Ctx<'a> {
                 node.death_age = Some(at);
                 node.headline = format!("† {}", death.year);
                 node.detail = match years {
-                    0 => format!("in diesem Jahr mit {at} gestorben"),
-                    1 => format!("vor 1 Jahr mit {at} gestorben"),
-                    n => format!("vor {n} Jahren mit {at} gestorben"),
+                    0 => tf!("in diesem Jahr mit {at} gestorben"),
+                    n => tn!(n, "vor 1 Jahr mit {at} gestorben", "vor {n} Jahren mit {at} gestorben"),
                 };
-                node.sub = if years > 0 { format!("† vor {years} J., mit {at}") } else { format!("† dieses Jahr, mit {at}") };
+                node.sub = if years > 0 { tf!("† vor {years} J., mit {at}") } else { tf!("† dieses Jahr, mit {at}") };
                 let place = data::death_place(tree, xref);
                 if !place.is_empty() {
-                    node.place_text = format!("in {}", data::short_place(&place));
+                    node.place_text = tf!("in {}", data::short_place(&place));
                 }
             } else {
                 node.headline = "†".to_string();
-                node.detail = "vermutlich verstorben, Datum unbekannt".to_string();
+                node.detail = t!("vermutlich verstorben, Datum unbekannt").to_string();
             }
             node.this_year = self.this_year(xref);
             return node;
@@ -829,7 +829,7 @@ impl<'a> Ctx<'a> {
         node.mark = format!("{}{age}", if node.approx { "~" } else { "" });
         node.headline = format!("{}{}", if node.approx { "ca. " } else { "" }, data::age(&birth, &self.target).text());
         if recorded_dead && death.is_none() {
-            node.detail = "Sterbedatum unbekannt".to_string();
+            node.detail = t!("Sterbedatum unbekannt").to_string();
         }
         node.marital = self.marital_info(xref, age);
         node.kids = self.children_info(xref);
@@ -841,7 +841,7 @@ impl<'a> Ctx<'a> {
         node.place_text = node
             .place
             .as_ref()
-            .map(|p| format!("in {}{}", p.place, if p.year != self.target_year { format!(" ({} {})", p.label, p.year) } else { String::new() }))
+            .map(|p| tf!("in {}{}", p.place, if p.year != self.target_year { format!(" ({} {})", p.label, p.year) } else { String::new() }))
             .unwrap_or_default();
         node.this_year = self.this_year(xref);
         node
@@ -959,13 +959,13 @@ impl<'a> Ctx<'a> {
         let name = info.spouse.as_deref().map(|s| data::full_name(self.tree, s)).unwrap_or_else(|| crate::model::UNKNOWN_NAME.to_string());
         let year = info.year;
         match info.kind {
-            MaritalKind::Married => format!("verheiratet mit {name} seit {year}"),
-            MaritalKind::Partner => format!("mit {name} zusammen, spätestens seit {year}"),
-            MaritalKind::Divorced => format!("von {name} geschieden seit {year}"),
-            MaritalKind::Widowed => format!("verwitwet seit {year} ({name})"),
-            MaritalKind::Engaged => format!("verlobt mit {name}, Hochzeit {year}"),
-            MaritalKind::Together => format!("mit {name} zusammen"),
-            MaritalKind::Single => "ledig".to_string(),
+            MaritalKind::Married => tf!("verheiratet mit {name} seit {year}"),
+            MaritalKind::Partner => tf!("mit {name} zusammen, spätestens seit {year}"),
+            MaritalKind::Divorced => tf!("von {name} geschieden seit {year}"),
+            MaritalKind::Widowed => tf!("verwitwet seit {year} ({name})"),
+            MaritalKind::Engaged => tf!("verlobt mit {name}, Hochzeit {year}"),
+            MaritalKind::Together => tf!("mit {name} zusammen"),
+            MaritalKind::Single => t!("ledig").to_string(),
         }
     }
 
@@ -1030,7 +1030,7 @@ impl<'a> Ctx<'a> {
     /// of the partner.
     fn this_year(&self, xref: &str) -> Vec<String> {
         let tree = self.tree;
-        let later = |date: &Dt| if date.min > self.target_jd { " (später in diesem Jahr)" } else { "" };
+        let later = |date: &Dt| if date.min > self.target_jd { t!(" (später in diesem Jahr)") } else { "" };
         let mut result = Vec::new();
         for (fact, date) in data::dated(tree, xref) {
             if date.year != self.target_year {
@@ -1042,18 +1042,18 @@ impl<'a> Ctx<'a> {
                 text.push_str(&format!(": {value}"));
             }
             let place = fact.place();
-            let place = if place.is_empty() { String::new() } else { format!(" in {}", data::short_place(&place)) };
+            let place = if place.is_empty() { String::new() } else { tf!(" in {}", data::short_place(&place)) };
             result.push(format!("{text}{place} – {}{}", date.text, later(&date)));
         }
         for fam in data::spouse_families(tree, xref) {
             for child in data::children(tree, &fam) {
                 if let Some(date) = data::birth(tree, &child).filter(|d| d.year == self.target_year) {
-                    result.push(format!("Geburt von {} – {}{}", data::full_name(tree, &child), date.text, later(&date)));
+                    result.push(tf!("Geburt von {} – {}{}", data::full_name(tree, &child), date.text, later(&date)));
                 }
             }
             if let Some(spouse) = data::spouse(tree, &fam, xref) {
                 if let Some(date) = data::death(tree, &spouse).filter(|d| d.year == self.target_year) {
-                    result.push(format!("Tod von {} – {}", data::full_name(tree, &spouse), date.text));
+                    result.push(tf!("Tod von {} – {}", data::full_name(tree, &spouse), date.text));
                 }
             }
         }
@@ -1111,13 +1111,13 @@ fn kids_text(kids: &Kids) -> String {
     if count == 0 && dead == 0 {
         return String::new();
     }
-    let mut text = format!("{count} {}", if count == 1 { "Kind" } else { "Kinder" });
+    let mut text = tn!(count, "1 Kind", "{count} Kinder");
     let ages = kids.alive.iter().map(|(_, age)| *age);
     if let (Some(min), Some(max)) = (ages.clone().min(), ages.max()) {
         text.push_str(&if min == max { format!(" ({min})") } else { format!(" ({min}–{max})") });
     }
     if dead > 0 {
-        text.push_str(&format!(", {dead} verstorben"));
+        text.push_str(&tf!(", {dead} verstorben"));
     }
     text
 }

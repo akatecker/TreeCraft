@@ -1,7 +1,8 @@
-//! How two persons are related: the shortest way through the tree and its German name.
+//! How two persons are related: the shortest way through the tree and its name.
 
 use std::collections::{HashMap, VecDeque};
 
+use crate::i18n::{self, Lang, mark, t, tr};
 use crate::model::{Sex, Tree};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -111,17 +112,91 @@ pub fn find(tree: &Tree, a: &str, b: &str) -> Option<Path> {
     Some(Path { start: a.to_string(), steps })
 }
 
-fn by_sex(sex: Sex, male: &str, female: &str, neutral: &str) -> String {
-    match sex {
-        Sex::Male => male,
-        Sex::Female => female,
-        _ => neutral,
-    }
-    .to_string()
+/// The words for a man, a woman and a person of unknown sex.
+type Words = [&'static str; 3];
+
+const CHILD: Words = [mark!("Sohn"), mark!("Tochter"), mark!("Kind")];
+const PARENT: Words = [mark!("Vater"), mark!("Mutter"), mark!("Elternteil")];
+const SPOUSE: Words = [mark!("Ehemann"), mark!("Ehefrau"), mark!("Partner")];
+
+fn by_sex(sex: Sex, words: Words) -> &'static str {
+    tr(match sex {
+        Sex::Male => words[0],
+        Sex::Female => words[1],
+        _ => words[2],
+    })
 }
 
-/// German name of a blood relation `up` generations up and `down` generations down.
-fn blood_name(up: usize, down: usize, sex: Sex) -> String {
+/// The name of a blood relation in another language than German: words for the near ones and
+/// a pattern for those further away ({n} counts the "Ur", {k} is the degree).
+fn blood_name_translated(up: usize, down: usize, sex: Sex) -> String {
+    const ANCESTORS: [Words; 4] = [
+        PARENT,
+        [mark!("Großvater"), mark!("Großmutter"), mark!("Großelternteil")],
+        [mark!("Urgroßvater"), mark!("Urgroßmutter"), mark!("Urgroßelternteil")],
+        [mark!("Ururgroßvater"), mark!("Ururgroßmutter"), mark!("Ururgroßelternteil")],
+    ];
+    const DESCENDANTS: [Words; 4] = [
+        CHILD,
+        [mark!("Enkel"), mark!("Enkelin"), mark!("Enkelkind")],
+        [mark!("Urenkel"), mark!("Urenkelin"), mark!("Urenkelkind")],
+        [mark!("Ururenkel"), mark!("Ururenkelin"), mark!("Ururenkelkind")],
+    ];
+    const UNCLES: [Words; 3] = [
+        [mark!("Onkel"), mark!("Tante"), mark!("Onkel/Tante")],
+        [mark!("Großonkel"), mark!("Großtante"), mark!("Großonkel/Großtante")],
+        [mark!("Urgroßonkel"), mark!("Urgroßtante"), mark!("Urgroßonkel/Urgroßtante")],
+    ];
+    const NEPHEWS: [Words; 3] = [
+        [mark!("Neffe"), mark!("Nichte"), mark!("Neffe/Nichte")],
+        [mark!("Großneffe"), mark!("Großnichte"), mark!("Großneffe/Großnichte")],
+        [mark!("Urgroßneffe"), mark!("Urgroßnichte"), mark!("Urgroßneffe/Urgroßnichte")],
+    ];
+    const COUSINS: [Words; 3] = [
+        [mark!("Cousin 1. Grades"), mark!("Cousine 1. Grades"), mark!("Cousin/Cousine 1. Grades")],
+        [mark!("Cousin 2. Grades"), mark!("Cousine 2. Grades"), mark!("Cousin/Cousine 2. Grades")],
+        [mark!("Cousin 3. Grades"), mark!("Cousine 3. Grades"), mark!("Cousin/Cousine 3. Grades")],
+    ];
+    let near = |words: &[Words], at: usize| words.get(at).map(|w| by_sex(sex, *w).to_string());
+    let far = |words: Words, n: usize, k: usize| i18n::fill(by_sex_key(sex, words), &[("n", n.to_string()), ("k", k.to_string())]);
+    match (up, down) {
+        (0, 0) => t!("dieselbe Person").to_string(),
+        (0, d) => near(&DESCENDANTS, d - 1).unwrap_or_else(|| far([mark!("{n}×Urenkel"), mark!("{n}×Urenkelin"), mark!("{n}×Urenkelkind")], d - 2, 0)),
+        (u, 0) => near(&ANCESTORS, u - 1).unwrap_or_else(|| far([mark!("{n}×Urgroßvater"), mark!("{n}×Urgroßmutter"), mark!("{n}×Urgroßelternteil")], u - 2, 0)),
+        (1, 1) => by_sex(sex, [mark!("Bruder"), mark!("Schwester"), mark!("Geschwister##eine Person")]).to_string(),
+        (u, 1) => near(&UNCLES, u - 2).unwrap_or_else(|| far([mark!("{n}×Urgroßonkel"), mark!("{n}×Urgroßtante"), mark!("{n}×Urgroßonkel/Urgroßtante")], u - 3, 0)),
+        (1, d) => near(&NEPHEWS, d - 2).unwrap_or_else(|| far([mark!("{n}×Urgroßneffe"), mark!("{n}×Urgroßnichte"), mark!("{n}×Urgroßneffe/Urgroßnichte")], d - 3, 0)),
+        (u, d) if u == d => near(&COUSINS, u - 2).unwrap_or_else(|| far([mark!("Cousin {k}. Grades"), mark!("Cousine {k}. Grades"), mark!("Cousin/Cousine {k}. Grades")], 0, u - 1)),
+        // {n} generations older or younger than a cousin of the degree {k}.
+        (u, d) if u > d => match (u - d, d) {
+            (1, 2) => by_sex(sex, [mark!("Onkel 2. Grades"), mark!("Tante 2. Grades"), mark!("Onkel/Tante 2. Grades")]).to_string(),
+            (n, k) => far([mark!("Onkel {k}. Grades, {n} Generationen älter"), mark!("Tante {k}. Grades, {n} Generationen älter"), mark!("Onkel/Tante {k}. Grades, {n} Generationen älter")], n, k),
+        },
+        (u, d) => match (d - u, u) {
+            (1, 2) => by_sex(sex, [mark!("Neffe 2. Grades"), mark!("Nichte 2. Grades"), mark!("Neffe/Nichte 2. Grades")]).to_string(),
+            (n, k) => far([mark!("Neffe {k}. Grades, {n} Generationen jünger"), mark!("Nichte {k}. Grades, {n} Generationen jünger"), mark!("Neffe/Nichte {k}. Grades, {n} Generationen jünger")], n, k),
+        },
+    }
+}
+
+fn by_sex_key(sex: Sex, words: Words) -> &'static str {
+    match sex {
+        Sex::Male => words[0],
+        Sex::Female => words[1],
+        _ => words[2],
+    }
+}
+
+/// German builds the names itself: a blood relation `up` generations up and `down` generations down.
+fn blood_name_german(up: usize, down: usize, sex: Sex) -> String {
+    let word = |male: &str, female: &str, neutral: &str| {
+        match sex {
+            Sex::Male => male,
+            Sex::Female => female,
+            _ => neutral,
+        }
+        .to_string()
+    };
     // "Ur", "Urur", "Ururur" …; a long row of them is counted: "12×Urgroßvater".
     let ur = |n: usize| match n {
         0 => String::new(),
@@ -130,7 +205,7 @@ fn blood_name(up: usize, down: usize, sex: Sex) -> String {
     };
     // Lower case after a prefix: "Urgroßvater".
     let great = |n: usize, male: &str, female: &str, neutral: &str| {
-        let base = by_sex(sex, male, female, neutral);
+        let base = word(male, female, neutral);
         match n {
             0 => base,
             1 => format!("Groß{}", base.to_lowercase()),
@@ -139,21 +214,25 @@ fn blood_name(up: usize, down: usize, sex: Sex) -> String {
     };
     match (up, down) {
         (0, 0) => "dieselbe Person".to_string(),
-        (0, 1) => by_sex(sex, "Sohn", "Tochter", "Kind"),
-        (0, d) => format!("{}{}", ur(d - 2), if d > 2 { by_sex(sex, "enkel", "enkelin", "enkelkind") } else { by_sex(sex, "Enkel", "Enkelin", "Enkelkind") }),
+        (0, 1) => word("Sohn", "Tochter", "Kind"),
+        (0, d) => format!("{}{}", ur(d - 2), if d > 2 { word("enkel", "enkelin", "enkelkind") } else { word("Enkel", "Enkelin", "Enkelkind") }),
         (u, 0) => great(u - 1, "Vater", "Mutter", "Elternteil"),
-        (1, 1) => by_sex(sex, "Bruder", "Schwester", "Geschwister"),
+        (1, 1) => word("Bruder", "Schwester", "Geschwister"),
         (u, 1) => great(u - 2, "Onkel", "Tante", "Onkel/Tante"),
         (1, d) => great(d - 2, "Neffe", "Nichte", "Neffe/Nichte"),
-        (u, d) if u == d => format!("{} {}. Grades", by_sex(sex, "Cousin", "Cousine", "Cousin/Cousine"), u - 1),
+        (u, d) if u == d => format!("{} {}. Grades", word("Cousin", "Cousine", "Cousin/Cousine"), u - 1),
         (u, d) if u > d => format!("{} {}. Grades", great(u - d - 1, "Onkel", "Tante", "Onkel/Tante"), d),
         (u, d) => format!("{} {}. Grades", great(d - u - 1, "Neffe", "Nichte", "Neffe/Nichte"), u),
     }
 }
 
+fn blood_name(up: usize, down: usize, sex: Sex) -> String {
+    if i18n::lang() == Lang::De { blood_name_german(up, down, sex) } else { blood_name_translated(up, down, sex) }
+}
+
 /// What the person at the end of the path is to the person at its start.
 pub fn describe(tree: &Tree, path: &Path) -> String {
-    let Some((_, last)) = path.steps.last() else { return "dieselbe Person".to_string() };
+    let Some((_, last)) = path.steps.last() else { return t!("dieselbe Person").to_string() };
     let sex = tree.person(last).map(|p| p.sex).unwrap_or_default();
     let steps: Vec<Step> = path.steps.iter().map(|(s, _)| *s).collect();
     let ups = steps.iter().take_while(|s| **s == Step::Up).count();
@@ -165,27 +244,27 @@ pub fn describe(tree: &Tree, path: &Path) -> String {
             let parents = |x: &str| (tree.father(x), tree.mother(x));
             let (a, b) = (parents(&path.start), parents(last));
             if !(a.0.is_some() && a.0 == b.0 && a.1.is_some() && a.1 == b.1) && (a.0.is_some() && a.1.is_some() || b.0.is_some() && b.1.is_some()) {
-                name = format!("Halb{}", name.to_lowercase());
+                name = by_sex(sex, [mark!("Halbbruder"), mark!("Halbschwester"), mark!("Halbgeschwister")]).to_string();
             }
         }
         return name;
     }
     match steps.as_slice() {
-        [Step::Partner] => by_sex(sex, "Ehemann", "Ehefrau", "Partner"),
-        [Step::Partner, Step::Up] => by_sex(sex, "Schwiegervater", "Schwiegermutter", "Schwiegerelternteil"),
-        [Step::Down, Step::Partner] => by_sex(sex, "Schwiegersohn", "Schwiegertochter", "Schwiegerkind"),
-        [Step::Up, Step::Partner] => by_sex(sex, "Stiefvater", "Stiefmutter", "Stiefelternteil"),
-        [Step::Partner, Step::Down] => by_sex(sex, "Stiefsohn", "Stieftochter", "Stiefkind"),
-        [Step::Partner, Step::Up, Step::Down] | [Step::Up, Step::Down, Step::Partner] => by_sex(sex, "Schwager", "Schwägerin", "Schwager/Schwägerin"),
+        [Step::Partner] => by_sex(sex, SPOUSE).to_string(),
+        [Step::Partner, Step::Up] => by_sex(sex, [mark!("Schwiegervater"), mark!("Schwiegermutter"), mark!("Schwiegerelternteil")]).to_string(),
+        [Step::Down, Step::Partner] => by_sex(sex, [mark!("Schwiegersohn"), mark!("Schwiegertochter"), mark!("Schwiegerkind")]).to_string(),
+        [Step::Up, Step::Partner] => by_sex(sex, [mark!("Stiefvater"), mark!("Stiefmutter"), mark!("Stiefelternteil")]).to_string(),
+        [Step::Partner, Step::Down] => by_sex(sex, [mark!("Stiefsohn"), mark!("Stieftochter"), mark!("Stiefkind")]).to_string(),
+        [Step::Partner, Step::Up, Step::Down] | [Step::Up, Step::Down, Step::Partner] => by_sex(sex, [mark!("Schwager"), mark!("Schwägerin"), mark!("Schwager/Schwägerin")]).to_string(),
         _ => {
             // No single word: name the way step by step.
             let mut parts = Vec::new();
             for (step, person) in &path.steps {
                 let s = tree.person(person).map(|p| p.sex).unwrap_or_default();
                 parts.push(match step {
-                    Step::Up => by_sex(s, "Vater", "Mutter", "Elternteil"),
-                    Step::Down => by_sex(s, "Sohn", "Tochter", "Kind"),
-                    Step::Partner => by_sex(s, "Ehemann", "Ehefrau", "Partner"),
+                    Step::Up => by_sex(s, PARENT),
+                    Step::Down => by_sex(s, CHILD),
+                    Step::Partner => by_sex(s, SPOUSE),
                 });
             }
             parts.join(" → ")

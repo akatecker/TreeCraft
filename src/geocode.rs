@@ -7,6 +7,7 @@
 //! question is asked twice, no search while typing, and the source named where the results
 //! are shown. What comes back are proposals; nothing is taken over unseen.
 
+use crate::i18n::{t, mark, tf};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,7 +19,7 @@ use crate::model::fold;
 /// The public Nominatim server of the OpenStreetMap Foundation.
 pub const DEFAULT_SERVER: &str = "https://nominatim.openstreetmap.org";
 pub const POLICY_URL: &str = "https://operations.osmfoundation.org/policies/nominatim/";
-pub const ATTRIBUTION: &str = "Daten © OpenStreetMap-Mitwirkende, ODbL 1.0 – osm.org/copyright";
+pub const ATTRIBUTION: &str = mark!("Daten © OpenStreetMap-Mitwirkende, ODbL 1.0 – osm.org/copyright");
 /// The policy allows one request per second at most.
 pub const MIN_INTERVAL: Duration = Duration::from_millis(1100);
 /// How many places are proposed for one name.
@@ -95,18 +96,18 @@ pub fn url(server: &str, query: &str) -> String {
 
 fn kind(value: &str) -> String {
     match value {
-        "city" | "town" => "Stadt",
-        "village" => "Dorf",
-        "hamlet" | "isolated_dwelling" => "Weiler",
-        "municipality" => "Gemeinde",
-        "suburb" | "quarter" | "neighbourhood" | "city_district" | "borough" => "Stadtteil",
-        "county" | "district" => "Bezirk",
-        "state" | "province" | "region" => "Land",
-        "country" => "Staat",
-        "road" | "residential" => "Straße",
-        "house" | "building" => "Gebäude",
-        "peak" => "Berg",
-        "river" | "stream" => "Fluss",
+        "city" | "town" => t!("Stadt"),
+        "village" => t!("Dorf"),
+        "hamlet" | "isolated_dwelling" => t!("Weiler"),
+        "municipality" => t!("Gemeinde"),
+        "suburb" | "quarter" | "neighbourhood" | "city_district" | "borough" => t!("Stadtteil"),
+        "county" | "district" => t!("Bezirk"),
+        "state" | "province" | "region" => t!("Land"),
+        "country" => t!("Staat"),
+        "road" | "residential" => t!("Straße"),
+        "house" | "building" => t!("Gebäude"),
+        "peak" => t!("Berg"),
+        "river" | "stream" => t!("Fluss"),
         other => return other.replace('_', " "),
     }
     .to_string()
@@ -114,8 +115,8 @@ fn kind(value: &str) -> String {
 
 /// Reads the answer of the service (the `jsonv2` format of Nominatim).
 pub fn parse(json: &str) -> Result<Vec<Hit>, String> {
-    let value: serde_json::Value = serde_json::from_str(json).map_err(|_| "Die Antwort des Suchdienstes ist nicht lesbar.".to_string())?;
-    let list = value.as_array().ok_or("Die Antwort des Suchdienstes ist nicht lesbar.")?;
+    let value: serde_json::Value = serde_json::from_str(json).map_err(|_| t!("Die Antwort des Suchdienstes ist nicht lesbar.").to_string())?;
+    let list = value.as_array().ok_or(t!("Die Antwort des Suchdienstes ist nicht lesbar."))?;
     let number = |v: &serde_json::Value| v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()));
     let mut hits = Vec::new();
     for entry in list {
@@ -175,7 +176,7 @@ impl Client {
             }
         }
         self.last = Some(Instant::now());
-        let problem = |e: String| format!("Der Suchdienst ist nicht erreichbar ({e}).");
+        let problem = |e: String| tf!("Der Suchdienst ist nicht erreichbar ({e}).");
         let mut response = self.agent.get(url(&self.server, query)).call().map_err(|e| problem(e.to_string()))?;
         response.body_mut().with_config().limit(1024 * 1024).read_to_string().map_err(|e| problem(e.to_string()))
     }

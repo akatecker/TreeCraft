@@ -4,6 +4,7 @@
 //! (off until the user turns it on) the map pictures come from OpenStreetMap: the request
 //! names the part of the map that is shown, never anything from the tree.
 
+use crate::i18n::{tn, t, tf};
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -160,11 +161,11 @@ impl MapState {
     /// The checkbox for the online map with its explanation.
     pub fn online_switch(&mut self, store: &Store, ui: &mut egui::Ui) {
         let mut online = self.online;
-        ui.checkbox(&mut online, "Online-Karte (OpenStreetMap)").on_hover_text(
-            "Lädt die Kartenbilder von tile.openstreetmap.org und merkt sie sich im Datenordner. Dabei erfährt dieser Dienst, welcher Kartenausschnitt gezeigt wird – aber keine Namen, Daten oder Orte aus dem Stammbaum. Ohne Haken arbeitet TreeCraft ganz ohne Internet.",
+        ui.checkbox(&mut online, t!("Online-Karte (OpenStreetMap)")).on_hover_text(
+            t!("Lädt die Kartenbilder von tile.openstreetmap.org und merkt sie sich im Datenordner. Dabei erfährt dieser Dienst, welcher Kartenausschnitt gezeigt wird – aber keine Namen, Daten oder Orte aus dem Stammbaum. Ohne Haken arbeitet TreeCraft ganz ohne Internet."),
         );
         if self.online && let Some(error) = &self.error {
-            ui.label(RichText::new("Kartenbilder lassen sich nicht laden").color(style::WARNING)).on_hover_text(error);
+            ui.label(RichText::new(t!("Kartenbilder lassen sich nicht laden")).color(style::WARNING)).on_hover_text(error);
         }
         if online != self.online {
             self.set_online(store, online);
@@ -263,7 +264,7 @@ impl MapState {
             if state.tiles.len() > 600 {
                 state.tiles.retain(|k, t| k.0 == z || matches!(t, Tile::Loading));
             }
-            let note = "© OpenStreetMap-Mitwirkende";
+            let note = t!("© OpenStreetMap-Mitwirkende");
             let galley = painter.layout_no_wrap(note.to_string(), FontId::proportional(10.5), Color32::from_gray(40));
             let at = rect.right_bottom() - galley.size() - Vec2::new(6.0, 4.0);
             painter.rect_filled(egui::Rect::from_min_size(at, galley.size()).expand(3.0), 2.0, Color32::from_rgba_unmultiplied(255, 255, 255, 200));
@@ -319,27 +320,27 @@ impl App {
         let missing = places.len() - markers.len();
         let mut fit = false;
         ui.horizontal_wrapped(|ui| {
-            if ui.button("−").on_hover_text("Verkleinern (auch mit dem Mausrad)").clicked() {
+            if ui.button("−").on_hover_text(t!("Verkleinern (auch mit dem Mausrad)")).clicked() {
                 self.map.view.zoom = (self.map.view.zoom - 1.0).max(1.0);
             }
-            if ui.button("+").on_hover_text("Vergrößern (auch mit dem Mausrad)").clicked() {
+            if ui.button("+").on_hover_text(t!("Vergrößern (auch mit dem Mausrad)")).clicked() {
                 self.map.view.zoom = (self.map.view.zoom + 1.0).min(18.0);
             }
-            if ui.button("Alle Orte").on_hover_text("Zeigt den Teil der Karte, in dem alle Orte des Stammbaums liegen").clicked() {
+            if ui.button(t!("Alle Orte")).on_hover_text(t!("Zeigt den Teil der Karte, in dem alle Orte des Stammbaums liegen")).clicked() {
                 fit = true;
             }
             ui.separator();
             self.map.online_switch(&self.store, ui);
-            ui.label(RichText::new(match markers.len() { 1 => "1 Ort auf der Karte".to_string(), n => format!("{n} Orte auf der Karte") }).weak());
-            widgets::help(ui, "Ziehen verschiebt die Karte, Scrollen vergrößert sie. Je größer ein Kreis, desto mehr Ereignisse an diesem Ort; ein Klick zeigt sie. Ohne Online-Karte sind nur das Gradnetz und die Orte zu sehen.");
-            if missing > 0 && ui.link(format!("{missing} ohne Koordinaten")).on_hover_text("Diese Orte fehlen auf der Karte. Der Klick zeigt sie in der Ortsliste, wo du Koordinaten eintragen oder suchen kannst.").clicked() {
+            ui.label(RichText::new(tn!(markers.len(), "1 Ort auf der Karte", "{n} Orte auf der Karte", n = markers.len())).weak());
+            widgets::help(ui, t!("Ziehen verschiebt die Karte, Scrollen vergrößert sie. Je größer ein Kreis, desto mehr Ereignisse an diesem Ort; ein Klick zeigt sie. Ohne Online-Karte sind nur das Gradnetz und die Orte zu sehen."));
+            if missing > 0 && ui.link(tf!("{missing} ohne Koordinaten")).on_hover_text(t!("Diese Orte fehlen auf der Karte. Der Klick zeigt sie in der Ortsliste, wo du Koordinaten eintragen oder suchen kannst.")).clicked() {
                 self.places.only_missing = true;
                 self.places.filter.clear();
                 self.actions.push(Action::Go(View::Places));
             }
         });
         if markers.is_empty() {
-            ui.label("Noch kein Ort hat Koordinaten. Unter „Orte“ kannst du sie eintragen, importieren oder im Internet suchen.");
+            ui.label(t!("Noch kein Ort hat Koordinaten. Unter „Orte“ kannst du sie eintragen, importieren oder im Internet suchen."));
         }
         if (fit || !self.map.view.fitted) && !markers.is_empty() && ui.available_width() > 50.0 {
             let (lon0, lon1) = markers.iter().fold((f64::MAX, f64::MIN), |a, m| (a.0.min(m.lon), a.1.max(m.lon)));
@@ -384,7 +385,7 @@ impl App {
         }
         if let Some(marker) = hovered {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-            response.clone().on_hover_text_at_pointer(format!("{}\n{} Ereignisse", marker.full, marker.count));
+            response.clone().on_hover_text_at_pointer(format!("{}\n{}", marker.full, tn!(marker.count, "1 Ereignis", "{n} Ereignisse", n = marker.count)));
             if response.clicked() {
                 state.selected = Some(marker.full.clone());
                 self.places.selected = Some(marker.full.clone());
@@ -396,11 +397,11 @@ impl App {
             egui::Frame::popup(ui.style()).show(&mut child, |ui| {
                 ui.label(RichText::new(widgets::shorten(&full, 48)).strong()).on_hover_text(&full);
                 ui.horizontal(|ui| {
-                    if ui.link("Ereignisse an diesem Ort").on_hover_text("Zeigt den Ort in der Ortsliste, mit allen Personen, die dort etwas erlebt haben").clicked() {
+                    if ui.link(t!("Ereignisse an diesem Ort")).on_hover_text(t!("Zeigt den Ort in der Ortsliste, mit allen Personen, die dort etwas erlebt haben")).clicked() {
                         self.places.selected = Some(full.clone());
                         self.actions.push(Action::Go(View::Places));
                     }
-                    if ui.small_button("×").on_hover_text("Schließen").clicked() {
+                    if ui.small_button("×").on_hover_text(t!("Schließen")).clicked() {
                         state.selected = None;
                     }
                 });

@@ -7,6 +7,7 @@
 //! edge. (This is how the sheets for the 914 mm roll were made from the A0 sheets of the
 //! webtrees module before.)
 
+use crate::i18n::t;
 /// What the plotter leaves blank at each edge of the page.
 pub const PRINTER_MARGIN_MM: f64 = 5.0;
 /// Room between that margin and the ornamental frame of a drawing.
@@ -38,7 +39,7 @@ pub fn roll_sheet(roll_width: f64, base: (f64, f64), frame: f64, gap: f64) -> Ro
 /// by `scale` into the middle of a page of `width` × `height` mm; the page is filled with
 /// `background` (a colour as in SVG) up to its edge.
 pub fn enlarge(svg: &str, width: f64, height: f64, scale: f64, background: &str) -> Result<String, String> {
-    let problem = || "Die Zeichnung ließ sich nicht auf das Rollenformat bringen.".to_string();
+    let problem = || t!("Die Zeichnung ließ sich nicht auf das Rollenformat bringen.").to_string();
     let start = svg.find("<svg").ok_or_else(problem)?;
     let open_end = start + svg[start..].find('>').ok_or_else(problem)?;
     let close = svg.rfind("</svg>").ok_or_else(problem)?;

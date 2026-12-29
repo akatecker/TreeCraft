@@ -1,5 +1,6 @@
 //! Small pieces used by several views.
 
+use crate::i18n::{mark, t, tr};
 use egui::{Color32, RichText, Sense, Stroke};
 
 use super::{Action, View, style};
@@ -17,12 +18,12 @@ pub fn show_date(value: &str) -> String {
     GedDate::parse(value).display()
 }
 
-const NO_DATE: &str = "Wird nicht als Datum erkannt und bleibt so stehen, wie es getippt ist.";
+const NO_DATE: &str = mark!("Wird nicht als Datum erkannt und bleibt so stehen, wie es getippt ist.");
 
 /// A small round question mark for what has no control of its own to explain it on hover.
 pub fn help(ui: &mut egui::Ui, text: &str) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(15.0, 15.0), Sense::hover());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, "Hilfe"));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, t!("Hilfe")));
     let color = if response.hovered() { ui.visuals().hyperlink_color } else { ui.visuals().weak_text_color() };
     ui.painter().circle_stroke(rect.center(), 6.5, Stroke::new(1.0, color));
     ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional(10.0), color);
@@ -42,22 +43,23 @@ pub fn date_forms(typed: &str) -> Vec<(String, &'static str)> {
     let base = if known { crate::date::for_input(&first) } else { "1850".to_string() };
     let year = GedDate::parse(&first).year().filter(|y| known && *y > 0).unwrap_or(1850);
     let later = year + 10;
+    let typed = |keyword: &str| crate::date::typed(keyword, &base, "");
     let mut forms = Vec::new();
     if !known {
-        forms.push(("12.3.1850".to_string(), "genau dieser Tag"));
-        forms.push(("3.1850".to_string(), "nur der Monat bekannt"));
-        forms.push(("1850".to_string(), "nur das Jahr bekannt"));
+        forms.push((crate::date::for_input("12 MAR 1850"), t!("genau dieser Tag")));
+        forms.push((crate::date::for_input("MAR 1850"), t!("nur der Monat bekannt")));
+        forms.push(("1850".to_string(), t!("nur das Jahr bekannt")));
     }
     forms.extend([
-        (format!("um {base}"), "ungefähr"),
-        (format!("geschätzt {base}"), "grob geschätzt"),
-        (format!("berechnet {base}"), "ausgerechnet, etwa aus dem Alter"),
-        (format!("vor {base}"), "irgendwann davor"),
-        (format!("nach {base}"), "irgendwann danach"),
-        (format!("{base} - {later}"), "ein Zeitpunkt, irgendwann dazwischen"),
-        (format!("von {base} bis {later}"), "ein Zeitraum, etwa ein Beruf"),
-        (format!("ab {base}"), "Beginn bekannt, Ende offen"),
-        (format!("bis {base}"), "Ende bekannt, Beginn offen"),
+        (typed("ABT"), t!("ungefähr")),
+        (typed("EST"), t!("grob geschätzt")),
+        (typed("CAL"), t!("ausgerechnet, etwa aus dem Alter")),
+        (typed("BEF"), t!("irgendwann davor")),
+        (typed("AFT"), t!("irgendwann danach")),
+        (format!("{base} - {later}"), t!("ein Zeitpunkt, irgendwann dazwischen")),
+        (crate::date::typed("FROM TO", &base, &later.to_string()), t!("ein Zeitraum, etwa ein Beruf")),
+        (typed("FROM"), t!("Beginn bekannt, Ende offen")),
+        (typed("TO"), t!("Ende bekannt, Beginn offen")),
     ]);
     forms
 }
@@ -107,11 +109,11 @@ fn date_help(ui: &egui::Ui, field: &egui::Response, value: &mut String) -> bool 
             ui.spacing_mut().interact_size.y = 18.0;
             let read = GedDate::parse(&crate::date::normalise_input(value));
             let (text, color) = if value.trim().is_empty() {
-                ("Datum: so kannst du schreiben".to_string(), ui.visuals().weak_text_color())
+                (t!("Datum: so kannst du schreiben").to_string(), ui.visuals().weak_text_color())
             } else if read.is_valid() {
                 (format!("= {}", read.display()), ui.visuals().text_color())
             } else {
-                (NO_DATE.to_string(), style::WARNING)
+                (tr(NO_DATE).to_string(), style::WARNING)
             };
             ui.label(RichText::new(text).small().color(color));
             ui.add_space(3.0);
@@ -145,14 +147,14 @@ fn date_hover(response: egui::Response, value: &str) -> egui::Response {
     } else if date.is_valid() {
         response.on_hover_text(date.display())
     } else {
-        response.on_hover_text(NO_DATE)
+        response.on_hover_text(tr(NO_DATE))
     }
 }
 
 /// A field for a date. What is typed is turned into a GEDCOM date when the field is left.
 pub fn date_field(ui: &mut egui::Ui, value: &mut String, width: f32) -> egui::Response {
     let valid = GedDate::parse(&crate::date::normalise_input(value)).is_valid();
-    let mut field = egui::TextEdit::singleline(value).hint_text("Datum").desired_width(width);
+    let mut field = egui::TextEdit::singleline(value).hint_text(t!("Datum")).desired_width(width);
     if !valid {
         field = field.text_color(style::WARNING);
     }
@@ -172,7 +174,7 @@ pub fn date_field(ui: &mut egui::Ui, value: &mut String, width: f32) -> egui::Re
 /// as typed and is marked. Returns the field and whether a line of the help was taken.
 pub fn typed_date_field(ui: &mut egui::Ui, id: egui::Id, name: &str, value: &mut String, width: f32) -> (egui::Response, bool) {
     let valid = GedDate::parse(&crate::date::normalise_input(value)).is_valid();
-    let mut field = egui::TextEdit::singleline(value).id(id).hint_text("Datum").desired_width(width);
+    let mut field = egui::TextEdit::singleline(value).id(id).hint_text(t!("Datum")).desired_width(width);
     if !valid {
         field = field.text_color(style::WARNING);
     }
@@ -215,11 +217,11 @@ pub fn place_matches(typed: &str, names: &[String]) -> Vec<String> {
 pub fn place_field(ui: &mut egui::Ui, id: egui::Id, name: &str, value: &mut String, names: &[String], width: f32) -> (egui::Response, bool) {
     let (field, taken) = place_input(ui, id, name, value, names, width);
     // A long place does not fit into the field: show it. An empty field tells how to write one.
-    let hover = if value.trim().is_empty() { PLACE_HINT } else { value.as_str() };
+    let hover = if value.trim().is_empty() { tr(PLACE_HINT) } else { value.as_str() };
     (field.on_hover_text(hover), taken)
 }
 
-const PLACE_HINT: &str = "Vom Ort zum Land, mit Beistrichen: „Linz, Oberösterreich, Österreich“. Orte, die es im Stammbaum schon gibt, werden beim Tippen vorgeschlagen.";
+const PLACE_HINT: &str = mark!("Vom Ort zum Land, mit Beistrichen: „Linz, Oberösterreich, Österreich“. Orte, die es im Stammbaum schon gibt, werden beim Tippen vorgeschlagen.");
 
 fn place_input(ui: &mut egui::Ui, id: egui::Id, name: &str, value: &mut String, names: &[String], width: f32) -> (egui::Response, bool) {
     use egui::{Key, Modifiers};
@@ -247,7 +249,7 @@ fn place_input(ui: &mut egui::Ui, id: egui::Id, name: &str, value: &mut String, 
             }
         }
     }
-    let response = ui.add(egui::TextEdit::singleline(value).id(id).hint_text("Ort").desired_width(width));
+    let response = ui.add(egui::TextEdit::singleline(value).id(id).hint_text(t!("Ort")).desired_width(width));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
     if response.changed() {
         typed = true;
@@ -309,7 +311,7 @@ pub fn record_link(ui: &mut egui::Ui, tree: &Tree, xref: &str, actions: &mut Vec
 pub fn short_link(ui: &mut egui::Ui, tree: &Tree, xref: &str, max: usize, actions: &mut Vec<Action>) -> egui::Response {
     let full = tree.title(xref);
     let title = shorten(&full, max);
-    let kind = format!("{} {xref}", tree.get(xref).map(|r| r.rtype.label()).unwrap_or("Fehlender Datensatz"));
+    let kind = format!("{} {xref}", tree.get(xref).map(|r| r.rtype.label()).unwrap_or(t!("Fehlender Datensatz")));
     // What was cut off is shown under the mouse.
     let hover = if title == full { kind } else { format!("{full}\n{kind}") };
     let response = ui.link(title).on_hover_text(hover);

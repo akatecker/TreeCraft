@@ -7,6 +7,7 @@
 //! `level [@xref@] tag [value]` keeps its original text until it is edited. Standard tags in
 //! lower case are understood (`Node::tag` is upper case) and stay as they are in the file.
 
+use crate::i18n::{t, tf};
 use std::borrow::Cow;
 
 /// Longest line (in characters, without the line end) written when text is wrapped.
@@ -545,18 +546,18 @@ pub fn parse_edited_record(text: &str, eol: Eol) -> Result<Node, String> {
         normal.push_str(eol.as_str());
     }
     if normal.is_empty() {
-        return Err("Der Datensatz ist leer.".into());
+        return Err(t!("Der Datensatz ist leer.").into());
     }
     let mut previous: Option<u32> = None;
     for (n, (line, _)) in lines(&normal).enumerate() {
-        let Some(p) = parse_line(line) else { return Err(format!("Zeile {}: keine gültige GEDCOM-Zeile („{line}“).", n + 1)) };
+        let Some(p) = parse_line(line) else { return Err(tf!("Zeile {}: keine gültige GEDCOM-Zeile („{line}“).", n + 1)) };
         if p.tag.contains('@') {
-            return Err(format!("Zeile {}: Die Kennung ist nicht richtig geschrieben („{line}“).", n + 1));
+            return Err(tf!("Zeile {}: Die Kennung ist nicht richtig geschrieben („{line}“).", n + 1));
         }
         match previous {
-            None if p.level != 0 => return Err("Die erste Zeile muss mit Ebene 0 beginnen.".into()),
-            Some(_) if p.level == 0 => return Err(format!("Zeile {}: Ebene 0 ist nur in der ersten Zeile erlaubt.", n + 1)),
-            Some(prev) if p.level > prev + 1 => return Err(format!("Zeile {}: Ebene {} folgt auf Ebene {prev}.", n + 1, p.level)),
+            None if p.level != 0 => return Err(t!("Die erste Zeile muss mit Ebene 0 beginnen.").into()),
+            Some(_) if p.level == 0 => return Err(tf!("Zeile {}: Ebene 0 ist nur in der ersten Zeile erlaubt.", n + 1)),
+            Some(prev) if p.level > prev + 1 => return Err(tf!("Zeile {}: Ebene {} folgt auf Ebene {prev}.", n + 1, p.level)),
             _ => {}
         }
         previous = Some(p.level);

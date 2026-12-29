@@ -5,6 +5,7 @@
 //! from the table of locations, which – as in webtrees – is kept outside the GEDCOM data and
 //! can be exchanged with webtrees as CSV.
 
+use crate::i18n::t;
 use std::collections::{BTreeMap, HashMap};
 
 use crate::gedcom::{Eol, Node, parse_record, write_record};
@@ -272,18 +273,18 @@ fn csv_fields(line: &str, separator: char) -> Vec<String> {
 pub fn parse_csv(text: &str) -> Result<Vec<(Vec<String>, f64, f64)>, String> {
     let text = text.trim_start_matches('\u{FEFF}');
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
-    let first = lines.next().ok_or("Die Datei ist leer.")?;
+    let first = lines.next().ok_or(t!("Die Datei ist leer."))?;
     let separator = [';', '\t', ','].into_iter().max_by_key(|s| csv_fields(first, *s).len()).unwrap_or(';');
     let header: Vec<String> = csv_fields(first, separator).iter().map(|h| fold(h.trim())).collect();
     let column = |names: &[&str]| header.iter().position(|h| names.contains(&h.as_str()));
     let (Some(lon_col), Some(lat_col)) = (column(&["longitude", "lon", "lng", "long", "lange", "laenge"]), column(&["latitude", "lat", "breite"])) else {
-        return Err("Die Kopfzeile muss Spalten für Breite und Länge enthalten: „Latitude“ und „Longitude“ (CSV-Export von webtrees) oder „Breite“ und „Länge“.".into());
+        return Err(t!("Die Kopfzeile muss Spalten für Breite und Länge enthalten: „Latitude“ und „Longitude“ (CSV-Export von webtrees) oder „Breite“ und „Länge“.").into());
     };
     // webtrees: one column per level. Otherwise: one column with the whole place.
     let levels: Vec<usize> = header.iter().enumerate().filter(|(_, h)| h.starts_with("place") && h[5..].chars().all(|c| c.is_ascii_digit()) && h.len() > 5).map(|(i, _)| i).collect();
     let whole = column(&["ort", "place", "ortsname", "name", "plac"]);
     if levels.is_empty() && whole.is_none() {
-        return Err("Die Spalte mit dem Ort fehlt: „Place0“, „Place1“ … (webtrees) oder „Ort“.".into());
+        return Err(t!("Die Spalte mit dem Ort fehlt: „Place0“, „Place1“ … (webtrees) oder „Ort“.").into());
     }
     let mut out = Vec::new();
     for line in lines {

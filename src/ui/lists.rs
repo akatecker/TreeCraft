@@ -1,5 +1,6 @@
 //! Lists of records (sortable, filterable) and the search across the tree.
 
+use crate::i18n::{mark, t, tf, tn, tr};
 use egui::{Align, Layout, RichText, Sense};
 use egui_extras::{Column, TableBuilder};
 
@@ -23,36 +24,36 @@ pub struct Row {
 /// (title, initial width); the last column takes the rest.
 fn columns(rtype: RecordType) -> &'static [(&'static str, f32)] {
     match rtype {
-        RecordType::Individual => &[("Name", 250.0), ("G.", 28.0), ("Geburt", 120.0), ("Geburtsort", 190.0), ("Tod", 120.0), ("Sterbeort", 190.0), ("Kinder", 56.0), ("Kennung", 70.0)],
-        RecordType::Family => &[("Partner", 230.0), ("Partnerin", 230.0), ("Heirat", 120.0), ("Ort", 220.0), ("Kinder", 56.0), ("Kennung", 70.0)],
-        RecordType::Source => &[("Titel", 420.0), ("Autor", 220.0), ("Verwendet", 80.0), ("Kennung", 70.0)],
-        RecordType::Repository => &[("Name", 380.0), ("Adresse", 300.0), ("Verwendet", 80.0), ("Kennung", 70.0)],
-        RecordType::Note => &[("Text", 640.0), ("Verwendet", 80.0), ("Kennung", 70.0)],
-        RecordType::Media => &[("Titel", 320.0), ("Datei", 320.0), ("Art", 70.0), ("Verwendet", 80.0), ("Kennung", 70.0)],
-        _ => &[("Bezeichnung", 500.0), ("Verwendet", 80.0), ("Kennung", 70.0)],
+        RecordType::Individual => &[(mark!("Name"), 250.0), (mark!("G."), 28.0), (mark!("Geburt"), 120.0), (mark!("Geburtsort"), 190.0), (mark!("Tod"), 120.0), (mark!("Sterbeort"), 190.0), (mark!("Kinder"), 56.0), (mark!("Kennung"), 70.0)],
+        RecordType::Family => &[(mark!("Partner"), 230.0), (mark!("Partnerin"), 230.0), (mark!("Heirat"), 120.0), (mark!("Ort"), 220.0), (mark!("Kinder"), 56.0), (mark!("Kennung"), 70.0)],
+        RecordType::Source => &[(mark!("Titel"), 420.0), (mark!("Autor"), 220.0), (mark!("Verwendet"), 80.0), (mark!("Kennung"), 70.0)],
+        RecordType::Repository => &[(mark!("Name"), 380.0), (mark!("Adresse"), 300.0), (mark!("Verwendet"), 80.0), (mark!("Kennung"), 70.0)],
+        RecordType::Note => &[(mark!("Text"), 640.0), (mark!("Verwendet"), 80.0), (mark!("Kennung"), 70.0)],
+        RecordType::Media => &[(mark!("Titel"), 320.0), (mark!("Datei"), 320.0), (mark!("Art"), 70.0), (mark!("Verwendet"), 80.0), (mark!("Kennung"), 70.0)],
+        _ => &[(mark!("Bezeichnung"), 500.0), (mark!("Verwendet"), 80.0), (mark!("Kennung"), 70.0)],
     }
 }
 
 /// What a column shows, where its title does not say it.
 fn column_help(title: &str) -> &'static str {
     match title {
-        "G." => "Geschlecht: m männlich, w weiblich, d divers, leer unbekannt.\n",
-        "Verwendet" => "Wie viele Datensätze darauf verweisen.\n",
-        "Kennung" => "Die Nummer des Datensatzes in der GEDCOM-Datei.\n",
-        "Kinder" => "Zahl der eingetragenen Kinder.\n",
+        "G." => t!("Geschlecht: m männlich, w weiblich, d divers, leer unbekannt.\n"),
+        "Verwendet" => t!("Wie viele Datensätze darauf verweisen.\n"),
+        "Kennung" => t!("Die Nummer des Datensatzes in der GEDCOM-Datei.\n"),
+        "Kinder" => t!("Zahl der eingetragenen Kinder.\n"),
         _ => "",
     }
 }
 
 fn add_help(rtype: RecordType) -> &'static str {
     match rtype {
-        RecordType::Individual => "Legt eine Person ohne Verbindung zu anderen an",
-        RecordType::Family => "Legt eine leere Familie an. Danach fügst du Partner und Kinder hinzu.",
-        RecordType::Source => "Legt eine Quelle an, etwa ein Kirchenbuch oder eine Urkunde",
-        RecordType::Repository => "Legt einen Ort an, an dem Quellen liegen: Pfarre, Archiv, Bibliothek",
-        RecordType::Note => "Legt eine Notiz an, die mehrere Datensätze verwenden können",
-        RecordType::Media => "Legt einen Verweis auf ein Foto oder Dokument an",
-        _ => "Legt einen Datensatz dieser Art an",
+        RecordType::Individual => t!("Legt eine Person ohne Verbindung zu anderen an"),
+        RecordType::Family => t!("Legt eine leere Familie an. Danach fügst du Partner und Kinder hinzu."),
+        RecordType::Source => t!("Legt eine Quelle an, etwa ein Kirchenbuch oder eine Urkunde"),
+        RecordType::Repository => t!("Legt einen Ort an, an dem Quellen liegen: Pfarre, Archiv, Bibliothek"),
+        RecordType::Note => t!("Legt eine Notiz an, die mehrere Datensätze verwenden können"),
+        RecordType::Media => t!("Legt einen Verweis auf ein Foto oder Dokument an"),
+        _ => t!("Legt einen Datensatz dieser Art an"),
     }
 }
 
@@ -109,9 +110,9 @@ fn build_rows(tree: &Tree, rtype: RecordType) -> Vec<Row> {
                 };
                 cells.push((shown, Key::Text(p.sort_key.clone())));
                 let sex = match p.sex {
-                    crate::model::Sex::Male => "m",
-                    crate::model::Sex::Female => "w",
-                    crate::model::Sex::Other => "d",
+                    crate::model::Sex::Male => t!("m##männlich"),
+                    crate::model::Sex::Female => t!("w##weiblich"),
+                    crate::model::Sex::Other => t!("d##divers"),
                     crate::model::Sex::Unknown => "",
                 };
                 cells.push((sex.to_string(), Key::Text(sex.to_string())));
@@ -193,13 +194,13 @@ impl App {
         let state = self.lists.entry(rtype).or_default();
         let rows = self.cache.lists.entry(rtype).or_insert_with(|| build_rows(tree, rtype));
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut state.filter).hint_text("Liste filtern").desired_width(240.0)).on_hover_text("Zeigt nur Zeilen, in denen alle getippten Wörter vorkommen, gleich in welcher Spalte");
-            if !state.filter.is_empty() && ui.small_button("×").on_hover_text("Filter löschen").clicked() {
+            ui.add(egui::TextEdit::singleline(&mut state.filter).hint_text(t!("Liste filtern")).desired_width(240.0)).on_hover_text(t!("Zeigt nur Zeilen, in denen alle getippten Wörter vorkommen, gleich in welcher Spalte"));
+            if !state.filter.is_empty() && ui.small_button("×").on_hover_text(t!("Filter löschen")).clicked() {
                 state.filter.clear();
             }
             refresh_order(&mut self.cache.order, rtype, rows, state, cols.len());
             let shown = self.cache.order[&rtype].3.len();
-            ui.label(RichText::new(if shown == rows.len() { format!("{} Einträge", rows.len()) } else { format!("{shown} von {}", rows.len()) }).weak());
+            ui.label(RichText::new(if shown == rows.len() { tn!(rows.len(), "1 Eintrag", "{n} Einträge", n = rows.len()) } else { tf!("{shown} von {}", rows.len()) }).weak());
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui.button(format!("+ {}", rtype.label())).on_hover_text(add_help(rtype)).clicked() {
                     self.actions.push(Action::NewRecord(rtype));
@@ -208,13 +209,13 @@ impl App {
         });
         ui.add_space(4.0);
         if rows.is_empty() {
-            ui.weak(format!("Noch keine Einträge. Mit „+ {}“ legst du den ersten an.", rtype.label()));
+            ui.weak(tf!("Noch keine Einträge. Mit „+ {}“ legst du den ersten an.", rtype.label()));
             return;
         }
         if self.cache.order[&rtype].3.is_empty() {
             ui.horizontal(|ui| {
-                ui.weak(format!("Keiner der {} Einträge passt zum Filter „{}“.", rows.len(), widgets::shorten(&state.filter, 40)));
-                if ui.button("Filter löschen").clicked() {
+                ui.weak(tf!("Keiner der {} Einträge passt zum Filter „{}“.", rows.len(), widgets::shorten(&state.filter, 40)));
+                if ui.button(t!("Filter löschen")).clicked() {
                     state.filter.clear();
                 }
             });
@@ -245,7 +246,7 @@ impl App {
                 for (i, (title, _)) in cols.iter().enumerate() {
                     header.col(|ui| {
                         let arrow = if state.sort == i { if state.descending { " ▼" } else { " ▲" } } else { "" };
-                        if ui.add(egui::Button::new(RichText::new(format!("{title}{arrow}")).strong()).frame(false)).on_hover_text(format!("{}Klicken sortiert danach, noch ein Klick kehrt die Reihenfolge um.", column_help(title))).clicked() {
+                        if ui.add(egui::Button::new(RichText::new(format!("{}{arrow}", tr(title))).strong()).frame(false)).on_hover_text(tf!("{}Klicken sortiert danach, noch ein Klick kehrt die Reihenfolge um.", column_help(title))).clicked() {
                             if state.sort == i {
                                 state.descending = !state.descending;
                             } else {
@@ -275,7 +276,7 @@ impl App {
         let Some(tree) = &self.tree else { return };
         let query = self.search.trim().to_string();
         if query.is_empty() {
-            ui.weak("Tippe oben einen Suchbegriff: einen Namen, einen Ort, ein Wort aus einer Notiz oder eine Kennung wie I12.");
+            ui.weak(t!("Tippe oben einen Suchbegriff: einen Namen, einen Ort, ein Wort aus einer Notiz oder eine Kennung wie I12."));
             return;
         }
         if self.cache.search.as_ref().is_none_or(|s| s.0 != query) {
@@ -283,9 +284,9 @@ impl App {
         }
         let results = &self.cache.search.as_ref().unwrap().1;
         let total: usize = results.iter().map(|r| r.1.len()).sum();
-        ui.label(RichText::new(format!("{total} Treffer für „{query}“")).weak());
+        ui.label(RichText::new(tn!(total, "{total} Treffer für „{query}“", "{total} Treffer für „{query}“")).weak());
         if total == 0 {
-            ui.weak("Alle Wörter müssen vorkommen. Versuche es mit weniger Wörtern oder nur dem Anfang eines Namens.");
+            ui.weak(t!("Alle Wörter müssen vorkommen. Versuche es mit weniger Wörtern oder nur dem Anfang eines Namens."));
         }
         let actions = &mut self.actions;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -305,7 +306,7 @@ impl App {
                     }
                 }
                 if hits.len() > MAX_HITS {
-                    ui.weak(format!("… und {} weitere. Bitte genauer suchen.", hits.len() - MAX_HITS));
+                    ui.weak(tf!("… und {} weitere. Bitte genauer suchen.", hits.len() - MAX_HITS));
                 }
             }
         });

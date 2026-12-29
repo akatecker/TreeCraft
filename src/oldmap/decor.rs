@@ -2,6 +2,7 @@
 //! frame with its band of degrees, the footer and the stains of old paper. Ported from
 //! `MapRenderer.php` (see `render.rs`).
 
+use crate::i18n::t;
 use std::f64::consts::PI;
 
 use super::canvas::Pt;
@@ -286,7 +287,7 @@ impl Renderer {
                     self.c.circle(x0 + 6.5 * su, sy, 1.5 * su, Some((0.16 * su, INK)), Some((line_color(*line), 1.0)));
                 }
                 Row::Town(_) => {
-                    self.town_icon(x0 + 6.5 * su, sy + 1.2 * su, 3.4 * su, 2, "Stadt");
+                    self.town_icon(x0 + 6.5 * su, sy + 1.2 * su, 3.4 * su, 2, t!("Stadt"));
                     self.c.circle(x0 + 6.5 * su, sy + 1.2 * su, 0.42 * su, Some((0.16 * su, INK)), Some((paper, 1.0)));
                 }
                 _ => {}

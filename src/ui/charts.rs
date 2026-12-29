@@ -1,5 +1,6 @@
 //! Charts on screen: the drawing from `chart` on a sheet that can be moved and zoomed.
 
+use crate::i18n::{tr, t, mark, tf};
 use egui::{Color32, FontId, Pos2, RichText, Sense, Stroke, Vec2};
 
 use super::{Action, App, ChartKind, PickTarget, View, style, widgets};
@@ -40,7 +41,7 @@ impl Default for ChartState {
     }
 }
 
-pub(super) const CHART_HINT: &str = "Klick: Angaben der Person rechts zeigen\nDoppelklick: Diagramm von dieser Person aus zeigen\nPfeile: dorthin geht der Stammbaum weiter\nZiehen: verschieben\n⌘ + Scrollen oder zwei Finger: vergrößern";
+pub(super) const CHART_HINT: &str = mark!("Klick: Angaben der Person rechts zeigen\nDoppelklick: Diagramm von dieser Person aus zeigen\nPfeile: dorthin geht der Stammbaum weiter\nZiehen: verschieben\n⌘ + Scrollen oder zwei Finger: vergrößern");
 
 fn c32(c: chart::Rgb) -> Color32 {
     Color32::from_rgb(c.0, c.1, c.2)
@@ -68,27 +69,27 @@ fn hit(scene: &Scene, x: f32, y: f32) -> Option<&str> {
 }
 
 pub(super) fn zoom_buttons(state: &mut ChartState, ui: &mut egui::Ui) {
-    if ui.button("−").on_hover_text("Verkleinern").clicked() {
+    if ui.button("−").on_hover_text(t!("Verkleinern")).clicked() {
         state.zoom = (state.zoom / 1.25).max(0.02);
     }
     ui.label(RichText::new(format!("{:.0} %", state.zoom * 100.0)).weak());
-    if ui.button("+").on_hover_text("Vergrößern").clicked() {
+    if ui.button("+").on_hover_text(t!("Vergrößern")).clicked() {
         state.zoom = (state.zoom * 1.25).min(6.0);
     }
-    if ui.button("Einpassen").on_hover_text("Das ganze Diagramm zeigen").clicked() {
+    if ui.button(t!("Einpassen")).on_hover_text(t!("Das ganze Diagramm zeigen")).clicked() {
         state.fit = true;
     }
 }
 
 pub(super) fn export_buttons(state: &mut ChartState, actions: &mut Vec<Action>, ui: &mut egui::Ui) {
     ui.separator();
-    let name = |i: usize| if i == 0 { "Originalgröße".to_string() } else { chart::PAPER[i - 1].0.to_string() };
+    let name = |i: usize| if i == 0 { t!("Originalgröße").to_string() } else { chart::PAPER[i - 1].0.to_string() };
     egui::ComboBox::from_id_salt("paper").selected_text(name(state.paper)).width(110.0).show_ui(ui, |ui| {
         for i in 0..=chart::PAPER.len() {
             ui.selectable_value(&mut state.paper, i, name(i));
         }
-    }).response.on_hover_text("Seitengröße des PDF. Bei einem Papierformat wird das Diagramm auf eine Seite eingepasst.").widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Seitengröße"));
-    for (label, format, hint) in [("PDF …", Format::Pdf, "Als PDF sichern, zum Drucken und Weitergeben"), ("PNG …", Format::Png, "Als Bild sichern"), ("SVG …", Format::Svg, "Als Zeichnung sichern, die sich in einem Grafikprogramm bearbeiten lässt")] {
+    }).response.on_hover_text(t!("Seitengröße des PDF. Bei einem Papierformat wird das Diagramm auf eine Seite eingepasst.")).widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, t!("Seitengröße")));
+    for (label, format, hint) in [(t!("PDF …"), Format::Pdf, t!("Als PDF sichern, zum Drucken und Weitergeben")), (t!("PNG …"), Format::Png, t!("Als Bild sichern")), (t!("SVG …"), Format::Svg, t!("Als Zeichnung sichern, die sich in einem Grafikprogramm bearbeiten lässt"))] {
         if ui.button(label).on_hover_text(hint).clicked() {
             actions.push(Action::ExportChart(format));
         }
@@ -328,8 +329,8 @@ impl App {
         let family = tree.parent_families(root).into_iter().next();
         let siblings: Vec<String> = family.as_ref().and_then(|f| tree.family(&f.0)).map(|f| f.children.iter().filter(|c| *c != root).cloned().collect()).unwrap_or_default();
         let partners: Vec<String> = tree.partner_families(root).into_iter().filter_map(|f| f.1).collect();
-        let first = if kind == ChartKind::Descendants { ("Eltern", family.into_iter().flat_map(|f| [f.1, f.2]).flatten().collect()) } else { ("Kinder", tree.children(root)) };
-        let groups: Vec<(&'static str, Vec<String>)> = [first, ("Partner", partners), ("Geschwister", siblings)].into_iter().map(|(name, list): (&str, Vec<String>)| (name, list.into_iter().filter(|x| tree.person(x).is_some()).collect())).filter(|g: &(&str, Vec<String>)| !g.1.is_empty()).collect();
+        let first = if kind == ChartKind::Descendants { (t!("Eltern"), family.into_iter().flat_map(|f| [f.1, f.2]).flatten().collect()) } else { (t!("Kinder"), tree.children(root)) };
+        let groups: Vec<(&'static str, Vec<String>)> = [first, (t!("Partner"), partners), (t!("Geschwister"), siblings)].into_iter().map(|(name, list): (&str, Vec<String>)| (name, list.into_iter().filter(|x| tree.person(x).is_some()).collect())).filter(|g: &(&str, Vec<String>)| !g.1.is_empty()).collect();
         if !groups.is_empty() {
             let at = match kind {
                 ChartKind::Ancestors | ChartKind::Descendants => boxes.iter().filter(|b| b.0 == root).min_by(|a, b| a.1.total_cmp(&b.1)).map(|b| (b.1, b.2 + b.4 / 2.0, Vec2::new(-1.0, 0.0))),
@@ -406,11 +407,11 @@ impl App {
             let (name, hover) = if arrow.root {
                 let names: Vec<&str> = arrow.groups.iter().map(|g| g.0).collect();
                 let title = names.join(", ");
-                (format!("Weiter zu: {title}"), format!("{title} von {} – das Diagramm von dort aus zeigen", tree.person_name(root)))
+                (tf!("Weiter zu: {title}"), tf!("{title} von {} – das Diagramm von dort aus zeigen", tree.person_name(root)))
             } else {
                 let person = tree.person_name(&arrow.groups[0].1[0]);
-                let more = if kind == ChartKind::Descendants { "Nachkommen" } else { "Vorfahren" };
-                (format!("Weitere {more}: {person}"), format!("{person} hat weitere {more}. Klick: das Diagramm von hier aus zeigen"))
+                let more = if kind == ChartKind::Descendants { t!("Nachkommen") } else { t!("Vorfahren") };
+                (tf!("Weitere {more}: {person}"), tf!("{person} hat weitere {more}. Klick: das Diagramm von hier aus zeigen"))
             };
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.as_str()));
             let (fill, ink) = if response.hovered() { (Color32::from_rgb(64, 120, 192), Color32::WHITE) } else { (Color32::from_gray(232), Color32::from_gray(70)) };
@@ -449,7 +450,7 @@ impl App {
     pub(super) fn chart_view(&mut self, ui: &mut egui::Ui, kind: ChartKind, xref: &str) {
         let Some(tree) = &self.tree else { return };
         if tree.person(xref).is_none() {
-            ui.label("Diese Person gibt es nicht mehr.");
+            ui.label(t!("Diese Person gibt es nicht mehr."));
             return;
         }
         self.with_details(ui, |app, ui| match kind {
@@ -464,13 +465,13 @@ impl App {
         let Some(tree) = &self.tree else { return };
         ui.horizontal_wrapped(|ui| {
             widgets::person_line(ui, tree, xref, &mut self.actions);
-            if ui.button("Person wählen …").on_hover_text("Das Diagramm von jemand anderem aus zeigen").clicked() {
+            if ui.button(t!("Person wählen …")).on_hover_text(t!("Das Diagramm von jemand anderem aus zeigen")).clicked() {
                 self.actions.push(Action::Pick { rtype: RecordType::Individual, target: PickTarget::ChartRoot });
             }
             ui.separator();
             if kind == ChartKind::Fan {
-                ui.selectable_value(&mut self.chart.time, false, "Fächer").on_hover_text("Jede Generation ist ein Ring gleicher Breite.");
-                ui.selectable_value(&mut self.chart.time, true, "Zeitfächer").on_hover_text("Die Zeit ist der Radius: Der äußere Rand jeder Person liegt beim Jahr ihrer Geburt – je früher, desto weiter außen. Gestrichelt, wo das Datum nur ungefähr bekannt oder geschätzt ist.");
+                ui.selectable_value(&mut self.chart.time, false, t!("Fächer")).on_hover_text(t!("Jede Generation ist ein Ring gleicher Breite."));
+                ui.selectable_value(&mut self.chart.time, true, t!("Zeitfächer")).on_hover_text(t!("Die Zeit ist der Radius: Der äußere Rand jeder Person liegt beim Jahr ihrer Geburt – je früher, desto weiter außen. Gestrichelt, wo das Datum nur ungefähr bekannt oder geschätzt ist."));
                 ui.separator();
             }
             let generations = match kind {
@@ -481,27 +482,27 @@ impl App {
             };
             match generations {
                 Some((value, max)) => {
-                    ui.label("Generationen");
-                    ui.add(egui::DragValue::new(value).range(2..=max)).on_hover_text(format!("2 bis {max}: ziehen, oder klicken und eine Zahl eintippen"));
+                    ui.label(t!("Generationen"));
+                    ui.add(egui::DragValue::new(value).range(2..=max)).on_hover_text(tf!("2 bis {max}: ziehen, oder klicken und eine Zahl eintippen"));
                 }
                 None => {
-                    ui.label(RichText::new("5 Generationen").weak()).on_hover_text("Die kompakte Tafel hat immer fünf Generationen; die Pfeile an den ältesten Ahnen führen weiter.");
+                    ui.label(RichText::new(t!("5 Generationen")).weak()).on_hover_text(t!("Die kompakte Tafel hat immer fünf Generationen; die Pfeile an den ältesten Ahnen führen weiter."));
                 }
             }
             if kind == ChartKind::Fan && self.chart.time {
-                ui.checkbox(&mut self.chart.rings, "Jahresringe").on_hover_text("Kreise für die Jahre hinter den Fächer zeichnen");
+                ui.checkbox(&mut self.chart.rings, t!("Jahresringe")).on_hover_text(t!("Kreise für die Jahre hinter den Fächer zeichnen"));
             }
             if kind == ChartKind::Fan {
                 egui::ComboBox::from_id_salt("spread").selected_text(format!("{:.0}°", self.chart.spread)).width(70.0).show_ui(ui, |ui| {
                     for spread in [180.0, 210.0, 240.0, 270.0, 300.0, 360.0] {
                         ui.selectable_value(&mut self.chart.spread, spread, format!("{spread:.0}°"));
                     }
-                }).response.on_hover_text("Wie weit der Fächer offen ist").widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Öffnungswinkel"));
+                }).response.on_hover_text(t!("Wie weit der Fächer offen ist")).widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, t!("Öffnungswinkel")));
             }
             ui.separator();
             zoom_buttons(&mut self.chart, ui);
             export_buttons(&mut self.chart, &mut self.actions, ui);
-            widgets::help(ui, CHART_HINT);
+            widgets::help(ui, tr(CHART_HINT));
         });
         let Some(tree) = &self.tree else { return };
         let generations = match kind {
@@ -538,20 +539,20 @@ impl App {
         let b = b.filter(|x| tree.person(x).is_some());
         let mut swap = false;
         ui.horizontal_wrapped(|ui| {
-            for (label, person, target) in [("Von", &a, PickTarget::RelationA), ("zu", &b, PickTarget::RelationB)] {
+            for (label, person, target) in [(t!("Von"), &a, PickTarget::RelationA), ("zu", &b, PickTarget::RelationB)] {
                 ui.label(RichText::new(label).weak());
                 match person {
                     Some(x) => widgets::person_line(ui, tree, x, &mut self.actions),
                     None => {
-                        ui.weak("– nicht gewählt –");
+                        ui.weak(t!("– nicht gewählt –"));
                     }
                 }
-                if ui.button("Wählen …").clicked() {
+                if ui.button(t!("Wählen …")).clicked() {
                     self.actions.push(Action::Pick { rtype: RecordType::Individual, target });
                 }
                 ui.add_space(10.0);
             }
-            if a.is_some() && b.is_some() && ui.button("Tauschen").on_hover_text("Von der zweiten Person aus zur ersten").clicked() {
+            if a.is_some() && b.is_some() && ui.button(t!("Tauschen")).on_hover_text(t!("Von der zweiten Person aus zur ersten")).clicked() {
                 swap = true;
             }
             ui.separator();
@@ -565,12 +566,12 @@ impl App {
         let Some(tree) = &self.tree else { return };
         let (Some(a), Some(b)) = (a, b) else {
             ui.add_space(8.0);
-            ui.weak("Zwei Personen wählen, um ihre Verwandtschaft zu sehen.");
+            ui.weak(t!("Zwei Personen wählen, um ihre Verwandtschaft zu sehen."));
             return;
         };
         if a == b {
             ui.add_space(8.0);
-            ui.weak("Das ist zweimal dieselbe Person.");
+            ui.weak(t!("Das ist zweimal dieselbe Person."));
             return;
         }
         let key = format!("rel|{a}|{b}");
@@ -584,7 +585,7 @@ impl App {
         let scene = &self.cache.scene.as_ref().unwrap().1;
         if scene.items.is_empty() {
             ui.add_space(8.0);
-            ui.label(format!("Zwischen {} und {} ist im Stammbaum keine Verbindung erfasst.", tree.person_name(&a), tree.person_name(&b)));
+            ui.label(tf!("Zwischen {} und {} ist im Stammbaum keine Verbindung erfasst.", tree.person_name(&a), tree.person_name(&b)));
             return;
         }
         ui.add_space(4.0);
@@ -602,20 +603,20 @@ impl App {
         }
         let (extension, filter) = match format {
             Format::Pdf => ("pdf", "PDF"),
-            Format::Png => ("png", "PNG-Bild"),
-            Format::Svg => ("svg", "SVG-Zeichnung"),
+            Format::Png => ("png", t!("PNG-Bild")),
+            Format::Svg => ("svg", t!("SVG-Zeichnung")),
         };
         let name: String = scene.title.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' { c } else { '_' }).collect();
-        let Some(path) = rfd::FileDialog::new().set_title("Diagramm sichern").set_file_name(format!("{name}.{extension}")).add_filter(filter, &[extension]).save_file() else { return };
+        let Some(path) = rfd::FileDialog::new().set_title(t!("Diagramm sichern")).set_file_name(format!("{name}.{extension}")).add_filter(filter, &[extension]).save_file() else { return };
         match self.write_chart(format, &path) {
-            Ok(()) => self.info(format!("Diagramm gesichert: {}", path.display())),
+            Ok(()) => self.info(tf!("Diagramm gesichert: {}", path.display())),
             Err(e) => self.error(e),
         }
     }
 
     /// Writes the chart that is shown to a file.
     pub fn write_chart(&self, format: Format, path: &std::path::Path) -> Result<(), String> {
-        let Some((_, scene)) = &self.cache.scene else { return Err("Kein Diagramm geöffnet.".into()) };
+        let Some((_, scene)) = &self.cache.scene else { return Err(t!("Kein Diagramm geöffnet.").into()) };
         let bytes = match format {
             Format::Pdf => {
                 let page = (self.chart.paper > 0).then(|| {

@@ -20,6 +20,7 @@ mod story;
 mod tests;
 mod texts;
 
+use crate::i18n::{mark, t, tf, tn, tr};
 use std::collections::HashMap;
 
 use crate::chart::Scene;
@@ -62,27 +63,27 @@ pub const WINDOWS: [u32; 4] = [5, 10, 20, 30];
 pub const DEFAULT_WINDOW: u32 = 10;
 
 // The German texts of the page.
-pub const LABEL_WHEN: &str = "Zeitpunkt";
-pub const LABEL_AGE: &str = "Alter";
-pub const LABEL_YEAR: &str = "Kalenderjahr";
-pub const LABEL_WINDOW: &str = "Rückblick";
-pub const LABEL_TOGGLES: &str = "Im Diagramm zeigen";
-pub const LABEL_SHOW_DEAD: &str = "Verstorbene";
-pub const LABEL_SHOW_SPOUSES: &str = "Angeheiratete";
-pub const LABEL_TIMELINE: &str = "Familie und Zeitgeschehen";
-pub const LABEL_TODAY: &str = "Stichtag";
-pub const LABEL_LATER: &str = "später in diesem Jahr";
-pub const LABEL_NO_EVENTS: &str = "Keine Ereignisse in diesem Zeitraum.";
-pub const LABEL_STORY: &str = "Erzählung";
-pub const LABEL_STORY_HINT: &str = "In der Ich-Form, als Grundlage, um von dieser Zeit zu erzählen.";
-pub const LABEL_TABLE: &str = "Lebenssituation";
+pub const LABEL_WHEN: &str = mark!("Zeitpunkt");
+pub const LABEL_AGE: &str = mark!("Alter");
+pub const LABEL_YEAR: &str = mark!("Kalenderjahr");
+pub const LABEL_WINDOW: &str = mark!("Rückblick");
+pub const LABEL_TOGGLES: &str = mark!("Im Diagramm zeigen");
+pub const LABEL_SHOW_DEAD: &str = mark!("Verstorbene");
+pub const LABEL_SHOW_SPOUSES: &str = mark!("Angeheiratete");
+pub const LABEL_TIMELINE: &str = mark!("Familie und Zeitgeschehen");
+pub const LABEL_TODAY: &str = mark!("Stichtag");
+pub const LABEL_LATER: &str = mark!("später in diesem Jahr");
+pub const LABEL_NO_EVENTS: &str = mark!("Keine Ereignisse in diesem Zeitraum.");
+pub const LABEL_STORY: &str = mark!("Erzählung");
+pub const LABEL_STORY_HINT: &str = mark!("In der Ich-Form, als Grundlage, um von dieser Zeit zu erzählen.");
+pub const LABEL_TABLE: &str = mark!("Lebenssituation");
 /// The headings of the table columns.
-pub const TABLE_COLUMNS: [&str; 4] = ["Verwandtschaft", "Name", "Alter", "Lebenssituation"];
-pub const LABEL_FOCUS: &str = "Ausgangsperson";
+pub const TABLE_COLUMNS: [&str; 4] = [mark!("Verwandtschaft"), mark!("Name"), mark!("Alter"), mark!("Lebenssituation")];
+pub const LABEL_FOCUS: &str = mark!("Ausgangsperson");
 /// Below the diagram.
-pub const HINT: &str = "Für Details eine Person anklicken. Innen die engste Familie, außen entferntere Verwandte; links oben die Seite des Vaters, rechts oben die der Mutter, unten die eigene Familie.";
+pub const HINT: &str = mark!("Für Details eine Person anklicken. Innen die engste Familie, außen entferntere Verwandte; links oben die Seite des Vaters, rechts oben die der Mutter, unten die eigene Familie.");
 /// Below the page: who is shown.
-pub const NOTE: &str = "Gezeigt werden lebende Verwandte, in den letzten 10 Jahren Verstorbene und prägende Menschen (Eltern, Partner, Kinder, erlebte Großeltern). Partner erscheinen frühestens ein Jahr vor der Hochzeit (bzw. vor dem ersten gemeinsamen Kind), dann mit ihrer Familie. Wer erst später geboren wird oder einheiratet, fehlt bewusst – zu diesem Zeitpunkt ist das noch nicht bekannt.";
+pub const NOTE: &str = mark!("Gezeigt werden lebende Verwandte, in den letzten 10 Jahren Verstorbene und prägende Menschen (Eltern, Partner, Kinder, erlebte Großeltern). Partner erscheinen frühestens ein Jahr vor der Hochzeit (bzw. vor dem ersten gemeinsamen Kind), dann mit ihrer Familie. Wer erst später geboren wird oder einheiratet, fehlt bewusst – zu diesem Zeitpunkt ist das noch nicht bekannt.");
 
 /// "letzte 10 Jahre" (the choices of the look-back period).
 pub fn window_label(years: u32) -> String {
@@ -91,7 +92,7 @@ pub fn window_label(years: u32) -> String {
 
 /// "Aus der Sicht von Anna" (switching to another person at the same time).
 pub fn view_from(given: &str) -> String {
-    format!("Aus der Sicht von {given}")
+    tf!("Aus der Sicht von {given}")
 }
 
 /// What a relative is to the person in the middle. The order is the order of the table.
@@ -232,12 +233,12 @@ impl Category {
 
     pub fn label(self) -> &'static str {
         match self {
-            Category::Family => "Familie",
-            Category::Politics => "Politik",
-            Category::War => "Krieg",
-            Category::Science => "Wissenschaft und Technik",
-            Category::Society => "Gesellschaft und Kultur",
-            Category::Disaster => "Katastrophen und Seuchen",
+            Category::Family => t!("Familie"),
+            Category::Politics => t!("Politik"),
+            Category::War => t!("Krieg"),
+            Category::Science => t!("Wissenschaft und Technik"),
+            Category::Society => t!("Gesellschaft und Kultur"),
+            Category::Disaster => t!("Katastrophen und Seuchen"),
         }
     }
 
@@ -268,11 +269,11 @@ impl Region {
 
     pub fn label(self) -> &'static str {
         match self {
-            Region::World => "Welt",
-            Region::Europe => "Europa",
-            Region::Austria => "Österreich",
-            Region::Bohemia => "Böhmen und Mähren",
-            Region::Germany => "Deutschland",
+            Region::World => t!("Welt"),
+            Region::Europe => t!("Europa"),
+            Region::Austria => t!("Österreich"),
+            Region::Bohemia => t!("Böhmen und Mähren"),
+            Region::Germany => t!("Deutschland"),
         }
     }
 
@@ -328,7 +329,7 @@ impl Event {
     /// The line above the title: "3. Juni 1876 · Karl mit 25" or "… · später in diesem Jahr".
     pub fn date_line(&self, given: &str) -> String {
         match self.tense {
-            Tense::Later => format!("{} · {LABEL_LATER}", self.date),
+            Tense::Later => format!("{} · {}", self.date, tr(LABEL_LATER)),
             Tense::Past if !self.age.is_empty() => format!("{} · {given} {}", self.date, self.age),
             Tense::Past => self.date.clone(),
         }
@@ -517,14 +518,14 @@ fn target(when: When, birth: Option<&Dt>, this_year: i32) -> Result<(Dt, i32, bo
         (When::Year(year), _) => (year, 7, 1, false),
     };
     if !(1..=9999).contains(&year) {
-        return Err(format!("{year} ist kein Jahr, das gezeigt werden kann."));
+        return Err(tf!("{year} ist kein Jahr, das gezeigt werden kann."));
     }
-    let date = Dt::parse(&crate::date::gedcom_day(year, month, day)).ok_or_else(|| format!("{year} ist kein Jahr, das gezeigt werden kann."))?;
+    let date = Dt::parse(&crate::date::gedcom_day(year, month, day)).ok_or_else(|| tf!("{year} ist kein Jahr, das gezeigt werden kann."))?;
     Ok((date, year, by_age))
 }
 
 fn years(n: i32) -> String {
-    format!("{n} {}", if n == 1 { "Jahr" } else { "Jahre" })
+    tn!(n, "1 Jahr", "{n} Jahre")
 }
 
 fn person(node: &Sit, hidden: bool) -> Person {
@@ -584,7 +585,7 @@ fn diagram_units(ctx: &Ctx, units: &[Unit], parent: &str) -> Vec<diagram::DUnit>
 /// Builds the view of the tree from the point of view of `root` at the chosen point in time.
 pub fn build(tree: &Tree, root: &str, options: &Options) -> Result<View, String> {
     if tree.person(root).is_none() {
-        return Err(format!("Die Person „{root}“ gibt es in diesem Baum nicht."));
+        return Err(tf!("Die Person „{root}“ gibt es in diesem Baum nicht."));
     }
     let (today_jd, (this_year, _, _)) = crate::date::today();
     let window = options.window.clamp(1, 500) as i32;
@@ -607,16 +608,16 @@ pub fn build(tree: &Tree, root: &str, options: &Options) -> Result<View, String>
 
     let name = focus.name.clone();
     let notice = match focus.state {
-        State::Unborn => Some(format!("{name} ist {year} noch nicht geboren.")),
+        State::Unborn => Some(tf!("{name} ist {year} noch nicht geboren.")),
         State::Dead => Some(match focus.death_year {
-            Some(died) => format!("{name} ist {died} gestorben."),
-            None => format!("{name} lebt {year} vermutlich nicht mehr."),
+            Some(died) => tf!("{name} ist {died} gestorben."),
+            None => tf!("{name} lebt {year} vermutlich nicht mehr."),
         }),
         _ => None,
     };
     let title = match age {
-        Some(age) if by_age => format!("{name} mit {} ({year})", if age == 1 { "1 Jahr".to_string() } else { format!("{age} Jahren") }),
-        _ => format!("{name} im Jahr {year}"),
+        Some(age) if by_age => tn!(age, "{name} mit 1 Jahr ({year})", "{name} mit {age} Jahren ({year})"),
+        _ => tf!("{name} im Jahr {year}"),
     };
     // (The original also gives an age to somebody who is not alive at that time.)
     let living = !matches!(focus.state, State::Dead | State::Unborn);

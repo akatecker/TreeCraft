@@ -3,6 +3,7 @@
 //! Records are changed as GEDCOM nodes, so lines TreeCraft does not know stay where they are.
 //! Links between persons and families are always written on both sides.
 
+use crate::i18n::{t, tf};
 use std::collections::HashSet;
 
 use crate::gedcom::{self, Eol, Node};
@@ -33,12 +34,12 @@ impl<'a> Work<'a> {
     /// The record to change (a copy of the tree's record on first use).
     fn node(&mut self, xref: &str) -> Result<&mut Node> {
         if self.deleted.iter().any(|d| d == xref) {
-            return Err(Error(format!("Der Datensatz {xref} wurde gelöscht.")));
+            return Err(Error(tf!("Der Datensatz {xref} wurde gelöscht.")));
         }
         if let Some(pos) = self.nodes.iter().position(|(x, _, _)| x == xref) {
             return Ok(&mut self.nodes[pos].1);
         }
-        let node = self.tree.node(xref).ok_or_else(|| Error(format!("Der Datensatz {xref} existiert nicht.")))?.clone();
+        let node = self.tree.node(xref).ok_or_else(|| Error(tf!("Der Datensatz {xref} existiert nicht.")))?.clone();
         self.nodes.push((xref.to_string(), node, false));
         Ok(&mut self.nodes.last_mut().unwrap().1)
     }
@@ -90,8 +91,8 @@ impl<'a> Work<'a> {
     fn need(&self, xref: &str, rtype: RecordType) -> Result<()> {
         match self.peek(xref) {
             Some(n) if RecordType::from_tag(&n.tag) == rtype => Ok(()),
-            Some(_) | None if rtype == RecordType::Family => Err(Error(format!("@{xref}@ ist keine Familie."))),
-            _ => Err(Error(format!("@{xref}@ ist keine Person."))),
+            Some(_) | None if rtype == RecordType::Family => Err(Error(tf!("@{xref}@ ist keine Familie."))),
+            _ => Err(Error(tf!("@{xref}@ ist keine Person."))),
         }
     }
 
@@ -127,7 +128,7 @@ fn is_own_ancestor<'n>(at: &dyn Fn(&str) -> Option<&'n Node>, person: &str) -> b
 fn refuse_loops(work: &Work<'_>, persons: &[&str]) -> Result<()> {
     for person in persons {
         if is_own_ancestor(&|x| work.peek(x), person) && !is_own_ancestor(&|x| work.tree.node(x), person) {
-            return Err(Error(format!("Das geht nicht: {} wäre dann ein eigener Vorfahre.", work.name(person))));
+            return Err(Error(tf!("Das geht nicht: {} wäre dann ein eigener Vorfahre.", work.name(person))));
         }
     }
     Ok(())
@@ -319,7 +320,7 @@ fn join_as_partner(work: &mut Work<'_>, fam: &str, person: &str) -> Result<()> {
     let family = work.node(fam)?;
     if has_pointer(family, "HUSB", person) || has_pointer(family, "WIFE", person) {
         if has_pointer(work.node(person)?, "FAMS", fam) {
-            return Err(Error(format!("{} ist in dieser Familie schon Partner.", work.name(person))));
+            return Err(Error(tf!("{} ist in dieser Familie schon Partner.", work.name(person))));
         }
         // Only the family named the person: complete the other side.
         let eol = work.eol();
@@ -327,7 +328,7 @@ fn join_as_partner(work: &mut Work<'_>, fam: &str, person: &str) -> Result<()> {
         return Ok(());
     }
     if is_couple(family) {
-        return Err(Error("Die Familie hat schon zwei Partner.".into()));
+        return Err(Error(t!("Die Familie hat schon zwei Partner.").into()));
     }
     let tag = match (has_partner(family, "HUSB"), has_partner(family, "WIFE")) {
         (true, _) => "WIFE",
@@ -359,7 +360,7 @@ fn join_as_child(work: &mut Work<'_>, fam: &str, child: &str) -> Result<()> {
     if !has_pointer(work.node(child)?, "FAMC", fam) {
         push_line(work.node(child)?, "FAMC", &pointer_value(fam), eol);
     } else if work.tree.node(fam).is_some_and(|n| has_pointer(n, "CHIL", child)) {
-        return Err(Error(format!("{} ist schon Kind dieser Familie.", work.name(child))));
+        return Err(Error(tf!("{} ist schon Kind dieser Familie.", work.name(child))));
     }
     Ok(())
 }
@@ -593,14 +594,14 @@ pub fn guess_sex(tree: &Tree, given: &str) -> Sex {
 /// everything that points to the record follows).
 pub fn save_record(store: &Store, tree: &mut Tree, id: i64, node: Node, label: &str) -> Result<bool> {
     if let Some(other) = tree.records.iter().find(|r| r.id != id && !node.xref.is_empty() && r.node.xref == node.xref) {
-        return Err(Error(format!("Die Kennung @{}@ gehört schon zu „{}“.", node.xref, tree.title(other.xref()))));
+        return Err(Error(tf!("Die Kennung @{}@ gehört schon zu „{}“.", node.xref, tree.title(other.xref()))));
     }
     let old = tree.records.iter().find(|r| r.id == id).map(|r| r.xref().to_string()).unwrap_or_default();
     if old == node.xref || old.is_empty() || tree.get(&old).is_none_or(|r| r.id != id) {
         return store.commit(tree, label, vec![Change::Update { id, node }]);
     }
     if node.xref.is_empty() {
-        return Err(Error(format!("Dem Datensatz fehlt die Kennung (@{old}@).")));
+        return Err(Error(tf!("Dem Datensatz fehlt die Kennung (@{old}@).")));
     }
     let new = node.xref.clone();
     let mut work = Work::new(tree);
@@ -626,7 +627,7 @@ fn redirect(node: &mut Node, from: &str, to: &str, eol: Eol) {
 /// Changes one record in place; `change` gets a copy of its lines. Returns false if the
 /// record is the same afterwards.
 pub fn update_record(store: &Store, tree: &mut Tree, xref: &str, label: &str, change: impl FnOnce(&mut Node, Eol)) -> Result<bool> {
-    let record = tree.get(xref).ok_or_else(|| Error(format!("Der Datensatz {xref} existiert nicht.")))?;
+    let record = tree.get(xref).ok_or_else(|| Error(tf!("Der Datensatz {xref} existiert nicht.")))?;
     let (id, mut node) = (record.id, record.node.clone());
     change(&mut node, tree.info.eol);
     if node == record.node {
@@ -651,7 +652,7 @@ pub fn create_person(store: &Store, tree: &mut Tree, new: &NewPerson) -> Result<
     let mut work = Work::new(tree);
     let xref = build_person(&mut work, new);
     let changes = work_changes(work);
-    store.commit(tree, &format!("Person angelegt: {}", new.display()), changes)?;
+    store.commit(tree, &tf!("Person angelegt: {}", new.display()), changes)?;
     Ok(xref)
 }
 
@@ -686,11 +687,11 @@ pub enum Relation {
 impl Relation {
     pub fn label(self) -> &'static str {
         match self {
-            Relation::Father => "Vater",
-            Relation::Mother => "Mutter",
-            Relation::Partner => "Partner",
-            Relation::Child => "Kind",
-            Relation::Sibling => "Geschwister",
+            Relation::Father => t!("Vater"),
+            Relation::Mother => t!("Mutter"),
+            Relation::Partner => t!("Partner"),
+            Relation::Child => t!("Kind"),
+            Relation::Sibling => t!("Geschwister"),
         }
     }
 }
@@ -707,13 +708,13 @@ fn refuse_known_relative(tree: &Tree, anchor: &str, relation: Relation, other: &
     let parents = |x: &str| tree.parent_families(x).into_iter().flat_map(|(_, a, b)| [a, b]).flatten().collect::<Vec<_>>();
     let has = |list: &[String], x: &str| list.iter().any(|y| y == x);
     let known = match relation {
-        Relation::Father | Relation::Mother => has(&parents(anchor), other).then_some("Elternteil"),
-        Relation::Child => has(&parents(other), anchor).then_some("Kind"),
-        Relation::Partner => tree.partner_families(anchor).iter().any(|(_, p)| p.as_deref() == Some(other)).then_some("Partner"),
+        Relation::Father | Relation::Mother => has(&parents(anchor), other).then_some(t!("Elternteil")),
+        Relation::Child => has(&parents(other), anchor).then_some(t!("Kind")),
+        Relation::Partner => tree.partner_families(anchor).iter().any(|(_, p)| p.as_deref() == Some(other)).then_some(t!("Partner")),
         Relation::Sibling => None,
     };
     match known {
-        Some(what) => Err(Error(format!("{} ist schon als {what} von {} eingetragen.", tree.person_name(other), tree.person_name(anchor)))),
+        Some(what) => Err(Error(tf!("{} ist schon als {what} von {} eingetragen.", tree.person_name(other), tree.person_name(anchor)))),
         None => Ok(()),
     }
 }
@@ -724,7 +725,7 @@ fn refuse_known_relative(tree: &Tree, anchor: &str, relation: Relation, other: &
 /// Returns the cross reference of the linked person.
 pub fn add_relative(store: &Store, tree: &mut Tree, anchor: &str, relation: Relation, who: Who<'_>, family: Option<&str>) -> Result<String> {
     if tree.person(anchor).is_none() {
-        return Err(Error("Die Person existiert nicht.".into()));
+        return Err(Error(t!("Die Person existiert nicht.").into()));
     }
     let anchor_name = tree.person_name(anchor);
     let mut work = Work::new(tree);
@@ -732,10 +733,10 @@ pub fn add_relative(store: &Store, tree: &mut Tree, anchor: &str, relation: Rela
         Who::New(new) => build_person(&mut work, new),
         Who::Existing(x) => {
             if x == anchor {
-                return Err(Error("Eine Person kann nicht mit sich selbst verknüpft werden.".into()));
+                return Err(Error(t!("Eine Person kann nicht mit sich selbst verknüpft werden.").into()));
             }
             if tree.person(x).is_none() {
-                return Err(Error("Die gewählte Person existiert nicht.".into()));
+                return Err(Error(t!("Die gewählte Person existiert nicht.").into()));
             }
             refuse_known_relative(tree, anchor, relation, x)?;
             x.to_string()
@@ -792,7 +793,7 @@ pub fn add_relative(store: &Store, tree: &mut Tree, anchor: &str, relation: Rela
         }
     }
     refuse_loops(&work, &[anchor, &other])?;
-    let label = format!("{} von {anchor_name}: {}", relation.label(), work.name(&other));
+    let label = tf!("{} von {anchor_name}: {}", relation.label(), work.name(&other));
     let changes = work_changes(work);
     store.commit(tree, &label, changes)?;
     Ok(other)
@@ -800,7 +801,7 @@ pub fn add_relative(store: &Store, tree: &mut Tree, anchor: &str, relation: Rela
 
 /// Adds an existing person to a family as partner or child.
 pub fn join_family(store: &Store, tree: &mut Tree, fam: &str, person: &str, as_child: bool) -> Result<bool> {
-    let label = format!("{} in Familie {}: {}", if as_child { "Kind" } else { "Partner" }, tree.title(fam), tree.person_name(person));
+    let label = tf!("{} in Familie {}: {}", if as_child { t!("Kind") } else { t!("Partner") }, tree.title(fam), tree.person_name(person));
     let mut work = Work::new(tree);
     if as_child { join_as_child(&mut work, fam, person)? } else { join_as_partner(&mut work, fam, person)? }
     let children = tree.family(fam).map(|f| f.children.clone()).unwrap_or_default();
@@ -831,7 +832,7 @@ fn drop_empty_family(work: &mut Work<'_>, fam: &str) -> Result<()> {
 
 /// Takes a person out of a family (both sides). A family left without sense is deleted.
 pub fn unlink_from_family(store: &Store, tree: &mut Tree, fam: &str, person: &str) -> Result<bool> {
-    let label = format!("Verknüpfung gelöst: {} – {}", tree.person_name(person), tree.title(fam));
+    let label = tf!("Verknüpfung gelöst: {} – {}", tree.person_name(person), tree.title(fam));
     let mut work = Work::new(tree);
     work.node(fam)?.children.retain(|c| !(matches!(c.tag.as_str(), "HUSB" | "WIFE" | "CHIL") && c.pointer() == Some(person)));
     // The family may name somebody who is not in the tree.
@@ -845,8 +846,8 @@ pub fn unlink_from_family(store: &Store, tree: &mut Tree, fam: &str, person: &st
 
 /// Deletes a record and every line in other records that points to it.
 pub fn delete_record(store: &Store, tree: &mut Tree, xref: &str) -> Result<bool> {
-    let Some(record) = tree.get(xref) else { return Err(Error("Der Datensatz existiert nicht.".into())) };
-    let label = format!("{} gelöscht: {}", record.rtype.label(), tree.title(xref));
+    let Some(record) = tree.get(xref) else { return Err(Error(t!("Der Datensatz existiert nicht.").into())) };
+    let label = tf!("{} gelöscht: {}", record.rtype.label(), tree.title(xref));
     // With a second record of the same reference the links stay: they mean that one now.
     let doubled = tree.records.iter().any(|r| r.id != record.id && r.xref() == xref);
     if doubled {
@@ -868,7 +869,7 @@ pub fn delete_record(store: &Store, tree: &mut Tree, xref: &str) -> Result<bool>
 
 /// Moves the child lines of a family into the order of birth (unknown births last).
 pub fn sort_children(store: &Store, tree: &mut Tree, fam: &str) -> Result<bool> {
-    let label = format!("Kinder nach Geburt sortiert: {}", tree.title(fam));
+    let label = tf!("Kinder nach Geburt sortiert: {}", tree.title(fam));
     let key = |x: &str| tree.person(x).and_then(|p| p.birth.as_ref()).map(|e| e.date.sort_key()).unwrap_or(i32::MAX);
     let mut work = Work::new(tree);
     let node = work.node(fam)?;
@@ -885,14 +886,14 @@ pub fn sort_children(store: &Store, tree: &mut Tree, fam: &str) -> Result<bool> 
 /// Merges `drop` into `keep`: lines that `keep` does not have yet are taken over, every
 /// pointer to `drop` is turned to `keep`, then `drop` is deleted.
 pub fn merge_records(store: &Store, tree: &mut Tree, keep: &str, drop: &str) -> Result<bool> {
-    let (Some(a), Some(b)) = (tree.get(keep), tree.get(drop)) else { return Err(Error("Der Datensatz existiert nicht.".into())) };
+    let (Some(a), Some(b)) = (tree.get(keep), tree.get(drop)) else { return Err(Error(t!("Der Datensatz existiert nicht.").into())) };
     if keep == drop || a.node.tag != b.node.tag {
-        return Err(Error("Nur zwei verschiedene Datensätze derselben Art lassen sich zusammenführen.".into()));
+        return Err(Error(t!("Nur zwei verschiedene Datensätze derselben Art lassen sich zusammenführen.").into()));
     }
     if a.rtype == RecordType::Individual && tree.partner_families(keep).iter().any(|(_, p)| p.as_deref() == Some(drop)) {
-        return Err(Error(format!("{} und {} sind ein Paar und können nicht dieselbe Person sein.", tree.person_name(keep), tree.person_name(drop))));
+        return Err(Error(tf!("{} und {} sind ein Paar und können nicht dieselbe Person sein.", tree.person_name(keep), tree.person_name(drop))));
     }
-    let label = format!("Zusammengeführt: {} ← {}", tree.title(keep), tree.title(drop));
+    let label = tf!("Zusammengeführt: {} ← {}", tree.title(keep), tree.title(drop));
     let extra: Vec<Node> = b.node.children.iter().filter(|c| c.tag != "CHAN" && !c.is_junk()).cloned().collect();
     let is_family = a.rtype == RecordType::Family;
     let mut work = Work::new(tree);
@@ -926,14 +927,14 @@ pub fn merge_records(store: &Store, tree: &mut Tree, keep: &str, drop: &str) -> 
     }
     work.delete(drop);
     if is_family {
-        let node = work.peek(keep).ok_or_else(|| Error("Der Datensatz existiert nicht.".into()))?;
+        let node = work.peek(keep).ok_or_else(|| Error(t!("Der Datensatz existiert nicht.").into()))?;
         let members = |tags: &[&str]| -> Vec<String> { node.children.iter().filter(|c| tags.contains(&c.tag.as_str())).filter_map(|c| c.pointer().map(str::to_string)).collect() };
         let children = members(&["CHIL"]);
         refuse_loops(&work, &children.iter().map(String::as_str).collect::<Vec<_>>())?;
         let partners: HashSet<String> = members(&["HUSB", "WIFE"]).into_iter().collect();
         let before = |x: &str| tree.family(x).map(|f| [&f.husband, &f.wife].into_iter().flatten().count()).unwrap_or(0);
         if partners.len() > 2.max(before(keep)) {
-            return Err(Error("Die beiden Familien haben zusammen mehr als zwei Partner. Führe zuerst die Personen zusammen, die dieselben sind.".into()));
+            return Err(Error(t!("Die beiden Familien haben zusammen mehr als zwei Partner. Führe zuerst die Personen zusammen, die dieselben sind.").into()));
         }
     } else if tree.person(keep).is_some() {
         refuse_loops(&work, &[keep])?;

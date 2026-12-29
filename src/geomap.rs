@@ -7,6 +7,7 @@
 //!
 //! Ported from the webtrees module "geomap" of the same author (GPL-3.0-or-later).
 
+use crate::i18n::{t, tf};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::chart::decimal_year;
@@ -606,13 +607,13 @@ pub fn frame(journey: &Journey, t: f64, rate: f64, points: &[(f32, f32)], cluste
 pub fn precision_note(person: &Person, state: &State) -> String {
     let (reported, current) = (&person.stops[state.reported], &person.stops[state.current]);
     if reported.at.is_none() {
-        format!("Ort ohne Koordinaten: {}", reported.place)
+        tf!("Ort ohne Koordinaten: {}", reported.place)
     } else if state.uncertain {
-        "Aufenthaltsort unsicher (erster bekannter Ort)".to_string()
+        t!("Aufenthaltsort unsicher (erster bekannter Ort)").to_string()
     } else {
         match current.precision {
-            Precision::Region => format!("Genauer Ort ohne Koordinaten, nur die Region ist bekannt: {}", current.from),
-            Precision::Near => format!("Ungefähr: Koordinaten von {}", current.from),
+            Precision::Region => tf!("Genauer Ort ohne Koordinaten, nur die Region ist bekannt: {}", current.from),
+            Precision::Near => tf!("Ungefähr: Koordinaten von {}", current.from),
             _ => String::new(),
         }
     }

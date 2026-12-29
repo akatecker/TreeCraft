@@ -1,0 +1,278 @@
+{
+    "genitive": [
+        {
+            "as": "{1}’",
+            "end": "sßxz"
+        },
+        {
+            "as": "{1}s"
+        }
+    ],
+    "who_ref": "{1} {2}",
+    "who": "{1} {2}",
+    "who_age": "{1} {2} ({3})",
+    "who_ref_age": "{1} {2} ({3})",
+    "h_me": "Ich",
+    "h_parents": "Eltern und Geschwister",
+    "h_relatives": "Großeltern und weitere Verwandte",
+    "h_descendants": "Kinder und Enkel",
+    "h_family": "Was in den letzten {1} Jahren in der Familie geschah",
+    "h_world": "Was in den letzten {1} Jahren in der Welt geschah",
+    "intro": "Wir schreiben das Jahr {1}. Ich bin {2} und {3}.",
+    "intro_noage": "Wir schreiben das Jahr {1}. Ich bin {2}.",
+    "unborn_me": "Wir schreiben das Jahr {1}. Ich bin noch nicht geboren – ich komme erst {2} zur Welt.",
+    "dead_me": "Wir schreiben das Jahr {1}. Ich lebe nicht mehr, ich bin {2} gestorben.",
+    "age_0": "noch kein Jahr alt",
+    "age_1": "1 Jahr alt",
+    "age_n": "{1} Jahre alt",
+    "approx": "etwa {1}",
+    "baby": "Baby",
+    "live_in": "Ich wohne in {1}.",
+    "born_in": "Geboren bin ich in {1}.",
+    "last_place": "Der letzte bekannte Ort in meinem Leben ist {1} ({2} {3}).",
+    "occupation": "Von Beruf bin ich {1}.",
+    "married": "Seit {2} bin ich mit {1} verheiratet.",
+    "partner": "Spätestens seit {2} lebe ich mit {1} zusammen.",
+    "divorced": "Von {1} bin ich seit {2} geschieden.",
+    "widowed": "Ich bin verwitwet: {1} ist {2} gestorben.",
+    "single": "Ich bin ledig.",
+    "engaged": "Ich bin mit {1} verlobt, {2} wollen wir heiraten.",
+    "engaged_now": "Ich bin mit {1} verlobt, noch in diesem Jahr wollen wir heiraten.",
+    "together": "Ich bin mit {1} zusammen.",
+    "kids": "Ich habe {1}: {2}.",
+    "kids_1": "ein Kind",
+    "kids_n": "{1} Kinder",
+    "my": [
+        "Mein",
+        "Meine",
+        "Mein"
+    ],
+    "is_age": "{1} ist {2}.",
+    "is_age_occ": "{1} ist {2} und von Beruf {3}.",
+    "no_dates": "Von {1} sind keine Lebensdaten bekannt.",
+    "died": "{1} ist {2} {3} gestorben{4}.",
+    "died_unknown": "{1} ist gestorben, wann ist nicht bekannt.",
+    "died_0": "als Säugling",
+    "died_1": "mit 1 Jahr",
+    "died_n": "mit {1} Jahren",
+    "when_i": ", als ich {1} war",
+    "when_i_0": ", in meinem ersten Lebensjahr",
+    "before_me": ", noch vor meiner Geburt",
+    "parents_married": "Meine Eltern sind seit {1} verheiratet.",
+    "parents_divorced": "Meine Eltern sind seit {1} geschieden.",
+    "step_0": "Mein Vater ist mit {1} verheiratet.",
+    "step_1": "Meine Mutter ist mit {1} verheiratet.",
+    "siblings": "Meine Geschwister: {1}.",
+    "siblings_none": "Geschwister habe ich keine.",
+    "detail": "{1}: {2}.",
+    "grandparents": "Von meinen Großeltern leben noch {1}.",
+    "grandparents_1": "Von meinen Großeltern lebt noch {1}.",
+    "grandparents_none": "Meine Großeltern leben nicht mehr.",
+    "side": "{1}: {2}.",
+    "side_0": "Auf der Seite meines Vaters",
+    "side_1": "Auf der Seite meiner Mutter",
+    "also": "dazu {1}",
+    "cousins_range": "{1} Cousins und Cousinen zwischen {2} und {3} Jahren",
+    "nephews_list": "Meine Neffen und Nichten: {1}.",
+    "nephews_range": "Ich habe {1} Neffen und Nichten zwischen {2} und {3} Jahren.",
+    "h_partner": "Die Familie von {1}",
+    "pf_parents": "{1} Eltern: {2}.",
+    "pf_siblings": "{1} Geschwister: {2}.",
+    "pf_grandparents": "{1} Großeltern: {2}.",
+    "pf_aunts": "{1} Onkel und Tanten: {2}.",
+    "pf_nephews": "{1} Neffen und Nichten: {2}.",
+    "pf_cousin_kids": "Kinder von {1} Cousins und Cousinen: {2}.",
+    "with": "mit",
+    "pf_cousins": "{1} Cousins und Cousinen: {2}.",
+    "pf_children": "{1} Kinder aus einer anderen Beziehung: {2}.",
+    "pf_range": "{1}, zwischen {2} und {3} Jahre alt",
+    "partner_word": "Partner",
+    "grandkids_list": "Meine Enkelkinder: {1}.",
+    "grandkids_range": "Ich habe {1} Enkelkinder zwischen {2} und {3} Jahren.",
+    "ggkids_list": "Meine Urenkel: {1}.",
+    "ev_birth": "{1} kam zur Welt.",
+    "ev_birth_me": "Ich kam zur Welt.",
+    "ev_death": "{1} starb {2}.",
+    "ev_death_noage": "{1} starb.",
+    "ev_marr": "{1} und {2} heirateten.",
+    "ev_marr_me": "Ich heiratete {1}.",
+    "ev_div": "{1} und {2} ließen sich scheiden.",
+    "ev_div_me": "Ich ließ mich von {1} scheiden.",
+    "ev_own": "{1}.",
+    "i_was": "ich war {1}",
+    "i_was_0": "mein erstes Lebensjahr",
+    "before_birth": "vor meiner Geburt",
+    "family_none": "In diesen Jahren ist in der Familie nichts verzeichnet.",
+    "and": " und ",
+    "rel.focus": [
+        "ich",
+        "ich",
+        "ich"
+    ],
+    "rel.parent": [
+        "Vater",
+        "Mutter",
+        "Elternteil"
+    ],
+    "rel.stepparent": [
+        "Stiefvater",
+        "Stiefmutter",
+        "Stiefelternteil"
+    ],
+    "rel.grandparent": [
+        "Opa",
+        "Oma",
+        "Großelternteil"
+    ],
+    "rel.sibling": [
+        "Bruder",
+        "Schwester",
+        "Geschwister"
+    ],
+    "rel.half_sibling": [
+        "Halbbruder",
+        "Halbschwester",
+        "Halbgeschwister"
+    ],
+    "rel.sibling_spouse": [
+        "Schwager",
+        "Schwägerin",
+        "Schwager"
+    ],
+    "rel.aunt": [
+        "Onkel",
+        "Tante",
+        "Onkel/Tante"
+    ],
+    "rel.aunt_spouse": [
+        "Onkel",
+        "Tante",
+        "Onkel/Tante"
+    ],
+    "rel.cousin": [
+        "Cousin",
+        "Cousine",
+        "Cousin"
+    ],
+    "rel.nephew": [
+        "Neffe",
+        "Nichte",
+        "Neffe/Nichte"
+    ],
+    "rel.spouse": [
+        "Ehemann",
+        "Ehefrau",
+        "Partner"
+    ],
+    "rel.fiance": [
+        "Verlobter",
+        "Verlobte",
+        "verlobt"
+    ],
+    "rel.partner": [
+        "Partner",
+        "Partnerin",
+        "Partner"
+    ],
+    "rel.inlaw": [
+        "Schwiegervater",
+        "Schwiegermutter",
+        "Schwiegerelternteil"
+    ],
+    "rel.inlaw_pending": [
+        "{1} Vater",
+        "{1} Mutter",
+        "{1} Elternteil"
+    ],
+    "rel.partner_sibling": [
+        "Schwager",
+        "Schwägerin",
+        "Schwager"
+    ],
+    "rel.partner_sibling_pending": [
+        "{1} Bruder",
+        "{1} Schwester",
+        "{1} Geschwister"
+    ],
+    "rel.partner_sibling_spouse": [
+        "{1} Mann",
+        "{1} Frau",
+        "{1} Partner"
+    ],
+    "rel.partner_sibling_spouse_pending": [
+        "{1} Partner",
+        "{1} Partnerin",
+        "{1} Partner"
+    ],
+    "rel.partner_nephew": [
+        "{1} Neffe",
+        "{1} Nichte",
+        "{1} Neffe/Nichte"
+    ],
+    "rel.partner_cousin_spouse": [
+        "{1} Mann",
+        "{1} Frau",
+        "{1} Partner"
+    ],
+    "rel.partner_cousin_spouse_pending": [
+        "{1} Partner",
+        "{1} Partnerin",
+        "{1} Partner"
+    ],
+    "rel.partner_cousin_child": [
+        "{1} Sohn",
+        "{1} Tochter",
+        "{1} Kind"
+    ],
+    "rel.partner_grandparent": [
+        "{1} Opa",
+        "{1} Oma",
+        "{1} Großelternteil"
+    ],
+    "rel.partner_aunt": [
+        "{1} Onkel",
+        "{1} Tante",
+        "{1} Onkel/Tante"
+    ],
+    "rel.partner_cousin": [
+        "{1} Cousin",
+        "{1} Cousine",
+        "{1} Cousin"
+    ],
+    "rel.stepchild": [
+        "Stiefsohn",
+        "Stieftochter",
+        "Stiefkind"
+    ],
+    "rel.stepchild_pending": [
+        "{1} Sohn",
+        "{1} Tochter",
+        "{1} Kind"
+    ],
+    "rel.child": [
+        "Sohn",
+        "Tochter",
+        "Kind"
+    ],
+    "rel.child_spouse": [
+        "Schwiegersohn",
+        "Schwiegertochter",
+        "Schwiegerkind"
+    ],
+    "rel.grandchild": [
+        "Enkel",
+        "Enkelin",
+        "Enkelkind"
+    ],
+    "rel.grandchild_spouse": [
+        "Enkelschwiegersohn",
+        "Enkelschwiegertochter",
+        "angeheiratet"
+    ],
+    "rel.greatgrandchild": [
+        "Urenkel",
+        "Urenkelin",
+        "Urenkel"
+    ],
+    "later": "später"
+}

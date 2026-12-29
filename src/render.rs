@@ -1,5 +1,6 @@
 //! Charts as files: SVG, PDF (vector, fonts embedded) and PNG.
 
+use crate::i18n::{t, tf};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -82,7 +83,7 @@ fn fallback(c: char, used: &[usvg::fontdb::ID], db: &mut Arc<usvg::fontdb::Datab
 pub fn parse(svg: &str) -> Result<usvg::Tree, String> {
     let font_resolver = usvg::FontResolver { select_fallback: Box::new(fallback), ..usvg::FontResolver::default() };
     let options = usvg::Options { fontdb: fonts(), font_resolver, ..usvg::Options::default() };
-    usvg::Tree::from_str(svg, &options).map_err(|e| format!("Die Zeichnung konnte nicht gelesen werden: {e}"))
+    usvg::Tree::from_str(svg, &options).map_err(|e| tf!("Die Zeichnung konnte nicht gelesen werden: {e}"))
 }
 
 /// A PDF with one page. `page` is the paper size in mm (the chart is scaled to fit);
@@ -91,7 +92,7 @@ pub fn pdf(scene: &Scene, page: Option<(f32, f32)>) -> Result<Vec<u8>, String> {
     let tree = parse(&chart::to_svg(scene, page, false, true))?;
     // SVG sizes are in CSS pixels (96 per inch); a PDF counts in points (72 per inch).
     let page_options = svg2pdf::PageOptions { dpi: 96.0 };
-    svg2pdf::to_pdf(&tree, svg2pdf::ConversionOptions::default(), page_options).map_err(|e| format!("Das PDF konnte nicht erzeugt werden: {e}"))
+    svg2pdf::to_pdf(&tree, svg2pdf::ConversionOptions::default(), page_options).map_err(|e| tf!("Das PDF konnte nicht erzeugt werden: {e}"))
 }
 
 /// A PNG picture; `scale` 2.0 gives twice the resolution of the screen drawing. Very large
@@ -108,17 +109,17 @@ fn picture(tree: &usvg::Tree, scale: f32) -> Result<Vec<u8>, String> {
     let scale = scale.min(MAX_SIDE / longest).min((MAX_PIXELS as f32 * 0.99 / size.width() / size.height()).sqrt());
     // Whole pixels, with the drawing stretched to fill them: no empty line at the edge.
     let (w, h) = (((size.width() * scale).round() as u32).max(1), ((size.height() * scale).round() as u32).max(1));
-    let mut pixmap = resvg::tiny_skia::Pixmap::new(w, h).ok_or("Das Bild ist zu groß.")?;
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(w, h).ok_or(t!("Das Bild ist zu groß."))?;
     pixmap.fill(resvg::tiny_skia::Color::WHITE);
     resvg::render(tree, resvg::tiny_skia::Transform::from_scale(w as f32 / size.width(), h as f32 / size.height()), &mut pixmap.as_mut());
-    pixmap.encode_png().map_err(|e| format!("Das Bild konnte nicht geschrieben werden: {e}"))
+    pixmap.encode_png().map_err(|e| tf!("Das Bild konnte nicht geschrieben werden: {e}"))
 }
 
 /// A PDF from a finished SVG drawing (the decorated reports). The page is as large as the
 /// drawing says (`width`/`height` in mm).
 pub fn pdf_from_svg(svg: &str) -> Result<Vec<u8>, String> {
     let tree = parse(svg)?;
-    svg2pdf::to_pdf(&tree, svg2pdf::ConversionOptions::default(), svg2pdf::PageOptions { dpi: 96.0 }).map_err(|e| format!("Das PDF konnte nicht erzeugt werden: {e}"))
+    svg2pdf::to_pdf(&tree, svg2pdf::ConversionOptions::default(), svg2pdf::PageOptions { dpi: 96.0 }).map_err(|e| tf!("Das PDF konnte nicht erzeugt werden: {e}"))
 }
 
 /// A PNG picture of a finished SVG drawing, at most `max_side` pixels wide or high.

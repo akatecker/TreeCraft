@@ -1,5 +1,6 @@
 //! The tools that only read, and how persons, facts and records look as JSON.
 
+use crate::i18n::ta;
 use std::collections::{HashSet, VecDeque};
 
 use serde_json::{Map, Value, json};
@@ -328,7 +329,7 @@ pub fn type_of(name: &str) -> Option<RecordType> {
 
 pub fn list_records(cx: &mut Cx<'_>, args: &Args) -> Result<Value> {
     let tree = &*cx.tree;
-    let rtype = type_of(args.text("type")).ok_or_else(|| ApiError::arguments("Diesen Typ gibt es nicht."))?;
+    let rtype = type_of(args.text("type")).ok_or_else(|| ApiError::arguments(ta!("Diesen Typ gibt es nicht.")))?;
     let words: Vec<String> = fold(args.text("text")).split_whitespace().map(str::to_string).collect();
     let mut found: Vec<(String, &str)> = tree
         .of_type(rtype)
@@ -357,8 +358,8 @@ pub fn get_entry(cx: &mut Cx<'_>, args: &Args) -> Result<Value> {
     let record = cx.record(id)?;
     let tree = &*cx.tree;
     match record.rtype {
-        RecordType::Individual => return Err(ApiError::arguments(format!("„{id}“ ist eine Person. Lies sie mit get_person."))),
-        RecordType::Family => return Err(ApiError::arguments(format!("„{id}“ ist eine Familie. Lies sie mit get_family."))),
+        RecordType::Individual => return Err(ApiError::arguments(ta!("„{id}“ ist eine Person. Lies sie mit get_person."))),
+        RecordType::Family => return Err(ApiError::arguments(ta!("„{id}“ ist eine Familie. Lies sie mit get_family."))),
         _ => {}
     }
     let used = tree.backlinks(id);
@@ -443,7 +444,7 @@ pub fn relationship(cx: &mut Cx<'_>, args: &Args) -> Result<Value> {
     cx.person(to)?;
     let tree = &*cx.tree;
     let Some(path) = relation::find(tree, from, to) else {
-        return Ok(json!({ "related": false, "description": format!("{} und {} sind im Stammbaum nicht verbunden.", tree.person_name(from), tree.person_name(to)), "path": [] }));
+        return Ok(json!({ "related": false, "description": ta!("{} und {} sind im Stammbaum nicht verbunden.", tree.person_name(from), tree.person_name(to)), "path": [] }));
     };
     let steps: Vec<Value> = path
         .steps
@@ -458,7 +459,7 @@ pub fn relationship(cx: &mut Cx<'_>, args: &Args) -> Result<Value> {
         })
         .collect();
     let what = relation::describe(tree, &path);
-    Ok(json!({ "related": true, "relation": what, "description": format!("{} ist für {}: {what}.", tree.person_name(to), tree.person_name(from)), "path": steps }))
+    Ok(json!({ "related": true, "relation": what, "description": ta!("{} ist für {}: {what}.", tree.person_name(to), tree.person_name(from)), "path": steps }))
 }
 
 pub fn severity_name(severity: Severity) -> &'static str {
@@ -610,7 +611,7 @@ pub fn text_of(node: &Node) -> String {
 pub fn get_record(cx: &mut Cx<'_>, args: &Args) -> Result<Value> {
     let id = args.id("record");
     let record = match (cx.tree.get(id), id) {
-        (None, "HEAD") => cx.tree.header().ok_or_else(|| ApiError::not_found("Der Stammbaum hat keinen Dateikopf."))?,
+        (None, "HEAD") => cx.tree.header().ok_or_else(|| ApiError::not_found(ta!("Der Stammbaum hat keinen Dateikopf.")))?,
         _ => cx.record(id)?,
     };
     Ok(json!({ "id": id, "type": record.rtype.label(), "tag": record.node.tag, "gedcom": text_of(&record.node), "check": check_of(&record.node), "used_by": cx.tree.backlinks(id) }))
@@ -620,7 +621,7 @@ pub fn search_text(cx: &mut Cx<'_>, args: &Args) -> Result<Value> {
     let tree = &*cx.tree;
     let wanted = fold(args.text("text"));
     if wanted.trim().is_empty() {
-        return Err(ApiError::arguments("„text“ ist leer. Gib an, wonach gesucht werden soll."));
+        return Err(ApiError::arguments(ta!("„text“ ist leer. Gib an, wonach gesucht werden soll.")));
     }
     let rtype = args.opt("type").and_then(type_of);
     let mut found = Vec::new();
@@ -644,8 +645,7 @@ pub fn export_text(cx: &mut Cx<'_>, args: &Args) -> Result<Value> {
     let text = cx.store.gedcom_text(cx.tree.info.id)?;
     let limit = args.number("max_bytes", 200_000);
     if text.len() > limit {
-        return Err(ApiError::refused(format!(
-            "Der Stammbaum ist als GEDCOM {} Bytes groß, erlaubt sind {limit}. Hol einzelne Datensätze mit get_record, suche mit search_text, schreibe eine Datei mit export_file oder setze max_bytes höher (bis 5000000).",
+        return Err(ApiError::refused(ta!("Der Stammbaum ist als GEDCOM {} Bytes groß, erlaubt sind {limit}. Hol einzelne Datensätze mit get_record, suche mit search_text, schreibe eine Datei mit export_file oder setze max_bytes höher (bis 5000000).",
             text.len()
         )));
     }

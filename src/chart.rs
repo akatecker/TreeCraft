@@ -3,6 +3,7 @@
 //! A chart is laid out once into a `Scene`. The same scene is painted on screen and written
 //! as SVG (and from there as PDF or PNG), so what is printed is what is shown.
 
+use crate::i18n::tf;
 use std::collections::{BTreeMap, HashSet};
 
 use crate::model::{Name, Sex, Tree};
@@ -165,7 +166,7 @@ fn life_lines(tree: &Tree, xref: &str) -> (String, String) {
             let place = e.place.split(',').next().unwrap_or("").trim();
             let date = if e.date.first.map(|d| d.day > 0).unwrap_or(false) && e.date.kind == crate::date::Kind::Exact {
                 let d = e.date.first.unwrap();
-                if d.year < 0 { format!("{}.{}.{} v. Chr.", d.day, d.month, -d.year) } else { format!("{}.{}.{}", d.day, d.month, d.year) }
+                crate::date::day_short(d.day, d.month, &crate::date::year_name(d.year))
             } else {
                 e.date.short()
             };
@@ -302,7 +303,7 @@ pub fn ancestors(tree: &Tree, root: &str, generations: usize) -> Scene {
         let mut y = 0.0;
         place_ancestor(tree, root, 1, 0, generations.clamp(1, MAX_GENERATIONS), &mut y, &mut items, &mut Vec::new());
     }
-    finish(format!("Ahnentafel von {}", title_name(tree, root)), items)
+    finish(tf!("Ahnentafel von {}", title_name(tree, root)), items)
 }
 
 // ----- descendants -----
@@ -416,7 +417,7 @@ impl DescLayout<'_> {
 /// complete, and a line above the chart says so.
 pub fn descendants(tree: &Tree, root: &str, generations: usize) -> Scene {
     let generations = generations.clamp(1, MAX_GENERATIONS);
-    let title = format!("Nachkommen von {}", title_name(tree, root));
+    let title = tf!("Nachkommen von {}", title_name(tree, root));
     if tree.person(root).is_none() {
         return finish(title, Vec::new());
     }
@@ -431,8 +432,8 @@ pub fn descendants(tree: &Tree, root: &str, generations: usize) -> Scene {
         }
         layout.place(&node, 0, 0.0);
         let note = match (layout.cut, max < generations) {
-            (true, _) => format!("Zu viele Personen für ein Diagramm: Gezeigt sind nur die ersten {MAX_BOXES}."),
-            (false, true) => format!("Zu viele Personen für ein Diagramm: Gezeigt sind {max} von {generations} Generationen."),
+            (true, _) => tf!("Zu viele Personen für ein Diagramm: Gezeigt sind nur die ersten {MAX_BOXES}."),
+            (false, true) => tf!("Zu viele Personen für ein Diagramm: Gezeigt sind {max} von {generations} Generationen."),
             _ => String::new(),
         };
         if !note.is_empty() {
@@ -537,7 +538,7 @@ pub fn fan(tree: &Tree, root: &str, generations: usize, spread: f32) -> Scene {
         }
         current = next;
     }
-    finish(format!("Fächer der Ahnen von {}", title_name(tree, root)), items)
+    finish(tf!("Fächer der Ahnen von {}", title_name(tree, root)), items)
 }
 
 // ----- compact ancestors -----
@@ -601,7 +602,7 @@ pub fn compact(tree: &Tree, root: &str) -> Scene {
             person_box(tree, xref, x, y, &if more { format!("{number} ▲") } else { number.to_string() }, &mut items);
         }
     }
-    finish(format!("Kompakte Ahnentafel von {}", title_name(tree, root)), items)
+    finish(tf!("Kompakte Ahnentafel von {}", title_name(tree, root)), items)
 }
 
 // ----- time fan -----
@@ -697,7 +698,7 @@ pub fn time_fan(tree: &Tree, root: &str, generations: usize, spread: f32, rings:
     let generations = generations.clamp(2, TIME_FAN_GENERATIONS);
     let degree = opening(spread);
     let persons = time_fan_persons(tree, root, generations);
-    let title = format!("Zeitfächer der Ahnen von {}", title_name(tree, root));
+    let title = tf!("Zeitfächer der Ahnen von {}", title_name(tree, root));
     let Some(first) = persons.first() else { return finish(title, Vec::new()) };
     let depth = persons.iter().map(|p| p.generation).max().unwrap_or(0) + 1;
     let outer = 260.0 + 45.0 * depth.max(4) as f32;
@@ -860,7 +861,7 @@ pub fn relationship(tree: &Tree, path: &Path) -> Scene {
         person_box(tree, person, x, y, "", &mut items);
     }
     let title = match path.steps.last() {
-        Some((_, last)) => format!("{} ist {} von {}", title_name(tree, last), shortened(crate::relation::describe(tree, path), 160), title_name(tree, &path.start)),
+        Some((_, last)) => tf!("{} ist {} von {}", title_name(tree, last), shortened(crate::relation::describe(tree, path), 160), title_name(tree, &path.start)),
         None => title_name(tree, &path.start),
     };
     finish(title, items)

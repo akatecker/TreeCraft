@@ -1,7 +1,9 @@
-//! GEDCOM dates: reading, comparing and showing them in German.
+//! GEDCOM dates: reading, comparing and showing them in the language of the user.
 //!
 //! A date value is never changed by TreeCraft; this module only interprets it. Text that is
 //! not a GEDCOM date is shown as it is.
+
+use crate::i18n::{mark, t, tf, tr};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Calendar {
@@ -54,10 +56,61 @@ pub struct GedDate {
 const MONTHS: [&str; 12] = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const MONTHS_HEBREW: [&str; 13] = ["TSH", "CSH", "KSL", "TVT", "SHV", "ADR", "ADS", "NSN", "IYR", "SVN", "TMZ", "AAV", "ELL"];
 const MONTHS_FRENCH: [&str; 13] = ["VEND", "BRUM", "FRIM", "NIVO", "PLUV", "VENT", "GERM", "FLOR", "PRAI", "MESS", "THER", "FRUC", "COMP"];
-pub const MONTHS_DE: [&str; 12] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
-const MONTHS_HEBREW_DE: [&str; 13] = ["Tischri", "Cheschwan", "Kislew", "Tewet", "Schwat", "Adar", "Adar II", "Nisan", "Ijjar", "Siwan", "Tammus", "Aw", "Elul"];
-const MONTHS_FRENCH_DE: [&str; 13] =
-    ["Vendémiaire", "Brumaire", "Frimaire", "Nivôse", "Pluviôse", "Ventôse", "Germinal", "Floréal", "Prairial", "Messidor", "Thermidor", "Fructidor", "Ergänzungstage"];
+/// The names of the months, in the cases the Slavic languages need for them.
+const MONTH_NAMES: [[&str; 12]; 4] = [
+    [mark!("Januar"), mark!("Februar"), mark!("März"), mark!("April"), mark!("Mai"), mark!("Juni"), mark!("Juli"), mark!("August"), mark!("September"), mark!("Oktober"), mark!("November"), mark!("Dezember")],
+    [mark!("Januar##Genitiv"), mark!("Februar##Genitiv"), mark!("März##Genitiv"), mark!("April##Genitiv"), mark!("Mai##Genitiv"), mark!("Juni##Genitiv"), mark!("Juli##Genitiv"), mark!("August##Genitiv"), mark!("September##Genitiv"), mark!("Oktober##Genitiv"), mark!("November##Genitiv"), mark!("Dezember##Genitiv")],
+    [mark!("Januar##Lokativ"), mark!("Februar##Lokativ"), mark!("März##Lokativ"), mark!("April##Lokativ"), mark!("Mai##Lokativ"), mark!("Juni##Lokativ"), mark!("Juli##Lokativ"), mark!("August##Lokativ"), mark!("September##Lokativ"), mark!("Oktober##Lokativ"), mark!("November##Lokativ"), mark!("Dezember##Lokativ")],
+    [mark!("Januar##Instrumental"), mark!("Februar##Instrumental"), mark!("März##Instrumental"), mark!("April##Instrumental"), mark!("Mai##Instrumental"), mark!("Juni##Instrumental"), mark!("Juli##Instrumental"), mark!("August##Instrumental"), mark!("September##Instrumental"), mark!("Oktober##Instrumental"), mark!("November##Instrumental"), mark!("Dezember##Instrumental")],
+];
+const MONTHS_SHORT: [&str; 12] = [mark!("Jan##kurz"), mark!("Feb##kurz"), mark!("Mär##kurz"), mark!("Apr##kurz"), mark!("Mai##kurz"), mark!("Jun##kurz"), mark!("Jul##kurz"), mark!("Aug##kurz"), mark!("Sep##kurz"), mark!("Okt##kurz"), mark!("Nov##kurz"), mark!("Dez##kurz")];
+const MONTHS_HEBREW_NAMES: [&str; 13] = [mark!("Tischri"), mark!("Cheschwan"), mark!("Kislew"), mark!("Tewet"), mark!("Schwat"), mark!("Adar"), mark!("Adar II"), mark!("Nisan"), mark!("Ijjar"), mark!("Siwan"), mark!("Tammus"), mark!("Aw"), mark!("Elul")];
+const MONTHS_FRENCH_NAMES: [&str; 13] = [mark!("Vendémiaire"), mark!("Brumaire"), mark!("Frimaire"), mark!("Nivôse"), mark!("Pluviôse"), mark!("Ventôse"), mark!("Germinal"), mark!("Floréal"), mark!("Prairial"), mark!("Messidor"), mark!("Thermidor"), mark!("Fructidor"), mark!("Ergänzungstage")];
+
+/// The grammatical case of a month: "březen", "12. března", "po březnu", "před březnem".
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Case {
+    Nominative,
+    Genitive,
+    Locative,
+    Instrumental,
+}
+
+fn in_case(month: u32, case: Case) -> &'static str {
+    tr(MONTH_NAMES[case as usize][(month.clamp(1, 12) - 1) as usize])
+}
+
+/// "März"
+pub fn month_name(month: u32) -> &'static str {
+    in_case(month, Case::Nominative)
+}
+
+/// "Mär"
+pub fn month_short(month: u32) -> &'static str {
+    tr(MONTHS_SHORT[(month.clamp(1, 12) - 1) as usize])
+}
+
+/// "12. März", without a year.
+pub fn day_and_month(day: u32, month: u32) -> String {
+    let month = in_case(month, Case::Genitive);
+    tf!("{day}. {month}")
+}
+
+/// "12. März 1850" for a day of the Gregorian calendar.
+pub fn day_text(year: i32, month: u32, day: u32) -> String {
+    DatePart { calendar: Calendar::Gregorian, day, month, year }.display()
+}
+
+/// "12.3.1850" with the year as it is written.
+pub fn day_short(day: u32, month: u32, year: &str) -> String {
+    tf!("{day}.{month}.{year}##Eingabe")
+}
+
+/// "1850", "44 v. Chr."
+pub fn year_name(year: i32) -> String {
+    let n = year.unsigned_abs();
+    if year < 0 { tf!("{n} v. Chr.") } else { year.to_string() }
+}
 
 /// Julian day number of a Gregorian calendar date.
 pub fn gregorian_to_jd(year: i32, month: u32, day: u32) -> i32 {
@@ -129,32 +182,31 @@ impl DatePart {
         }
     }
 
-    /// German text, e.g. "12. März 1850".
+    /// The text for the user, e.g. "12. März 1850".
     pub fn display(&self) -> String {
-        let mut out = String::new();
-        if self.day > 0 {
-            out.push_str(&format!("{}. ", self.day));
-        }
-        if self.month > 0 {
-            let name = match self.calendar {
-                Calendar::Hebrew => MONTHS_HEBREW_DE.get(self.month as usize - 1),
-                Calendar::French => MONTHS_FRENCH_DE.get(self.month as usize - 1),
-                _ => MONTHS_DE.get(self.month as usize - 1),
-            };
-            out.push_str(name.copied().unwrap_or("?"));
-            out.push(' ');
-        }
-        if self.year < 0 {
-            out.push_str(&format!("{} v. Chr.", -self.year));
-        } else {
-            out.push_str(&self.year.to_string());
-        }
-        match self.calendar {
-            Calendar::Julian => out.push_str(" (jul.)"),
-            Calendar::Hebrew => out.push_str(" (jüd.)"),
-            Calendar::French => out.push_str(" (frz. Rep.)"),
-            Calendar::Gregorian => {}
-        }
+        self.in_case(Case::Nominative)
+    }
+
+    /// The same after a word like "vor", which changes the month in some languages.
+    fn in_case(&self, case: Case) -> String {
+        let (day, year) = (self.day, year_name(self.year));
+        let case = if day > 0 && case == Case::Nominative { Case::Genitive } else { case };
+        let month = match self.calendar {
+            Calendar::Hebrew => MONTHS_HEBREW_NAMES.get((self.month as usize).wrapping_sub(1)).map_or("?", |m| tr(m)),
+            Calendar::French => MONTHS_FRENCH_NAMES.get((self.month as usize).wrapping_sub(1)).map_or("?", |m| tr(m)),
+            _ => in_case(self.month, case),
+        };
+        let mut out = match (self.day, self.month) {
+            (0, 0) => year,
+            (0, _) => tf!("{month} {year}"),
+            _ => tf!("{day}. {month} {year}"),
+        };
+        out.push_str(match self.calendar {
+            Calendar::Julian => t!(" (jul.)"),
+            Calendar::Hebrew => t!(" (jüd.)"),
+            Calendar::French => t!(" (frz. Rep.)"),
+            Calendar::Gregorian => "",
+        });
         out
     }
 
@@ -347,22 +399,28 @@ impl GedDate {
         })
     }
 
-    /// German text for the user.
+    /// The text for the user.
     pub fn display(&self) -> String {
         let Some(first) = self.first else { return self.phrase.clone() };
-        let a = first.display();
-        let b = self.second.map(|p| p.display()).unwrap_or_default();
+        let case = match self.kind {
+            Kind::Exact | Kind::Interpreted | Kind::Phrase | Kind::Calculated | Kind::Estimated => Case::Nominative,
+            Kind::About | Kind::From | Kind::To | Kind::FromTo => Case::Genitive,
+            Kind::After => Case::Locative,
+            Kind::Before | Kind::Between => Case::Instrumental,
+        };
+        let a = first.in_case(case);
+        let b = self.second.map(|p| p.in_case(case)).unwrap_or_default();
         let mut out = match self.kind {
             Kind::Exact | Kind::Interpreted | Kind::Phrase => a,
-            Kind::About => format!("um {a}"),
-            Kind::Calculated => format!("berechnet {a}"),
-            Kind::Estimated => format!("geschätzt {a}"),
-            Kind::Before => format!("vor {a}"),
-            Kind::After => format!("nach {a}"),
-            Kind::Between => format!("zwischen {a} und {b}"),
-            Kind::From => format!("ab {a}"),
-            Kind::To => format!("bis {a}"),
-            Kind::FromTo => format!("von {a} bis {b}"),
+            Kind::About => tf!("um {a}"),
+            Kind::Calculated => tf!("berechnet {a}"),
+            Kind::Estimated => tf!("geschätzt {a}"),
+            Kind::Before => tf!("vor {a}"),
+            Kind::After => tf!("nach {a}"),
+            Kind::Between => tf!("zwischen {a} und {b}"),
+            Kind::From => tf!("ab {a}"),
+            Kind::To => tf!("bis {a}"),
+            Kind::FromTo => tf!("von {a} bis {b}"),
         };
         if !self.phrase.is_empty() {
             out.push_str(&format!(" ({})", self.phrase));
@@ -373,7 +431,7 @@ impl GedDate {
     /// Short form for lists and charts: the year with a mark for uncertain dates.
     pub fn short(&self) -> String {
         let Some(year) = self.year() else { return String::new() };
-        let y = if year < 0 { format!("{} v. Chr.", -year) } else { year.to_string() };
+        let y = year_name(year);
         match self.kind {
             Kind::About | Kind::Calculated | Kind::Estimated => format!("~{y}"),
             Kind::Before | Kind::To => format!("<{y}"),
@@ -410,8 +468,43 @@ pub fn gedcom_day(year: i32, month: u32, day: u32) -> String {
     format!("{day} {} {year}", MONTHS[(month.clamp(1, 12) - 1) as usize])
 }
 
+/// How dates that are not one exact day are typed: the first way is the one shown, the others
+/// (after a "|") are understood as well.
+const TYPED: [(&str, &str); 9] = [
+    ("ABT", mark!("um {a}|ca. {a}|ca {a}|circa {a}##Eingabe")),
+    ("BEF", mark!("vor {a}##Eingabe")),
+    ("AFT", mark!("nach {a}##Eingabe")),
+    ("FROM", mark!("ab {a}|von {a}|seit {a}##Eingabe")),
+    ("TO", mark!("bis {a}##Eingabe")),
+    ("EST", mark!("geschätzt {a}##Eingabe")),
+    ("CAL", mark!("berechnet {a}##Eingabe")),
+    ("FROM TO", mark!("von {a} bis {b}|{a} bis {b}|von {a} - {b}|von {a}-{b}##Eingabe")),
+    ("BET AND", mark!("zwischen {a} und {b}|{a} und {b}|zwischen {a} - {b}|zwischen {a}-{b}##Eingabe")),
+];
+/// Understood in every language.
+const TYPED_RANGES: [&str; 5] = ["{a} - {b}", "{a}-{b}", "{a} – {b}", "{a}–{b}", "{a} — {b}"];
+
+/// The date in "vor {a}": what is typed without the words around it.
+fn between_words<'a>(text: &'a str, pattern: &str) -> Option<&'a str> {
+    let (before, after) = pattern.split_once("{a}")?;
+    Some(text.strip_prefix(before.to_lowercase().as_str())?.strip_suffix(after.to_lowercase().as_str())?.trim())
+}
+
+fn typed_single(text: &str, pattern: &str) -> Option<String> {
+    simple_date(between_words(text, pattern)?)
+}
+
+fn typed_range(text: &str, pattern: &str) -> Option<(String, String)> {
+    let (before, rest) = pattern.split_once("{a}")?;
+    let (mid, after) = rest.split_once("{b}")?;
+    let inner = text.strip_prefix(before.to_lowercase().as_str())?.strip_suffix(after.to_lowercase().as_str())?;
+    let mid = mid.to_lowercase();
+    inner.match_indices(&mid).find_map(|(at, _)| Some((simple_date(inner[..at].trim())?, simple_date(inner[at + mid.len()..].trim())?)))
+}
+
 /// Turns what a user types into a GEDCOM date where that is safe: "12.3.1850", "3.1850",
 /// "12. März 1850", "um 1850", "vor 1900", "1850-1860". Anything else is returned unchanged.
+/// The words are those of the language of the program; the German ones always work.
 pub fn normalise_input(input: &str) -> String {
     let text = input.trim();
     if text.is_empty() || GedDate::parse(text).first.is_some() {
@@ -421,23 +514,39 @@ pub fn normalise_input(input: &str) -> String {
         return date;
     }
     let lower = text.to_lowercase();
-    for (prefix, keyword) in [("um ", "ABT"), ("ca. ", "ABT"), ("ca ", "ABT"), ("circa ", "ABT"), ("vor ", "BEF"), ("nach ", "AFT"), ("ab ", "FROM"), ("von ", "FROM"), ("seit ", "FROM"), ("bis ", "TO"), ("geschätzt ", "EST"), ("berechnet ", "CAL")] {
-        if let Some(rest) = lower.strip_prefix(prefix) {
-            if let Some(part) = simple_date(rest.trim()) {
-                return format!("{keyword} {part}");
+    // The language of the user first: "do 1900" and the like can mean something else elsewhere.
+    for german in [false, true] {
+        for (keyword, key) in TYPED {
+            let ways = if german { key.split("##").next().unwrap_or(key) } else { tr(key) };
+            for way in ways.split('|') {
+                match keyword.split_once(' ') {
+                    None => {
+                        if let Some(date) = typed_single(&lower, way) {
+                            return format!("{keyword} {date}");
+                        }
+                    }
+                    Some((from, to)) => {
+                        if let Some((a, b)) = typed_range(&lower, way) {
+                            return format!("{from} {a} {to} {b}");
+                        }
+                    }
+                }
             }
         }
     }
-    for sep in [" - ", "-", " bis ", " und "] {
-        if let Some((a, b)) = lower.split_once(sep) {
-            let a = a.trim_start_matches("zwischen ").trim_start_matches("von ");
-            if let (Some(a), Some(b)) = (simple_date(a.trim()), simple_date(b.trim())) {
-                let range = lower.starts_with("von ") || sep == " bis ";
-                return if range { format!("FROM {a} TO {b}") } else { format!("BET {a} AND {b}") };
-            }
+    for way in TYPED_RANGES {
+        if let Some((a, b)) = typed_range(&lower, way) {
+            return format!("BET {a} AND {b}");
         }
     }
     simple_date(text).unwrap_or_else(|| text.to_string())
+}
+
+/// The way a date is typed: "vor 1850" for "BEF" and "1850".
+pub fn typed(keyword: &str, a: &str, b: &str) -> String {
+    let Some((_, key)) = TYPED.iter().find(|t| t.0 == keyword) else { return a.to_string() };
+    let way = tr(key).split('|').next().unwrap_or("{a}");
+    way.replace("{a}", a).replace("{b}", b)
 }
 
 /// "1850-03-12" and "1850-03", as computers write dates; "1850-60" means 1850 to 1860.
@@ -471,8 +580,11 @@ fn typed_form(value: &str) -> Option<String> {
         let number = |n: &str| (!n.is_empty() && n.len() <= 4 && n.chars().all(|c| c.is_ascii_digit())).then(|| n.to_string());
         match parts.as_slice() {
             [y] => number(y),
-            [m, y] => Some(format!("{}.{}", month(m)?, number(y)?)),
-            [d, m, y] => Some(format!("{}.{}.{}", number(d)?, month(m)?, number(y)?)),
+            [m, y] => {
+                let (month, year) = (month(m)?, number(y)?);
+                Some(tf!("{month}.{year}##Eingabe"))
+            }
+            [d, m, y] => Some(day_short(number(d)?.parse().ok()?, month(m)? as u32, &number(y)?)),
             _ => None,
         }
     };
@@ -482,29 +594,65 @@ fn typed_form(value: &str) -> Option<String> {
     }
     if let Some(rest) = value.strip_prefix("FROM ") {
         if let Some((a, b)) = rest.split_once(" TO ") {
-            return Some(format!("von {} bis {}", simple(a)?, simple(b)?));
+            return Some(typed("FROM TO", &simple(a)?, &simple(b)?));
         }
     }
-    for (keyword, word) in [("ABT ", "um "), ("BEF ", "vor "), ("AFT ", "nach "), ("FROM ", "ab "), ("TO ", "bis "), ("EST ", "geschätzt "), ("CAL ", "berechnet ")] {
-        if let Some(rest) = value.strip_prefix(keyword) {
-            return Some(format!("{word}{}", simple(rest)?));
+    if let Some((keyword, rest)) = value.split_once(' ') {
+        if TYPED.iter().any(|t| t.0 == keyword) {
+            return Some(typed(keyword, &simple(rest)?, ""));
         }
     }
     simple(value)
 }
 
-/// "12.3.1850", "3.1850", "12. März 1850", "März 1850", "1850" as GEDCOM.
+/// The number of a month by its name in the language of the user (in any case, or its first
+/// letters if they fit no other month), in German or as in GEDCOM.
+fn month_by_name(name: &str) -> Option<u32> {
+    let number = |i: usize| i as u32 + 1;
+    let local = |case: usize, i: usize| tr(MONTH_NAMES[case][i]).to_lowercase();
+    if let Some(i) = (0..12).find(|i| (0..4).any(|case| local(case, *i) == name) || tr(MONTHS_SHORT[*i]).to_lowercase() == name) {
+        return Some(number(i));
+    }
+    let long = name.chars().count() >= 3;
+    let mut fits = (0..12).filter(|i| long && (0..4).any(|case| local(case, *i).starts_with(name)));
+    if let (Some(i), None) = (fits.next(), fits.next()) {
+        return Some(number(i));
+    }
+    let german = |i: &usize| MONTH_NAMES[0][*i].to_lowercase();
+    (0..12).find(|i| german(i) == name || (long && german(i).starts_with(name))).or_else(|| MONTHS.iter().position(|m| m.to_lowercase() == name)).map(number)
+}
+
+/// "12.3.1850", "3.1850", "12. März 1850", "März 1850", "1850" as GEDCOM; also with the year
+/// first ("1850.3.12") and with small words in between ("12 de marzo de 1850").
 fn simple_date(text: &str) -> Option<String> {
+    const SMALL_WORDS: [&str; 16] = ["de", "del", "di", "of", "the", "in", "roku", "r", "rok", "god", "godine", "leta", "року", "р", "рік", "године"];
     let lower = text.to_lowercase();
-    let cleaned = lower.replace(['.', '/'], " ");
-    let parts: Vec<&str> = cleaned.split_whitespace().collect();
-    let num = |s: &str| s.parse::<u32>().ok();
-    let month = |s: &str| -> Option<u32> {
-        if let Some(n) = num(s) {
-            return (1..=12).contains(&n).then_some(n);
+    let cleaned = lower.replace(['.', '/', ',', '\u{a0}'], " ");
+    let mut parts: Vec<&str> = cleaned.split_whitespace().collect();
+    if parts.len() > 1 {
+        parts.retain(|p| !SMALL_WORDS.contains(p));
+    }
+    // "1er mars", "12th March"
+    if parts.len() == 3 {
+        for part in &mut parts {
+            if let Some(n) = ["er", "st", "nd", "rd", "th", "º", "°"].iter().find_map(|end| part.strip_suffix(end)).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+                *part = n;
+            }
         }
-        MONTHS_DE.iter().position(|m| m.to_lowercase() == s || (s.len() >= 3 && m.to_lowercase().starts_with(s))).map(|i| i as u32 + 1).or_else(|| MONTHS.iter().position(|m| m.to_lowercase() == s).map(|i| i as u32 + 1))
+    }
+    let num = |s: &str| s.parse::<u32>().ok();
+    let month = |s: &str| match num(s) {
+        Some(n) => (1..=12).contains(&n).then_some(n),
+        None => month_by_name(s),
     };
+    let is_year = |s: &str| s.len() == 4 && num(s).is_some();
+    // The year first, or an English "March 12 1850".
+    match parts.as_slice() {
+        [y, m, d] if is_year(y) && !is_year(d) => parts = vec![d, m, y],
+        [y, m] if is_year(y) && !is_year(m) => parts = vec![m, y],
+        [m, d, y] if num(m).is_none() && num(d).is_some() => parts = vec![d, m, y],
+        _ => {}
+    }
     let year = |s: &str| num(s).filter(|_| s.len() <= 4);
     match parts.as_slice() {
         [y] => Some(year(y)?.to_string()),

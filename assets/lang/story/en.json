@@ -1,0 +1,274 @@
+{
+    "genitive": [
+        {
+            "as": "{1}’s"
+        }
+    ],
+    "who_ref": "{1} {2}",
+    "who": "{1} {2}",
+    "who_age": "{1} {2} ({3})",
+    "who_ref_age": "{1} {2} ({3})",
+    "h_me": "Me",
+    "h_parents": "Parents and siblings",
+    "h_relatives": "Grandparents and other relatives",
+    "h_descendants": "Children and grandchildren",
+    "h_family": "What happened in the family in the last {1} years",
+    "h_world": "What happened in the world in the last {1} years",
+    "intro": "It is the year {1}. I am {2} and I am {3}.",
+    "intro_noage": "It is the year {1}. I am {2}.",
+    "unborn_me": "It is the year {1}. I am not born yet – I will be born in {2}.",
+    "dead_me": "It is the year {1}. I am no longer alive, I died in {2}.",
+    "age_0": "not yet one year old",
+    "age_1": "1 year old",
+    "age_n": "{1} years old",
+    "approx": "about {1}",
+    "baby": "baby",
+    "live_in": "I live in {1}.",
+    "born_in": "I was born in {1}.",
+    "last_place": "The last known place in my life is {1} ({2} {3}).",
+    "occupation": "My occupation: {1}.",
+    "married": "I have been married to {1} since {2}.",
+    "partner": "I have been living with {1} since {2} at the latest.",
+    "divorced": "I have been divorced from {1} since {2}.",
+    "widowed": "I am widowed: {1} died in {2}.",
+    "single": "I am single.",
+    "engaged": "I am engaged to {1}, we plan to marry in {2}.",
+    "engaged_now": "I am engaged to {1}, we plan to marry later this year.",
+    "together": "I am in a relationship with {1}.",
+    "kids": "I have {1}: {2}.",
+    "kids_1": "one child",
+    "kids_n": "{1} children",
+    "my": [
+        "My",
+        "My",
+        "My"
+    ],
+    "is_age": "{1} is {2}.",
+    "is_age_occ": "{1} is {2} and works as {3}.",
+    "no_dates": "Nothing is known about the life dates of {1}.",
+    "died": "{1} died in {2} {3}{4}.",
+    "died_unknown": "{1} has died, the date is not known.",
+    "died_0": "as an infant",
+    "died_1": "aged 1",
+    "died_n": "aged {1}",
+    "when_i": ", when I was {1}",
+    "when_i_0": ", in my first year",
+    "before_me": ", before I was born",
+    "parents_married": "My parents have been married since {1}.",
+    "parents_divorced": "My parents have been divorced since {1}.",
+    "step_0": "My father is married to {1}.",
+    "step_1": "My mother is married to {1}.",
+    "siblings": "My siblings: {1}.",
+    "siblings_none": "I have no siblings.",
+    "detail": "{1}: {2}.",
+    "grandparents": "Of my grandparents, {1} are still alive.",
+    "grandparents_1": "Of my grandparents, {1} is still alive.",
+    "grandparents_none": "My grandparents are no longer alive.",
+    "side": "{1}: {2}.",
+    "side_0": "On my father’s side",
+    "side_1": "On my mother’s side",
+    "also": "and {1}",
+    "cousins_range": "{1} cousins aged between {2} and {3}",
+    "nephews_list": "My nephews and nieces: {1}.",
+    "nephews_range": "I have {1} nephews and nieces aged between {2} and {3}.",
+    "h_partner": "The family of {1}",
+    "pf_parents": "{1} parents: {2}.",
+    "pf_siblings": "{1} siblings: {2}.",
+    "pf_grandparents": "{1} grandparents: {2}.",
+    "pf_aunts": "{1} uncles and aunts: {2}.",
+    "pf_nephews": "{1} nephews and nieces: {2}.",
+    "pf_cousin_kids": "Children of {1} cousins: {2}.",
+    "with": "with",
+    "pf_cousins": "{1} cousins: {2}.",
+    "pf_children": "{1} children from another relationship: {2}.",
+    "pf_range": "{1}, aged between {2} and {3}",
+    "partner_word": "partner",
+    "grandkids_list": "My grandchildren: {1}.",
+    "grandkids_range": "I have {1} grandchildren aged between {2} and {3}.",
+    "ggkids_list": "My great-grandchildren: {1}.",
+    "ev_birth": "{1} was born.",
+    "ev_birth_me": "I was born.",
+    "ev_death": "{1} died {2}.",
+    "ev_death_noage": "{1} died.",
+    "ev_marr": "{1} and {2} married.",
+    "ev_marr_me": "I married {1}.",
+    "ev_div": "{1} and {2} divorced.",
+    "ev_div_me": "I divorced {1}.",
+    "ev_own": "{1}.",
+    "i_was": "I was {1}",
+    "i_was_0": "my first year",
+    "before_birth": "before my birth",
+    "family_none": "Nothing is recorded in the family for these years.",
+    "and": " and ",
+    "rel.focus": [
+        "me",
+        "me",
+        "me"
+    ],
+    "rel.parent": [
+        "father",
+        "mother",
+        "parent"
+    ],
+    "rel.stepparent": [
+        "stepfather",
+        "stepmother",
+        "stepparent"
+    ],
+    "rel.grandparent": [
+        "grandpa",
+        "grandma",
+        "grandparent"
+    ],
+    "rel.sibling": [
+        "brother",
+        "sister",
+        "sibling"
+    ],
+    "rel.half_sibling": [
+        "half-brother",
+        "half-sister",
+        "half-sibling"
+    ],
+    "rel.sibling_spouse": [
+        "brother-in-law",
+        "sister-in-law",
+        "sibling-in-law"
+    ],
+    "rel.aunt": [
+        "uncle",
+        "aunt",
+        "aunt/uncle"
+    ],
+    "rel.aunt_spouse": [
+        "uncle",
+        "aunt",
+        "aunt/uncle"
+    ],
+    "rel.cousin": [
+        "cousin",
+        "cousin",
+        "cousin"
+    ],
+    "rel.nephew": [
+        "nephew",
+        "niece",
+        "nephew/niece"
+    ],
+    "rel.spouse": [
+        "husband",
+        "wife",
+        "partner"
+    ],
+    "rel.fiance": [
+        "fiancé",
+        "fiancée",
+        "engaged"
+    ],
+    "rel.partner": [
+        "partner",
+        "partner",
+        "partner"
+    ],
+    "rel.inlaw": [
+        "father-in-law",
+        "mother-in-law",
+        "parent-in-law"
+    ],
+    "rel.inlaw_pending": [
+        "{1} father",
+        "{1} mother",
+        "{1} parent"
+    ],
+    "rel.partner_sibling": [
+        "brother-in-law",
+        "sister-in-law",
+        "sibling-in-law"
+    ],
+    "rel.partner_sibling_pending": [
+        "{1} brother",
+        "{1} sister",
+        "{1} sibling"
+    ],
+    "rel.partner_sibling_spouse": [
+        "{1} husband",
+        "{1} wife",
+        "{1} partner"
+    ],
+    "rel.partner_sibling_spouse_pending": [
+        "{1} partner",
+        "{1} partner",
+        "{1} partner"
+    ],
+    "rel.partner_nephew": [
+        "{1} nephew",
+        "{1} niece",
+        "{1} nephew/niece"
+    ],
+    "rel.partner_cousin_spouse": [
+        "{1} husband",
+        "{1} wife",
+        "{1} partner"
+    ],
+    "rel.partner_cousin_spouse_pending": [
+        "{1} partner",
+        "{1} partner",
+        "{1} partner"
+    ],
+    "rel.partner_cousin_child": [
+        "{1} son",
+        "{1} daughter",
+        "{1} child"
+    ],
+    "rel.partner_grandparent": [
+        "{1} grandpa",
+        "{1} grandma",
+        "{1} grandparent"
+    ],
+    "rel.partner_aunt": [
+        "{1} uncle",
+        "{1} aunt",
+        "{1} aunt/uncle"
+    ],
+    "rel.partner_cousin": [
+        "{1} cousin",
+        "{1} cousin",
+        "{1} cousin"
+    ],
+    "rel.stepchild": [
+        "stepson",
+        "stepdaughter",
+        "stepchild"
+    ],
+    "rel.stepchild_pending": [
+        "{1} son",
+        "{1} daughter",
+        "{1} child"
+    ],
+    "rel.child": [
+        "son",
+        "daughter",
+        "child"
+    ],
+    "rel.child_spouse": [
+        "son-in-law",
+        "daughter-in-law",
+        "child-in-law"
+    ],
+    "rel.grandchild": [
+        "grandson",
+        "granddaughter",
+        "grandchild"
+    ],
+    "rel.grandchild_spouse": [
+        "grandson-in-law",
+        "granddaughter-in-law",
+        "grandchild-in-law"
+    ],
+    "rel.greatgrandchild": [
+        "great-grandson",
+        "great-granddaughter",
+        "great-grandchild"
+    ],
+    "later": "later"
+}

@@ -13,6 +13,7 @@ mod plates;
 mod scenery;
 mod wood;
 
+use crate::i18n::{tr, tn, t, mark, tf};
 use std::collections::HashSet;
 
 use crate::chart::shortened;
@@ -37,8 +38,8 @@ impl Kind {
     /// The text of the choice in a form.
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Ancestors => "Ahnenbaum – die Person am Stamm, ihre Vorfahren in der Krone",
-            Kind::Descendants => "Stammbaum – die Person mit Ehepartnern an der Wurzel, ihre Nachkommen in den Ästen",
+            Kind::Ancestors => t!("Ahnenbaum – die Person am Stamm, ihre Vorfahren in der Krone"),
+            Kind::Descendants => t!("Stammbaum – die Person mit Ehepartnern an der Wurzel, ihre Nachkommen in den Ästen"),
         }
     }
 }
@@ -83,8 +84,8 @@ impl Format {
 
     pub fn name(self) -> &'static str {
         match self {
-            Format::Roll914 => "Rolle 914",
-            Format::Roll610 => "Rolle 610",
+            Format::Roll914 => t!("Rolle 914"),
+            Format::Roll610 => t!("Rolle 610"),
             Format::A0 => "A0",
             Format::A1 => "A1",
             Format::A2 => "A2",
@@ -117,13 +118,13 @@ impl Format {
     /// The text of the choice in a form.
     pub fn label(self) -> &'static str {
         match self {
-            Format::Roll914 => "Plotterrolle 914 mm (914 × 1292 mm, A0 vergrößert)",
-            Format::Roll610 => "Plotterrolle 610 mm (610 × 863 mm, A1 vergrößert)",
-            Format::A0 => "A0 (841 × 1189 mm)",
-            Format::A1 => "A1 (594 × 841 mm)",
-            Format::A2 => "A2 (420 × 594 mm)",
-            Format::A3 => "A3 (297 × 420 mm)",
-            Format::A4 => "A4 (210 × 297 mm)",
+            Format::Roll914 => t!("Plotterrolle 914 mm (914 × 1292 mm, A0 vergrößert)"),
+            Format::Roll610 => t!("Plotterrolle 610 mm (610 × 863 mm, A1 vergrößert)"),
+            Format::A0 => t!("A0 (841 × 1189 mm)"),
+            Format::A1 => t!("A1 (594 × 841 mm)"),
+            Format::A2 => t!("A2 (420 × 594 mm)"),
+            Format::A3 => t!("A3 (297 × 420 mm)"),
+            Format::A4 => t!("A4 (210 × 297 mm)"),
         }
     }
 }
@@ -140,8 +141,8 @@ impl Orientation {
 
     pub fn label(self) -> &'static str {
         match self {
-            Orientation::Landscape => "Querformat",
-            Orientation::Portrait => "Hochformat",
+            Orientation::Landscape => t!("Querformat"),
+            Orientation::Portrait => t!("Hochformat"),
         }
     }
 }
@@ -161,8 +162,8 @@ impl Paper {
 
     pub fn label(self) -> &'static str {
         match self {
-            Paper::Parchment => "Pergamentton",
-            Paper::White => "weiß (zum Druck auf getöntem Papier)",
+            Paper::Parchment => t!("Pergamentton"),
+            Paper::White => t!("weiß (zum Druck auf getöntem Papier)"),
         }
     }
 }
@@ -187,14 +188,14 @@ pub const MAX_TITLE_CHARS: usize = 120;
 pub const MAX_SUBTITLE_CHARS: usize = 160;
 
 /// Texts for a form (from the setup page of the original).
-pub const NAME: &str = "Kupferstich-Stammbaum";
-pub const DESCRIPTION: &str = "Ein feierlicher Stammbaum im Stil eines Kupferstichs: Stamm und Wurzeln, Äste mit rankenden Blättern, barocke Kartuschen mit Namen, Daten, Orten und Ehen.";
-pub const GENERATIONS_HINT: &str = "Mehr Generationen machen die Schrift kleiner. Auf A1 bleiben etwa fünf Generationen Vorfahren (31 Personen) oder 60–80 Nachkommen gut lesbar.";
-pub const TITLE_HINT: &str = "automatisch, z. B. „Stammbaum der Familie Baumgartner“";
-pub const SUBTITLE_HINT: &str = "automatisch";
+pub const NAME: &str = mark!("Kupferstich-Stammbaum");
+pub const DESCRIPTION: &str = mark!("Ein feierlicher Stammbaum im Stil eines Kupferstichs: Stamm und Wurzeln, Äste mit rankenden Blättern, barocke Kartuschen mit Namen, Daten, Orten und Ehen.");
+pub const GENERATIONS_HINT: &str = mark!("Mehr Generationen machen die Schrift kleiner. Auf A1 bleiben etwa fünf Generationen Vorfahren (31 Personen) oder 60–80 Nachkommen gut lesbar.");
+pub const TITLE_HINT: &str = mark!("automatisch, z. B. „Stammbaum der Familie Baumgartner“");
+pub const SUBTITLE_HINT: &str = mark!("automatisch");
 
 /// The legend at the lower left.
-const LEGEND: &str = "* geboren   ~ getauft   † gestorben   ∞ verheiratet";
+const LEGEND: &str = mark!("* geboren   ~ getauft   † gestorben   ∞ verheiratet");
 
 /// The options of the report, as the setup form of the original offers them.
 #[derive(Clone, Debug, PartialEq)]
@@ -257,9 +258,9 @@ pub fn automatic_titles(tree: &Tree, root: &str, options: &Options) -> (String, 
     match options.kind {
         Kind::Ancestors => {
             let n = options.generations();
-            (format!("Ahnenbaum von {name}"), if n == 1 { format!("Vorfahren in {n} Generation") } else { format!("Vorfahren in {n} Generationen") })
+            (tf!("Ahnenbaum von {name}"), tn!(n, "Vorfahren in {n} Generation", "Vorfahren in {n} Generationen"))
         }
-        Kind::Descendants => (if surname.is_empty() { format!("Stammbaum von {name}") } else { format!("Stammbaum der Familie {surname}") }, format!("Die Nachkommen von {name}")),
+        Kind::Descendants => (if surname.is_empty() { tf!("Stammbaum von {name}") } else { tf!("Stammbaum der Familie {surname}") }, tf!("Die Nachkommen von {name}")),
     }
 }
 
@@ -287,7 +288,7 @@ struct Drawing {
 
 fn draw(tree: &Tree, root: &str, options: &Options) -> Result<Drawing, String> {
     if tree.person(root).is_none() {
-        return Err(format!("Die Person {root} gibt es in diesem Stammbaum nicht."));
+        return Err(tf!("Die Person {root} gibt es in diesem Stammbaum nicht."));
     }
     let wanted = options.generations();
     let mut generations = wanted;
@@ -302,11 +303,11 @@ fn draw(tree: &Tree, root: &str, options: &Options) -> Result<Drawing, String> {
         }
         generations -= 1;
     };
-    let mut legend = LEGEND.to_string();
+    let mut legend = tr(LEGEND).to_string();
     if !all {
-        legend.push_str(&format!("   ·   Zu viele Personen für ein Blatt: gezeigt sind die ersten {MAX_PERSONS}."));
+        legend.push_str(&tf!("   ·   Zu viele Personen für ein Blatt: gezeigt sind die ersten {MAX_PERSONS}."));
     } else if generations < wanted {
-        legend.push_str(&format!("   ·   Zu viele Personen für ein Blatt: gezeigt sind {generations} von {wanted} Generationen."));
+        legend.push_str(&tf!("   ·   Zu viele Personen für ein Blatt: gezeigt sind {generations} von {wanted} Generationen."));
     }
     let (auto_title, auto_subtitle) = automatic_titles(tree, root, options);
     let cut = |text: &str, max: usize| -> String { text.trim().chars().take(max).collect() };
@@ -328,7 +329,7 @@ fn draw(tree: &Tree, root: &str, options: &Options) -> Result<Drawing, String> {
         root: member,
         title: title.clone(),
         subtitle: if subtitle.is_empty() { auto_subtitle } else { subtitle },
-        footer: if source.is_empty() { String::new() } else { format!("Quelle: {}", shortened(source.to_string(), NAME_MAX)) },
+        footer: if source.is_empty() { String::new() } else { tf!("Quelle: {}", shortened(source.to_string(), NAME_MAX)) },
         legend,
         year: options.year.unwrap_or_else(|| crate::date::today().1.0).to_string(),
         width: (width / scale).round(),
@@ -393,7 +394,7 @@ fn descendant(tree: &Tree, xref: &str, generation: u32, generations: u32, path: 
     }
     if member.spouses.len() > MAX_PARTNERS {
         let others = member.spouses.split_off(MAX_PARTNERS).len();
-        let text = if others == 1 { "und ein weiterer".to_string() } else { format!("und {others} weitere") };
+        let text = tn!(others, "und ein weiterer", "und {others} weitere");
         member.spouses.push((PersonText { given: text, ..PersonText::default() }, EventText::default()));
     }
     if generation < generations {

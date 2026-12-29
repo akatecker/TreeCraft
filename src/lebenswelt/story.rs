@@ -6,8 +6,9 @@ use std::collections::{HashMap, HashSet};
 use super::data::{self, DAYS_PER_YEAR, Dt};
 use super::events::EVENTS;
 use super::people::{Ctx, DIVORCED, Kind, MARRIED, Marital, MaritalKind, POSTMORTEM, RECENT_YEARS, Sit};
-use super::texts::{self, age_phrase, age_short, died_age, genitive, listing};
+use super::texts::{self, age_phrase, age_short, died_age, genitive, listing, say, say_years};
 use super::{Category, Piece, Region, Role, Section, State};
+use crate::i18n::{t, tf, tn};
 use crate::model::Sex;
 
 // Marks inside a text: a part that refers to a person, a part in bold.
@@ -75,13 +76,22 @@ pub(super) fn plain(text: &str) -> String {
 
 /// "Opa Karl", "Cousine Lea"; the starting person by the given name only.
 pub(super) fn who(node: &Sit) -> String {
-    if node.role == Role::Focus { link(&node.id, &node.given) } else { link(&node.id, &format!("{} {}", node.rel, node.given)) }
+    link(&node.id, &if node.role == Role::Focus { node.given.clone() } else { say(if node.possessive { "who_ref" } else { "who" }, &[&node.rel, &node.given]) })
 }
 
 /// "Opa Karl (72)".
 pub(super) fn with_age(node: &Sit) -> String {
     match node.age {
-        Some(age) => format!("{} ({})", who(node), age_short(age)),
+        Some(age) if node.role == Role::Focus => format!("{} ({})", who(node), age_short(age)),
+        // The age stands where the language puts it: "Opa Karl (72)", "Karl (grand-père, 72)".
+        Some(age) => {
+            let (name, age) = (link(&node.id, &format!("{} {}", node.rel, node.given)), age_short(age));
+            let whole = say(if node.possessive { "who_ref_age" } else { "who_age" }, &[&node.rel, &node.given, &age]);
+            match whole.strip_prefix(&format!("{} {}", node.rel, node.given)) {
+                Some(rest) => name + rest,
+                None => link(&node.id, &whole),
+            }
+        }
         None => who(node),
     }
 }
@@ -96,7 +106,7 @@ fn label(node: &Sit) -> String {
 
 /// "Mein Opa Karl"; "Marias Opa Karl" needs no "Mein".
 fn mine(node: &Sit) -> String {
-    if node.possessive { who(node) } else { format!("{} {}", texts::my(node.sex), who(node)) }
+    if node.possessive { who(node) } else { format!("{} {}", texts::my(node.sex, &node.rel), who(node)) }
 }
 
 /// One entry of the timeline.
@@ -130,24 +140,20 @@ impl Ctx<'_> {
         let Some(birth) = birth else { return String::new() };
         if date.max < birth.min {
             return match birth.year - date.year {
-                1 => "1 Jahr vor der Geburt".to_string(),
-                years if years > 0 => format!("{years} Jahre vor der Geburt"),
-                _ => "vor der Geburt".to_string(),
+                years if years > 0 => tn!(years, "1 Jahr vor der Geburt", "{years} Jahre vor der Geburt"),
+                _ => t!("vor der Geburt").to_string(),
             };
         }
-        format!("mit {}", data::age_years(birth, date))
+        tf!("mit {age}", age = data::age_years(birth, date))
     }
 
     /// The age of the starting person in the first person ("ich war 8").
     fn i_was(&self, jd: i32) -> String {
         let Some(birth_jd) = self.focus_birth_jd else { return String::new() };
         if jd < birth_jd {
-            return "vor meiner Geburt".to_string();
+            return say("before_birth", &[]);
         }
-        match ((jd - birth_jd) as f64 / DAYS_PER_YEAR).floor() as i32 {
-            0 => "mein erstes Lebensjahr".to_string(),
-            years => format!("ich war {years}"),
-        }
+        say_years("i_was", ((jd - birth_jd) as f64 / DAYS_PER_YEAR).floor() as i32)
     }
 
     fn family_event(&self, date: &Dt, title: String, text: String, story: String, birth: Option<&Dt>, xref: &str) -> Ev {
@@ -176,7 +182,7 @@ impl Ctx<'_> {
         let mut families: HashSet<String> = HashSet::new();
         let people: Vec<&Sit> = std::iter::once(focus).chain(self.candidates.iter()).collect();
         let by_id: HashMap<&str, &Sit> = people.iter().map(|p| (p.id.as_str(), *p)).collect();
-        let place = |full: String| if full.is_empty() { String::new() } else { format!("in {}", data::short_place(&full)) };
+        let place = |full: String| if full.is_empty() { String::new() } else { tf!("in {place}", place = data::short_place(&full)) };
 
         for node in &people {
             // Who marries into the family later is not part of it yet.
@@ -191,17 +197,20 @@ impl Ctx<'_> {
             let ok = |date: &Dt| self.in_window(date) && since.is_none_or(|s| date.min >= s);
 
             if let Some(date) = data::birth(tree, person).filter(|d| ok(d)) {
-                let story = if me { "Ich kam zur Welt.".to_string() } else { format!("{name} kam zur Welt.") };
-                events.push(self.family_event(&date, format!("* Geburt von {name}"), place(data::birth_place(tree, person)), story, birth, person));
+                let story = if me { say("ev_birth_me", &[]) } else { say("ev_birth", &[&name]) };
+                events.push(self.family_event(&date, tf!("* Geburt von {name}"), place(data::birth_place(tree, person)), story, birth, person));
             }
 
             if let Some(date) = data::death(tree, person).filter(|d| ok(d)) {
                 let at = data::birth_or_estimate(tree, person).map(|born| data::age_years(&born, &date));
-                let (title, story) = match at {
-                    Some(0) => (format!("† Tod von {name} als Säugling"), format!("{name} starb {}.", died_age(0))),
-                    Some(1) => (format!("† Tod von {name} mit 1 Jahr"), format!("{name} starb {}.", died_age(1))),
-                    Some(at) => (format!("† Tod von {name} mit {at} Jahren"), format!("{name} starb {}.", died_age(at))),
-                    None => (format!("† Tod von {name}"), format!("{name} starb.")),
+                let title = match at {
+                    Some(0) => tf!("† Tod von {name} als Säugling"),
+                    Some(at) => tn!(at, "† Tod von {name} mit 1 Jahr", "† Tod von {name} mit {at} Jahren"),
+                    None => tf!("† Tod von {name}"),
+                };
+                let story = match at {
+                    Some(at) => say("ev_death", &[&name, &died_age(at)]),
+                    None => say("ev_death_noage", &[&name]),
                 };
                 events.push(self.family_event(&date, title, place(data::death_place(tree, person)), story, birth, person));
             }
@@ -221,9 +230,9 @@ impl Ctx<'_> {
                     for fact in data::facts(record, &["MARR", "DIV"]) {
                         let Some(date) = fact.date.as_ref().filter(|d| ok(d)) else { continue };
                         let (title, story) = if fact.tag() == "MARR" {
-                            (format!("{MARRIED} Hochzeit von {name} und {partner}"), if me { format!("Ich heiratete {given}.") } else { format!("{name} und {partner} heirateten.") })
+                            (format!("{MARRIED} {}", tf!("Hochzeit von {name} und {partner}")), if me { say("ev_marr_me", &[&given]) } else { say("ev_marr", &[&name, &partner]) })
                         } else {
-                            (format!("{DIVORCED} Scheidung von {name} und {partner}"), if me { format!("Ich ließ mich von {given} scheiden.") } else { format!("{name} und {partner} ließen sich scheiden.") })
+                            (format!("{DIVORCED} {}", tf!("Scheidung von {name} und {partner}")), if me { say("ev_div_me", &[&given]) } else { say("ev_div", &[&name, &partner]) })
                         };
                         events.push(self.family_event(date, title, place(fact.place()), story, birth, &fam));
                     }
@@ -264,6 +273,7 @@ impl Ctx<'_> {
                 (m, d) => crate::date::gedcom_day(year, m, d),
             };
             let Some(date) = Dt::parse(&gedcom) else { continue };
+            let (title, text) = texts::world_event(title, text);
             events.push(Ev {
                 jd: date.min,
                 year,
@@ -287,16 +297,13 @@ impl Ctx<'_> {
     }
 
     fn died_sentence(&self, node: &Sit) -> String {
-        let Some(year) = node.death_year else { return format!("{} ist gestorben, wann ist nicht bekannt.", mine(node)) };
+        let Some(year) = node.death_year else { return say("died_unknown", &[&mine(node)]) };
         let when = match (self.focus_birth_jd, node.death_jd) {
-            (Some(birth_jd), Some(death_jd)) if death_jd < birth_jd => ", noch vor meiner Geburt".to_string(),
-            (Some(birth_jd), Some(death_jd)) => match ((death_jd - birth_jd) as f64 / DAYS_PER_YEAR).floor() as i32 {
-                0 => ", in meinem ersten Lebensjahr".to_string(),
-                years => format!(", als ich {years} war"),
-            },
+            (Some(birth_jd), Some(death_jd)) if death_jd < birth_jd => say("before_me", &[]),
+            (Some(birth_jd), Some(death_jd)) => say_years("when_i", ((death_jd - birth_jd) as f64 / DAYS_PER_YEAR).floor() as i32),
             _ => String::new(),
         };
-        format!("{} ist {year} {} gestorben{when}.", mine(node), died_age(node.death_age.unwrap_or(0)))
+        say("died", &[&mine(node), &year.to_string(), &died_age(node.death_age.unwrap_or(0)), &when])
     }
 
     fn person_sentence(&self, node: &Sit, occupation: bool) -> String {
@@ -304,12 +311,12 @@ impl Ctx<'_> {
             State::Alive => {
                 let phrase = age_phrase(node.age.unwrap_or(0), node.approx);
                 match &node.occupation {
-                    Some(job) if occupation => format!("{} ist {phrase} und von Beruf {}.", mine(node), job.value),
-                    _ => format!("{} ist {phrase}.", mine(node)),
+                    Some(job) if occupation => say("is_age_occ", &[&mine(node), &phrase, &job.value]),
+                    _ => say("is_age", &[&mine(node), &phrase]),
                 }
             }
             State::Dead => self.died_sentence(node),
-            State::Unknown => format!("Von {} sind keine Lebensdaten bekannt.", who(node)),
+            State::Unknown => say("no_dates", &[&who(node)]),
             State::Unborn => String::new(),
         }
     }
@@ -317,7 +324,7 @@ impl Ctx<'_> {
     fn marital_sentence(&self, info: Option<&Marital>, index: &HashMap<&str, &Sit>) -> String {
         let Some(info) = info else { return String::new() };
         if info.kind == MaritalKind::Single {
-            return "Ich bin ledig.".to_string();
+            return say("single", &[]);
         }
         let name = match info.spouse.as_deref() {
             Some(spouse) => match index.get(spouse) {
@@ -326,69 +333,73 @@ impl Ctx<'_> {
             },
             None => crate::model::UNKNOWN_NAME.to_string(),
         };
-        let year = info.year;
-        match info.kind {
-            MaritalKind::Married => format!("Seit {year} bin ich mit {name} verheiratet."),
-            MaritalKind::Partner => format!("Spätestens seit {year} lebe ich mit {name} zusammen."),
-            MaritalKind::Divorced => format!("Von {name} bin ich seit {year} geschieden."),
-            MaritalKind::Widowed => format!("Ich bin verwitwet: {name} ist {year} gestorben."),
-            MaritalKind::Engaged if year == self.target_year => format!("Ich bin mit {name} verlobt, noch in diesem Jahr wollen wir heiraten."),
-            MaritalKind::Engaged => format!("Ich bin mit {name} verlobt, {year} wollen wir heiraten."),
-            MaritalKind::Together => format!("Ich bin mit {name} zusammen."),
-            MaritalKind::Single => String::new(),
-        }
+        let key = match info.kind {
+            MaritalKind::Married => "married",
+            MaritalKind::Partner => "partner",
+            MaritalKind::Divorced => "divorced",
+            MaritalKind::Widowed => "widowed",
+            MaritalKind::Engaged if info.year == self.target_year => "engaged_now",
+            MaritalKind::Engaged => "engaged",
+            MaritalKind::Together => "together",
+            MaritalKind::Single => return String::new(),
+        };
+        say(key, &[&name, &info.year.to_string()])
     }
 
     /// The account in the first person, as a basis for telling the story of this time.
     pub fn narrative(&self, focus: &Sit, people: &[Sit], events: &[Ev]) -> Vec<Section> {
         let year = self.target_year;
         if focus.state == State::Unborn {
-            let born = focus.birth_year.map(|y| y.to_string()).unwrap_or_else(|| "später".to_string());
-            return vec![section("Ich", vec![format!("Wir schreiben das Jahr {year}. Ich bin noch nicht geboren – ich komme erst {born} zur Welt.")], Vec::new())];
+            let born = focus.birth_year.map(|y| y.to_string()).unwrap_or_else(|| say("later", &[]));
+            return vec![section(&say("h_me", &[]), vec![say("unborn_me", &[&year.to_string(), &born])], Vec::new())];
         }
         if focus.state == State::Dead {
             let died = focus.death_year.map(|y| y.to_string()).unwrap_or_else(|| "?".to_string());
-            return vec![section("Ich", vec![format!("Wir schreiben das Jahr {year}. Ich lebe nicht mehr, ich bin {died} gestorben.")], Vec::new())];
+            return vec![section(&say("h_me", &[]), vec![say("dead_me", &[&year.to_string(), &died])], Vec::new())];
         }
 
         let by = |role: Role| -> Vec<&Sit> { people.iter().filter(|p| p.role == role).collect() };
         // The known relatives of a role with their state (also those who are not shown).
         let known = |role: Role| -> Vec<State> { self.candidates.iter().filter(|c| c.role == role).map(|c| c.state).collect() };
         let index: HashMap<&str, &Sit> = people.iter().map(|p| (p.id.as_str(), p)).collect();
-        let ages = |list: &[&Sit]| -> Vec<i32> { list.iter().filter_map(|p| p.age).collect() };
+        // "5 Cousins und Cousinen zwischen 3 und 17 Jahren"
+        let range = |key: &str, list: &[&Sit]| -> String {
+            let ages = || list.iter().filter_map(|p| p.age);
+            say(key, &[&list.len().to_string(), &ages().min().unwrap_or(0).to_string(), &ages().max().unwrap_or(0).to_string()])
+        };
         let with_ages = |list: &[&Sit]| -> String { listing(&list.iter().map(|p| with_age(p)).collect::<Vec<_>>()) };
-        let detail = |p: &Sit| format!("{}: {}.", link(&p.id, &p.given), p.facts().join(", "));
+        let detail = |p: &Sit| say("detail", &[&link(&p.id, &p.given), &p.facts().join(", ")]);
         let mut sections = Vec::new();
 
         // Me
         let mut me = Vec::new();
         let given = link(&focus.id, &focus.given);
         me.push(match focus.age {
-            Some(age) => format!("Wir schreiben das Jahr {year}. Ich bin {given} und {}.", age_phrase(age, focus.approx)),
-            None => format!("Wir schreiben das Jahr {year}. Ich bin {given}."),
+            Some(age) => say("intro", &[&year.to_string(), &given, &age_phrase(age, focus.approx)]),
+            None => say("intro_noage", &[&year.to_string(), &given]),
         });
         if let Some(place) = &focus.place {
             me.push(match place.tag.as_str() {
-                "RESI" => format!("Ich wohne in {}.", place.place),
-                "BIRT" | "CHR" | "BAPM" => format!("Geboren bin ich in {}.", place.place),
-                _ => format!("Der letzte bekannte Ort in meinem Leben ist {} ({} {}).", place.place, place.label, place.year),
+                "RESI" => say("live_in", &[&place.place]),
+                "BIRT" | "CHR" | "BAPM" => say("born_in", &[&place.place]),
+                _ => say("last_place", &[&place.place, &place.label, &place.year.to_string()]),
             });
         }
         if let Some(job) = &focus.occupation {
-            me.push(format!("Von Beruf bin ich {}.", job.value));
+            me.push(say("occupation", &[&job.value]));
         }
         me.push(self.marital_sentence(focus.marital.as_ref(), &index));
         if !focus.kids.alive.is_empty() {
             let list: Vec<String> = focus.kids.alive.iter().map(|(kid, age)| format!("{} ({})", link(kid, &data::given_name(self.tree, kid)), age_short(*age))).collect();
-            let count = if list.len() == 1 { "ein Kind".to_string() } else { format!("{} Kinder", list.len()) };
-            me.push(format!("Ich habe {count}: {}.", listing(&list)));
+            let count = say_years("kids", list.len() as i32);
+            me.push(say("kids", &[&count, &listing(&list)]));
         }
         for child in by(Role::Child) {
             if child.state == State::Dead {
                 me.push(self.died_sentence(child));
             }
         }
-        sections.push(section("Ich", vec![join(&me)], Vec::new()));
+        sections.push(section(&say("h_me", &[]), vec![join(&me)], Vec::new()));
 
         // Parents and siblings
         let mut parents = by(Role::Parent);
@@ -404,14 +415,13 @@ impl Ctx<'_> {
                 }
                 couple_done = true;
                 match marital.kind {
-                    MaritalKind::Married => parent_text.push(format!("Meine Eltern sind seit {} verheiratet.", marital.year)),
-                    MaritalKind::Divorced => parent_text.push(format!("Meine Eltern sind seit {} geschieden.", marital.year)),
+                    MaritalKind::Married => parent_text.push(say("parents_married", &[&marital.year.to_string()])),
+                    MaritalKind::Divorced => parent_text.push(say("parents_divorced", &[&marital.year.to_string()])),
                     _ => {}
                 }
             } else if matches!(marital.kind, MaritalKind::Married | MaritalKind::Partner) {
                 if let Some(step) = index.get(spouse) {
-                    let whose = if parent.side == Some(1) { "Meine Mutter" } else { "Mein Vater" };
-                    parent_text.push(format!("{whose} ist mit {} verheiratet.", label(step)));
+                    parent_text.push(say(if parent.side == Some(1) { "step_1" } else { "step_0" }, &[&label(step)]));
                 }
             }
         }
@@ -422,9 +432,9 @@ impl Ctx<'_> {
         if living.len() == 1 {
             sibling_text.push(self.person_sentence(living[0], false));
         } else if !living.is_empty() {
-            sibling_text.push(format!("Meine Geschwister: {}.", with_ages(&living)));
+            sibling_text.push(say("siblings", &[&with_ages(&living)]));
         } else if known(Role::Sibling).is_empty() && !parents.is_empty() {
-            sibling_text.push("Geschwister habe ich keine.".to_string());
+            sibling_text.push(say("siblings_none", &[]));
         }
         for sibling in &living {
             if sibling.age.unwrap_or(0) >= 16 && !sibling.facts().is_empty() {
@@ -436,7 +446,7 @@ impl Ctx<'_> {
                 sibling_text.push(self.died_sentence(sibling));
             }
         }
-        sections.push(section("Eltern und Geschwister", vec![join(&parent_text), join(&sibling_text)], Vec::new()));
+        sections.push(section(&say("h_parents", &[]), vec![join(&parent_text), join(&sibling_text)], Vec::new()));
 
         // Grandparents and further relatives
         let mut relatives = Vec::new();
@@ -445,11 +455,11 @@ impl Ctx<'_> {
         let living = alive(grandparents.clone());
         let known_grandparents = known(Role::Grandparent);
         if living.len() == 1 {
-            relatives.push(format!("Von meinen Großeltern lebt noch {}.", with_ages(&living)));
+            relatives.push(say("grandparents_1", &[&with_ages(&living)]));
         } else if !living.is_empty() {
-            relatives.push(format!("Von meinen Großeltern leben noch {}.", with_ages(&living)));
+            relatives.push(say("grandparents", &[&with_ages(&living)]));
         } else if !known_grandparents.is_empty() && known_grandparents.iter().all(|s| *s == State::Dead) {
-            relatives.push("Meine Großeltern leben nicht mehr.".to_string());
+            relatives.push(say("grandparents_none", &[]));
         }
         for grandparent in &grandparents {
             if grandparent.state == State::Dead {
@@ -468,14 +478,12 @@ impl Ctx<'_> {
                 let text = if cousins.len() <= 3 {
                     with_ages(&cousins)
                 } else {
-                    let ages = ages(&cousins);
-                    format!("{} Cousins und Cousinen zwischen {} und {} Jahren", cousins.len(), ages.iter().min().unwrap_or(&0), ages.iter().max().unwrap_or(&0))
+                    range("cousins_range", &cousins)
                 };
-                parts.push(if aunts.is_empty() { text } else { format!("dazu {text}") });
+                parts.push(if aunts.is_empty() { text } else { say("also", &[&text]) });
             }
             if !parts.is_empty() {
-                let whose = if side == 0 { "Auf der Seite meines Vaters" } else { "Auf der Seite meiner Mutter" };
-                relatives.push(format!("{whose}: {}.", parts.join(", ")));
+                relatives.push(say("side", &[&say(if side == 0 { "side_0" } else { "side_1" }, &[]), &parts.join(", ")]));
             }
             for person in on_side(Role::Aunt).into_iter().chain(on_side(Role::Cousin)) {
                 if person.state == State::Dead {
@@ -486,14 +494,13 @@ impl Ctx<'_> {
         let nephews = alive(by(Role::Nephew));
         if !nephews.is_empty() {
             relatives.push(if nephews.len() <= 3 {
-                format!("Meine Neffen und Nichten: {}.", with_ages(&nephews))
+                say("nephews_list", &[&with_ages(&nephews)])
             } else {
-                let ages = ages(&nephews);
-                format!("Ich habe {} Neffen und Nichten zwischen {} und {} Jahren.", nephews.len(), ages.iter().min().unwrap_or(&0), ages.iter().max().unwrap_or(&0))
+                range("nephews_range", &nephews)
             });
         }
         if !relatives.is_empty() {
-            sections.push(section("Großeltern und weitere Verwandte", vec![join(&relatives)], Vec::new()));
+            sections.push(section(&say("h_relatives", &[]), vec![join(&relatives)], Vec::new()));
         }
 
         // The families of the partners
@@ -507,16 +514,16 @@ impl Ctx<'_> {
             let mut lines = Vec::new();
             // Siblings and cousins with their partners ("Alexander (43) mit Christina (43)").
             let groups: [(Role, Option<Role>, &str); 8] = [
-                (Role::Inlaw, None, "{} Eltern: {}."),
-                (Role::PartnerSibling, Some(Role::PartnerSiblingSpouse), "{} Geschwister: {}."),
-                (Role::PartnerNephew, None, "{} Neffen und Nichten: {}."),
-                (Role::PartnerGrandparent, None, "{} Großeltern: {}."),
-                (Role::PartnerAunt, None, "{} Onkel und Tanten: {}."),
-                (Role::PartnerCousin, Some(Role::PartnerCousinSpouse), "{} Cousins und Cousinen: {}."),
-                (Role::PartnerCousinChild, None, "Kinder von {} Cousins und Cousinen: {}."),
-                (Role::Stepchild, None, "{} Kinder aus einer anderen Beziehung: {}."),
+                (Role::Inlaw, None, "pf_parents"),
+                (Role::PartnerSibling, Some(Role::PartnerSiblingSpouse), "pf_siblings"),
+                (Role::PartnerNephew, None, "pf_nephews"),
+                (Role::PartnerGrandparent, None, "pf_grandparents"),
+                (Role::PartnerAunt, None, "pf_aunts"),
+                (Role::PartnerCousin, Some(Role::PartnerCousinSpouse), "pf_cousins"),
+                (Role::PartnerCousinChild, None, "pf_cousin_kids"),
+                (Role::Stepchild, None, "pf_children"),
             ];
-            for (role, partners, pattern) in groups {
+            for (role, partners, key) in groups {
                 let living = of(role);
                 if living.is_empty() {
                     continue;
@@ -526,12 +533,13 @@ impl Ctx<'_> {
                     None => names(&living),
                 };
                 // The original also writes "Eltern" above a single parent.
-                let pattern = match (role, living.as_slice()) {
-                    (Role::Inlaw, [only]) if only.sex == Sex::Female => "{} Mutter: {}.",
-                    (Role::Inlaw, [only]) if only.sex == Sex::Male => "{} Vater: {}.",
-                    _ => pattern,
-                };
-                lines.push(pattern.replacen("{}", &whose, 1).replacen("{}", &list, 1));
+                lines.push(match (role, living.as_slice()) {
+                    (Role::Inlaw, [only]) if matches!(only.sex, Sex::Female | Sex::Male) => {
+                        let (parent, _) = texts::Rel::Pending(Role::Inlaw).text(only.sex, &partner.given);
+                        say("detail", &[&parent, &list])
+                    }
+                    _ => say(key, &[&whose, &list]),
+                });
             }
             for member in &members {
                 if member.state == State::Dead {
@@ -539,7 +547,7 @@ impl Ctx<'_> {
                 }
             }
             if !lines.is_empty() {
-                sections.push(section(&format!("Die Familie von {}", partner.given), vec![join(&lines)], Vec::new()));
+                sections.push(section(&say("h_partner", &[&partner.given]), vec![join(&lines)], Vec::new()));
             }
         }
 
@@ -553,15 +561,14 @@ impl Ctx<'_> {
         let grandchildren = alive(by(Role::Grandchild));
         if !grandchildren.is_empty() {
             descendants.push(if grandchildren.len() <= 3 {
-                format!("Meine Enkelkinder: {}.", with_ages(&grandchildren))
+                say("grandkids_list", &[&with_ages(&grandchildren)])
             } else {
-                let ages = ages(&grandchildren);
-                format!("Ich habe {} Enkelkinder zwischen {} und {} Jahren.", grandchildren.len(), ages.iter().min().unwrap_or(&0), ages.iter().max().unwrap_or(&0))
+                range("grandkids_range", &grandchildren)
             });
         }
         let great = alive(by(Role::Greatgrandchild));
         if !great.is_empty() {
-            descendants.push(format!("Meine Urenkel: {}.", with_ages(&great)));
+            descendants.push(say("ggkids_list", &[&with_ages(&great)]));
         }
         for person in by(Role::Grandchild).into_iter().chain(by(Role::Greatgrandchild)) {
             if person.state == State::Dead {
@@ -569,7 +576,7 @@ impl Ctx<'_> {
             }
         }
         if !descendants.is_empty() {
-            sections.push(section("Kinder und Enkel", vec![join(&descendants)], Vec::new()));
+            sections.push(section(&say("h_descendants", &[]), vec![join(&descendants)], Vec::new()));
         }
 
         // What happened in the family and in the world up to the point in time, oldest first.
@@ -583,10 +590,10 @@ impl Ctx<'_> {
             }
         }
         let last = |list: Vec<String>| -> Vec<String> { list[list.len().saturating_sub(12)..].to_vec() };
-        let nothing = if family.is_empty() { vec!["In diesen Jahren ist in der Familie nichts verzeichnet.".to_string()] } else { Vec::new() };
-        sections.push(section(&format!("Was in den letzten {} Jahren in der Familie geschah", self.window), nothing, last(family)));
+        let nothing = if family.is_empty() { vec![say("family_none", &[])] } else { Vec::new() };
+        sections.push(section(&say("h_family", &[&self.window.to_string()]), nothing, last(family)));
         if !world.is_empty() {
-            sections.push(section(&format!("Was in den letzten {} Jahren in der Welt geschah", self.window), Vec::new(), last(world)));
+            sections.push(section(&say("h_world", &[&self.window.to_string()]), Vec::new(), last(world)));
         }
         sections
     }
@@ -613,15 +620,15 @@ impl Ctx<'_> {
                 }
             }
         }
-        let mut parts = vec![format!("Lebende Verwandte: {alive}")];
+        let mut parts = vec![tf!("Lebende Verwandte: {alive}")];
         if let Some(oldest) = oldest {
-            parts.push(format!("älteste Person: {}", plain(&with_age(oldest))));
+            parts.push(tf!("älteste Person: {}", plain(&with_age(oldest))));
         }
         if let Some(youngest) = youngest.filter(|y| oldest.is_none_or(|o| o.id != y.id)) {
-            parts.push(format!("jüngste Person: {}", plain(&with_age(youngest))));
+            parts.push(tf!("jüngste Person: {}", plain(&with_age(youngest))));
         }
         if !recent.is_empty() {
-            parts.push(format!("kürzlich verstorben: {}", recent.join(", ")));
+            parts.push(tf!("kürzlich verstorben: {}", recent.join(", ")));
         }
         parts.join(" · ")
     }
@@ -649,7 +656,7 @@ fn names(people: &[&Sit]) -> String {
     }
     let ages: Vec<i32> = people.iter().filter_map(|p| p.age).collect();
     match (ages.iter().min(), ages.iter().max()) {
-        (Some(min), Some(max)) => format!("{}, zwischen {min} und {max} Jahre alt", people.len()),
+        (Some(min), Some(max)) => say("pf_range", &[&people.len().to_string(), &min.to_string(), &max.to_string()]),
         _ => people.len().to_string(),
     }
 }
@@ -666,7 +673,7 @@ fn names_with_partners(people: &[&Sit], partners: &[&Sit]) -> String {
         let mut item = label(person);
         if !own.is_empty() {
             any = true;
-            item.push_str(&format!(" mit {}", listing(&own)));
+            item.push_str(&format!(" {} {}", say("with", &[]), listing(&own)));
         }
         items.push(item);
     }
@@ -684,12 +691,12 @@ pub(super) fn table_groups(people: &[Sit]) -> Vec<(String, Vec<Sit>)> {
         match &person.via {
             Some(via) => match partners.iter_mut().find(|(id, _, _)| id == via) {
                 Some((_, _, rows)) => rows.push(person.clone()),
-                None => partners.push((via.clone(), format!("Familie von {}", person.via_name), vec![person.clone()])),
+                None => partners.push((via.clone(), tf!("Familie von {}", person.via_name), vec![person.clone()])),
             },
             None => rings[(person.ring.clamp(1, 3) - 1) as usize].push(person.clone()),
         }
     }
-    let titles = ["Innerer Kreis", "Zweiter Kreis", "Äußerer Kreis"];
+    let titles = [t!("Innerer Kreis"), t!("Zweiter Kreis"), t!("Äußerer Kreis")];
     let mut groups: Vec<(String, Vec<Sit>)> = rings.into_iter().enumerate().filter(|(_, rows)| !rows.is_empty()).map(|(i, rows)| (titles[i].to_string(), rows)).collect();
     groups.extend(partners.into_iter().map(|(_, title, rows)| (title, rows)));
     groups

@@ -29,6 +29,7 @@ mod geo;
 mod geo_curated;
 mod render;
 
+use crate::i18n::{tn, t, mark, tf};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::Datelike;
@@ -44,22 +45,22 @@ pub use render::{Dot, Drawing};
 /// The name of the report.
 pub const TITLE: &str = "OldMap";
 /// What the report is, for the user.
-pub const DESCRIPTION: &str = "Eine alte Landkarte im Stil des 17. und 18. Jahrhunderts: Länder ohne Grenzen benannt, Gebirge, Wälder, Flüsse und Seen von Hand gezeichnet, Städte als kleine Ansichten aus Kirchen, Burgen und Häusern. Darauf die Orte der Vorfahren als farbige Punkte: die Fläche zeigt, wie viele Vorfahren dort lebten, die Farben die vier Linien der Großeltern.";
+pub const DESCRIPTION: &str = mark!("Eine alte Landkarte im Stil des 17. und 18. Jahrhunderts: Länder ohne Grenzen benannt, Gebirge, Wälder, Flüsse und Seen von Hand gezeichnet, Städte als kleine Ansichten aus Kirchen, Burgen und Häusern. Darauf die Orte der Vorfahren als farbige Punkte: die Fläche zeigt, wie viele Vorfahren dort lebten, die Farben die vier Linien der Großeltern.");
 
 /// The generations that can be chosen; the person counts as the first.
 pub const GENERATIONS_MIN: u32 = 2;
 pub const GENERATIONS_MAX: u32 = 10;
 pub const GENERATIONS_DEFAULT: u32 = 6;
 /// The hint below the choice of the generations.
-pub const GENERATIONS_HINT: &str = "Die gewählte Person ist die erste Generation. Auf der Karte erscheinen nur Orte mit Koordinaten (am Ort selbst oder in der Ortstabelle).";
+pub const GENERATIONS_HINT: &str = mark!("Die gewählte Person ist die erste Generation. Auf der Karte erscheinen nur Orte mit Koordinaten (am Ort selbst oder in der Ortstabelle).");
 /// The label of the option `towns`.
-pub const TOWNS_LABEL: &str = "Auch kleinere Städte zeigen (Haupt- und Gebietshauptorte erscheinen immer)";
+pub const TOWNS_LABEL: &str = mark!("Auch kleinere Städte zeigen (Haupt- und Gebietshauptorte erscheinen immer)");
 /// The longest title and subtitle (in characters); longer ones are cut.
 pub const TITLE_MAX: usize = 120;
 pub const SUBTITLE_MAX: usize = 160;
 /// What stands in the fields for title and subtitle while they are empty.
-pub const TITLE_PLACEHOLDER: &str = "automatisch, z. B. „Landkarte der Vorfahren“";
-pub const SUBTITLE_PLACEHOLDER: &str = "automatisch";
+pub const TITLE_PLACEHOLDER: &str = mark!("automatisch, z. B. „Landkarte der Vorfahren“");
+pub const SUBTITLE_PLACEHOLDER: &str = mark!("automatisch");
 
 /// The paper size.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Hash)]
@@ -123,20 +124,20 @@ impl Format {
             Format::A2 => "A2",
             Format::A1 => "A1",
             Format::A0 => "A0",
-            Format::Roll610 => "Rolle 610",
-            Format::Roll914 => "Rolle 914",
+            Format::Roll610 => t!("Rolle 610"),
+            Format::Roll914 => t!("Rolle 914"),
         }
     }
 
     pub fn label(self) -> &'static str {
         match self {
-            Format::A4 => "A4 (210 × 297 mm)",
-            Format::A3 => "A3 (297 × 420 mm)",
-            Format::A2 => "A2 (420 × 594 mm)",
-            Format::A1 => "A1 (594 × 841 mm)",
-            Format::A0 => "A0 (841 × 1189 mm)",
-            Format::Roll610 => "Plotterrolle 610 mm (610 × 860 mm, A1 vergrößert)",
-            Format::Roll914 => "Plotterrolle 914 mm (914 × 1289 mm, A0 vergrößert)",
+            Format::A4 => t!("A4 (210 × 297 mm)"),
+            Format::A3 => t!("A3 (297 × 420 mm)"),
+            Format::A2 => t!("A2 (420 × 594 mm)"),
+            Format::A1 => t!("A1 (594 × 841 mm)"),
+            Format::A0 => t!("A0 (841 × 1189 mm)"),
+            Format::Roll610 => t!("Plotterrolle 610 mm (610 × 860 mm, A1 vergrößert)"),
+            Format::Roll914 => t!("Plotterrolle 914 mm (914 × 1289 mm, A0 vergrößert)"),
         }
     }
 }
@@ -155,9 +156,9 @@ impl Orientation {
 
     pub fn label(self) -> &'static str {
         match self {
-            Orientation::Auto => "automatisch (passend zur Karte)",
-            Orientation::Landscape => "Querformat",
-            Orientation::Portrait => "Hochformat",
+            Orientation::Auto => t!("automatisch (passend zur Karte)"),
+            Orientation::Landscape => t!("Querformat"),
+            Orientation::Portrait => t!("Hochformat"),
         }
     }
 }
@@ -176,8 +177,8 @@ impl Paper {
 
     pub fn label(self) -> &'static str {
         match self {
-            Paper::Parchment => "Pergamentton",
-            Paper::White => "weiß (zum Druck auf getöntem Papier)",
+            Paper::Parchment => t!("Pergamentton"),
+            Paper::White => t!("weiß (zum Druck auf getöntem Papier)"),
         }
     }
 }
@@ -220,8 +221,6 @@ impl Default for Options {
 const BIRTH: [&str; 3] = ["BIRT", "CHR", "BAPM"];
 const MIDDLE: [&str; 8] = ["RESI", "CENS", "OCCU", "EMIG", "IMMI", "NATU", "EDUC", "MARR"];
 const DEATH: [&str; 3] = ["DEAT", "BURI", "CREM"];
-
-const MONTHS: [&str; 12] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
 /// The ancestors with their numbers after Kekulé (the person 1, the father 2n, the mother
 /// 2n+1). Somebody who occurs more than once counts with the smallest number.
@@ -416,7 +415,7 @@ const NAME_MAX: usize = 60;
 /// Everything the drawing needs, taken from the tree.
 fn data(tree: &Tree, locations: &Locations, root: &str, options: &Options) -> Result<render::Data, String> {
     if tree.person(root).is_none() {
-        return Err(format!("Die Person „{root}“ gibt es in diesem Stammbaum nicht."));
+        return Err(tf!("Die Person „{root}“ gibt es in diesem Stammbaum nicht."));
     }
     let generations = options.generations.clamp(GENERATIONS_MIN, GENERATIONS_MAX);
     let mut finder = Finder {
@@ -444,38 +443,37 @@ fn data(tree: &Tree, locations: &Locations, root: &str, options: &Options) -> Re
     });
     let records = if tree.info.title.trim().is_empty() { tree.info.name.trim() } else { tree.info.title.trim() };
     let records = shortened(records.to_string(), NAME_MAX);
-    let drawn = format!("Gezeichnet am {day}. {} {year}", MONTHS[(month.clamp(1, 12) - 1) as usize]);
+    let drawn = tf!("Gezeichnet am {date}", date = crate::date::day_text(year, month, day));
 
     // The lines of the four grandparents, named after their names at birth.
     let mut lines = Vec::new();
-    for (n, who) in [(4, "Großvater väterlicherseits"), (5, "Großmutter väterlicherseits"), (6, "Großvater mütterlicherseits"), (7, "Großmutter mütterlicherseits")] {
+    for (n, who) in [(4, t!("Großvater väterlicherseits")), (5, t!("Großmutter väterlicherseits")), (6, t!("Großvater mütterlicherseits")), (7, t!("Großmutter mütterlicherseits"))] {
         if let Some(xref) = ancestors.get(&n) {
-            lines.push((n as u8, format!("Linie {} ({who})", shortened(surname(tree, xref), NAME_MAX))));
+            lines.push((n as u8, tf!("Linie {} ({who})", shortened(surname(tree, xref), NAME_MAX))));
         }
     }
-    lines.push((0, format!("{name} und Eltern")));
+    lines.push((0, tf!("{name} und Eltern")));
 
     Ok(render::Data {
-        title: if title.is_empty() { "Landkarte der Vorfahren".to_string() } else { title },
-        subtitle: if subtitle.is_empty() { format!("von {name} · in {generations} {}", if generations == 1 { "Generation" } else { "Generationen" }) } else { subtitle },
-        anno: format!("Gezeichnet Anno {year}"),
-        footer: if records.is_empty() { drawn } else { format!("{drawn} nach den Familiendaten von {records}") },
+        title: if title.is_empty() { t!("Landkarte der Vorfahren").to_string() } else { title },
+        subtitle: if subtitle.is_empty() { tn!(generations, "von {name} · in {generations} Generation", "von {name} · in {generations} Generationen") } else { subtitle },
+        anno: tf!("Gezeichnet Anno {year}"),
+        footer: if records.is_empty() { drawn } else { tf!("{drawn} nach den Familiendaten von {records}") },
         persons,
         legend: render::Legend {
-            heading: "Erklärung".to_string(),
-            size: "Vorfahren, die dort lebten".to_string(),
+            heading: t!("Erklärung").to_string(),
+            size: t!("Vorfahren, die dort lebten").to_string(),
             lines,
-            town: "Stadt (Haupt- und Gebietshauptorte immer)".to_string(),
+            town: t!("Stadt (Haupt- und Gebietshauptorte immer)").to_string(),
             unlocated: match unlocated {
                 0 => String::new(),
-                1 => "1 Person ohne Ort mit Koordinaten".to_string(),
-                n => format!("{n} Personen ohne Ort mit Koordinaten"),
+                n => tn!(n, "1 Person ohne Ort mit Koordinaten", "{n} Personen ohne Ort mit Koordinaten"),
             },
-            far: "Außerhalb der Karte:".to_string(),
-            source: "Flüsse, Seen und Küsten: Natural Earth".to_string(),
+            far: t!("Außerhalb der Karte:").to_string(),
+            source: t!("Flüsse, Seen und Küsten: Natural Earth").to_string(),
         },
-        miles: "Gemeine deutsche Meilen (15 auf einen Grad)".to_string(),
-        km: "Kilometer".to_string(),
+        miles: t!("Gemeine deutsche Meilen (15 auf einen Grad)").to_string(),
+        km: t!("Kilometer").to_string(),
     })
 }
 
