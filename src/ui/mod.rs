@@ -146,6 +146,10 @@ pub enum Action {
     Pick { rtype: RecordType, target: PickTarget },
     Picked { target: PickTarget, xref: String },
     SetLocation { path: Vec<String>, coords: Option<(f64, f64)> },
+    /// Coordinates for several places, each from the largest part down.
+    SetLocations(Vec<(Vec<String>, (f64, f64))>),
+    /// Search the coordinates of these places (as written in the tree) on the internet.
+    Geocode(Vec<String>),
     ShowOnMap { lon: f64, lat: f64 },
     ImportPlacesDialog,
     ExportPlacesDialog,
@@ -1164,6 +1168,8 @@ impl App {
                 }
                 Err(e) => self.error(e.to_string()),
             },
+            Action::SetLocations(places) => self.set_locations(places),
+            Action::Geocode(places) => self.start_geocode(places, ctx),
             Action::ShowOnMap { lon, lat } => {
                 self.map.show(lon, lat);
                 self.set_view(View::Map);

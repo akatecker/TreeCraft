@@ -68,10 +68,11 @@ pub enum Format {
     #[default]
     A2,
     A1,
-    /// Not offered by the module: the most a plotter roll of 610 mm takes (see `paper`).
+    /// Not offered by the module: a page as wide as a plotter roll of 610 mm with the A1
+    /// map enlarged into it, all of it clear of the margin of the plotter (see `paper`).
     Roll610,
     A0,
-    /// The same for a roll of 914 mm.
+    /// The same for a roll of 914 mm, with the A0 map.
     Roll914,
 }
 
@@ -86,9 +87,32 @@ impl Format {
             Format::A2 => (420.0, 594.0),
             Format::A1 => (594.0, 841.0),
             Format::A0 => (841.0, 1189.0),
-            Format::Roll610 => crate::paper::roll_sheet(crate::paper::ROLL_NARROW_MM),
-            Format::Roll914 => crate::paper::roll_sheet(crate::paper::ROLL_WIDE_MM),
+            Format::Roll610 | Format::Roll914 => {
+                let roll = self.roll().expect("a roll format");
+                (roll.short, roll.long)
+            }
         }
+    }
+
+    /// For a roll format: the A format whose map is enlarged.
+    pub fn base(self) -> Option<Format> {
+        match self {
+            Format::Roll914 => Some(Format::A0),
+            Format::Roll610 => Some(Format::A1),
+            _ => None,
+        }
+    }
+
+    /// For a roll format: the page and the factor of the enlargement. The whole sheet –
+    /// the line below the frame too – lies inside the margin of the plotter.
+    pub fn roll(self) -> Option<crate::paper::RollSheet> {
+        use crate::paper::{PRINTER_MARGIN_MM, ROLL_NARROW_MM, ROLL_WIDE_MM, roll_sheet};
+        let width = match self {
+            Format::Roll914 => ROLL_WIDE_MM,
+            Format::Roll610 => ROLL_NARROW_MM,
+            _ => return None,
+        };
+        Some(roll_sheet(width, self.base()?.size(), 0.0, PRINTER_MARGIN_MM))
     }
 
     pub fn name(self) -> &'static str {
@@ -110,8 +134,8 @@ impl Format {
             Format::A2 => "A2 (420 × 594 mm)",
             Format::A1 => "A1 (594 × 841 mm)",
             Format::A0 => "A0 (841 × 1189 mm)",
-            Format::Roll610 => "Plotterrolle 610 mm (604 × 854 mm)",
-            Format::Roll914 => "Plotterrolle 914 mm (908 × 1284 mm)",
+            Format::Roll610 => "Plotterrolle 610 mm (610 × 860 mm, A1 vergrößert)",
+            Format::Roll914 => "Plotterrolle 914 mm (914 × 1289 mm, A0 vergrößert)",
         }
     }
 }
@@ -452,7 +476,7 @@ fn data(tree: &Tree, locations: &Locations, root: &str, options: &Options) -> Re
 pub fn map(tree: &Tree, locations: &Locations, root: &str, options: &Options) -> Result<Drawing, String> {
     let data = data(tree, locations, root, options)?;
     let setup = render::Setup {
-        format: options.format.size(),
+        format: options.format.base().unwrap_or(options.format).size(),
         landscape: match options.orientation {
             Orientation::Auto => None,
             Orientation::Landscape => Some(true),
@@ -461,7 +485,26 @@ pub fn map(tree: &Tree, locations: &Locations, root: &str, options: &Options) ->
         white: options.paper == Paper::White,
         towns: options.towns,
     };
-    Ok(render::render(&data, setup))
+    let mut drawing = render::render(&data, setup);
+    if let Some(roll) = options.format.roll() {
+        // The map of the A format, enlarged into the middle of the page for the roll.
+        let k = roll.scale;
+        let (width, height) = if drawing.width > drawing.height { (roll.long, roll.short) } else { (roll.short, roll.long) };
+        let (dx, dy) = ((width - drawing.width * k) / 2.0, (height - drawing.height * k) / 2.0);
+        let place = |b: &mut [f64; 4]| *b = [b[0] * k + dx, b[1] * k + dy, b[2] * k + dx, b[3] * k + dy];
+        drawing.svg = crate::paper::enlarge(&drawing.svg, width, height, k, if options.paper == Paper::White { "#ffffff" } else { "#f4e9ce" })?;
+        (drawing.width, drawing.height) = (width, height);
+        place(&mut drawing.field);
+        for dot in &mut drawing.dots {
+            (dot.x, dot.y, dot.r) = (dot.x * k + dx, dot.y * k + dy, dot.r * k);
+            if let Some(label) = &mut dot.label {
+                place(&mut label.1);
+            }
+        }
+        drawing.towns.iter_mut().for_each(|t| place(&mut t.1));
+        drawing.cartouches.iter_mut().for_each(place);
+    }
+    Ok(drawing)
 }
 
 /// The drawing as SVG; its `width` and `height` are the paper size in mm.

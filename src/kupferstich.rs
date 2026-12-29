@@ -43,10 +43,11 @@ impl Kind {
 /// The paper size.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Format {
-    /// Not offered by the original: the most a plotter roll of 914 mm takes (see `paper`).
+    /// Not offered by the original: a page as wide as a plotter roll of 914 mm with the A0
+    /// drawing enlarged into it, the frame clear of the margin of the plotter (see `paper`).
     Roll914,
     A0,
-    /// The same for a roll of 610 mm.
+    /// The same for a roll of 610 mm, with the A1 drawing.
     Roll610,
     #[default]
     A1,
@@ -65,8 +66,10 @@ impl Format {
     /// Short and long side in mm.
     pub fn size_mm(self) -> (f64, f64) {
         match self {
-            Format::Roll914 => crate::paper::roll_sheet(crate::paper::ROLL_WIDE_MM),
-            Format::Roll610 => crate::paper::roll_sheet(crate::paper::ROLL_NARROW_MM),
+            Format::Roll914 | Format::Roll610 => {
+                let roll = self.roll().expect("a roll format");
+                (roll.short, roll.long)
+            }
             Format::A0 => (841.0, 1189.0),
             Format::A1 => (594.0, 841.0),
             Format::A2 => (420.0, 594.0),
@@ -87,11 +90,32 @@ impl Format {
         }
     }
 
+    /// For a roll format: the A format whose drawing is enlarged.
+    pub fn base(self) -> Option<Format> {
+        match self {
+            Format::Roll914 => Some(Format::A0),
+            Format::Roll610 => Some(Format::A1),
+            _ => None,
+        }
+    }
+
+    /// For a roll format: the page and the factor of the enlargement. The outer line of the
+    /// ornamental frame comes to lie clear of the margin of the plotter.
+    pub fn roll(self) -> Option<crate::paper::RollSheet> {
+        use crate::paper::{FRAME_RESERVE_MM, PRINTER_MARGIN_MM, ROLL_NARROW_MM, ROLL_WIDE_MM, roll_sheet};
+        let width = match self {
+            Format::Roll914 => ROLL_WIDE_MM,
+            Format::Roll610 => ROLL_NARROW_MM,
+            _ => return None,
+        };
+        Some(roll_sheet(width, self.base()?.size_mm(), FRAME_MM, PRINTER_MARGIN_MM + FRAME_RESERVE_MM))
+    }
+
     /// The text of the choice in a form.
     pub fn label(self) -> &'static str {
         match self {
-            Format::Roll914 => "Plotterrolle 914 mm (908 × 1284 mm)",
-            Format::Roll610 => "Plotterrolle 610 mm (604 × 854 mm)",
+            Format::Roll914 => "Plotterrolle 914 mm (914 × 1292 mm, A0 vergrößert)",
+            Format::Roll610 => "Plotterrolle 610 mm (610 × 863 mm, A1 vergrößert)",
             Format::A0 => "A0 (841 × 1189 mm)",
             Format::A1 => "A1 (594 × 841 mm)",
             Format::A2 => "A2 (420 × 594 mm)",
@@ -141,6 +165,9 @@ impl Paper {
 }
 
 /// The numbers of generations a form offers.
+/// Where the ornamental frame begins, measured from the edge of the sheet.
+const FRAME_MM: f64 = 7.0;
+
 pub const GENERATIONS: [u32; 6] = [2, 3, 4, 5, 6, 7];
 pub const MIN_GENERATIONS: u32 = 2;
 pub const MAX_GENERATIONS: u32 = 7;
@@ -263,9 +290,14 @@ fn draw(tree: &Tree, root: &str, options: &Options) -> Result<Drawing, String> {
     let source = if tree.info.title.trim().is_empty() { tree.info.name.trim() } else { tree.info.title.trim() };
     let title = if title.is_empty() { auto_title } else { title };
 
-    // A4 is drawn as A3 and reduced (see `Format::A4`).
-    let (width, height) = options.sheet_mm();
+    // A4 is drawn as A3 and reduced (see `Format::A4`); for a roll the drawing of the A
+    // format is made and enlarged at the end.
+    let (width, height) = match options.format.base() {
+        Some(base) => Options { format: base, ..options.clone() }.sheet_mm(),
+        None => options.sheet_mm(),
+    };
     let scale = if options.format == Format::A4 { 210.0 / 297.0 } else { 1.0 };
+    let sheet_parchment = options.paper == Paper::Parchment;
     let sheet = Sheet {
         mode: options.kind,
         root: member,
@@ -282,7 +314,11 @@ fn draw(tree: &Tree, root: &str, options: &Options) -> Result<Drawing, String> {
     engraver.render(sheet);
     let canvas = std::mem::replace(&mut engraver.c, canvas::Canvas::new());
     let bounds = canvas.bounds;
-    let svg = canvas.finish(width, height, scale, &title);
+    let mut svg = canvas.finish(width, height, scale, &title);
+    if let Some(roll) = options.format.roll() {
+        let (page_width, page_height) = options.sheet_mm();
+        svg = crate::paper::enlarge(&svg, page_width, page_height, roll.scale, if sheet_parchment { "#f6edd6" } else { "#ffffff" })?;
+    }
     engraver.c.bounds = bounds;
     Ok(Drawing { svg, engraver })
 }

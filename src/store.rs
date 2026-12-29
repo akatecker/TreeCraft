@@ -171,6 +171,14 @@ const SCHEMA: &[&str] = &[
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
     );",
+    // 0.3.0: answers of the place search on the internet, so that nothing is asked twice.
+    "CREATE TABLE geocode_answer (
+        server TEXT NOT NULL,
+        query TEXT NOT NULL,
+        fetched TEXT NOT NULL,
+        json TEXT NOT NULL,
+        PRIMARY KEY (server, query)
+    );",
 ];
 
 fn now() -> String {
@@ -572,6 +580,19 @@ impl Store {
         }
         tx.commit()?;
         Ok(added)
+    }
+
+    /// The answer a place search service gave to a question earlier.
+    pub fn geocode_answer(&self, server: &str, query: &str) -> Option<String> {
+        self.conn.query_row("SELECT json FROM geocode_answer WHERE server = ?1 AND query = ?2", params![server, query], |r| r.get(0)).optional().ok().flatten()
+    }
+
+    pub fn keep_geocode_answer(&self, server: &str, query: &str, json: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO geocode_answer(server, query, fetched, json) VALUES(?1, ?2, ?3, ?4) ON CONFLICT(server, query) DO UPDATE SET fetched = excluded.fetched, json = excluded.json",
+            params![server, query, now(), json],
+        )?;
+        Ok(())
     }
 
     pub fn delete_location(&self, id: i64) -> Result<()> {

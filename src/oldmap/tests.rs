@@ -181,6 +181,20 @@ fn the_demo_tree_gives_a_map_at_every_size() {
                 assert!(map.svg.ends_with("</svg>\n"));
                 assert!(!map.svg.contains("NaN") && !map.svg.contains("inf"));
                 assert!(!map.dots.is_empty() && map.rivers > 0);
+                if let (Some(base), Some(roll)) = (format.base(), format.roll()) {
+                    // A roll: the page is as wide as the roll and carries the map of the A
+                    // format, enlarged, with all of it inside the margin of the plotter.
+                    assert_eq!(short, roll.short);
+                    let plain = super::map(&tree, &locations, "I30", &Options { format: base, ..options.clone() }).unwrap();
+                    let body = &plain.svg[plain.svg.find('>').unwrap() + 1..plain.svg.rfind("</svg>").unwrap()];
+                    assert!(map.svg.contains(body), "the map of {base:?} is the content");
+                    let margin = crate::paper::PRINTER_MARGIN_MM;
+                    assert!((map.width.min(map.height) - plain.width.min(plain.height) * roll.scale - 2.0 * margin).abs() < 1e-6);
+                    assert!(map.width.max(map.height) - plain.width.max(plain.height) * roll.scale >= 2.0 * margin);
+                    let (first, plain_first) = (&map.dots[0], &plain.dots[0]);
+                    assert!((first.r - plain_first.r * roll.scale).abs() < 1e-9 && first.x > plain_first.x);
+                    continue;
+                }
                 check_bounds(&map);
             }
         }

@@ -160,7 +160,7 @@ pub fn coords_of(place: &Place, locations: &Locations) -> Option<((f64, f64), bo
     place.own_coords.map(|c| (c, true)).or_else(|| locations.lookup(&place.path))
 }
 
-fn csv_fields(line: &str) -> Vec<String> {
+fn csv_fields(line: &str, separator: char) -> Vec<String> {
     let mut fields = Vec::new();
     let mut field = String::new();
     let mut quoted = false;
@@ -172,7 +172,7 @@ fn csv_fields(line: &str) -> Vec<String> {
                 chars.next();
             }
             '"' => quoted = !quoted,
-            ';' if !quoted => fields.push(std::mem::take(&mut field)),
+            c if c == separator && !quoted => fields.push(std::mem::take(&mut field)),
             _ => field.push(c),
         }
     }
@@ -180,25 +180,47 @@ fn csv_fields(line: &str) -> Vec<String> {
     fields
 }
 
-/// Reads the CSV file webtrees writes under "Geografische Daten" (Level;Place0;…;Longitude;
-/// Latitude;Zoom;Icon). Returns the places from the top level down with their coordinates.
+/// Reads a table of places with coordinates. Two forms are understood:
+///
+/// * the export of the geographic data of webtrees: `Level;Place0;Place1;…;Longitude;Latitude`
+///   with the place from the largest part down, one part per column;
+/// * a simple table with a column for the place as it is written in the tree ("Linz,
+///   Oberösterreich, Österreich") and one each for latitude and longitude, named in German
+///   or English (`Ort;Breite;Länge`, `place,lat,lon`, …).
+///
+/// Fields are separated by semicolons, tabs or commas (whatever the header line uses);
+/// degrees may be written as `N48.30639`, `48.30639` or `48,30639`. Returns the places from
+/// the largest part down with latitude and longitude; lines without valid coordinates are
+/// left out.
 pub fn parse_csv(text: &str) -> Result<Vec<(Vec<String>, f64, f64)>, String> {
     let text = text.trim_start_matches('\u{FEFF}');
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
-    let header = csv_fields(lines.next().ok_or("Die Datei ist leer.")?);
-    let column = |name: &str| header.iter().position(|h| h.trim().eq_ignore_ascii_case(name));
-    let (Some(lon_col), Some(lat_col)) = (column("Longitude"), column("Latitude")) else {
-        return Err("Die Kopfzeile muss die Spalten „Longitude“ und „Latitude“ enthalten (CSV-Export von webtrees).".into());
+    let first = lines.next().ok_or("Die Datei ist leer.")?;
+    let separator = [';', '\t', ','].into_iter().max_by_key(|s| csv_fields(first, *s).len()).unwrap_or(';');
+    let header: Vec<String> = csv_fields(first, separator).iter().map(|h| fold(h.trim())).collect();
+    let column = |names: &[&str]| header.iter().position(|h| names.contains(&h.as_str()));
+    let (Some(lon_col), Some(lat_col)) = (column(&["longitude", "lon", "lng", "long", "lange", "laenge"]), column(&["latitude", "lat", "breite"])) else {
+        return Err("Die Kopfzeile muss Spalten für Breite und Länge enthalten: „Latitude“ und „Longitude“ (CSV-Export von webtrees) oder „Breite“ und „Länge“.".into());
     };
-    let first_place = header.iter().position(|h| h.trim().to_lowercase().starts_with("place")).ok_or("Die Spalten Place0, Place1 … fehlen.")?;
-    let place_end = lon_col.min(lat_col);
+    // webtrees: one column per level. Otherwise: one column with the whole place.
+    let levels: Vec<usize> = header.iter().enumerate().filter(|(_, h)| h.starts_with("place") && h[5..].chars().all(|c| c.is_ascii_digit()) && h.len() > 5).map(|(i, _)| i).collect();
+    let whole = column(&["ort", "place", "ortsname", "name", "plac"]);
+    if levels.is_empty() && whole.is_none() {
+        return Err("Die Spalte mit dem Ort fehlt: „Place0“, „Place1“ … (webtrees) oder „Ort“.".into());
+    }
     let mut out = Vec::new();
     for line in lines {
-        let fields = csv_fields(line);
-        if fields.len() <= lon_col.max(lat_col) {
+        let fields = csv_fields(line, separator);
+        // A comma between the degrees of a table separated by commas: "48,3" cannot be told
+        // from two fields, so such a line has too many fields and is left out below.
+        if fields.len() <= lon_col.max(lat_col) || (separator == ',' && fields.len() > header.len()) {
             continue;
         }
-        let path: Vec<String> = fields[first_place..place_end].iter().map(|f| f.trim().to_string()).take_while(|f| !f.is_empty()).collect();
+        let path: Vec<String> = if levels.is_empty() {
+            split_place(fields.get(whole.unwrap_or(0)).map(String::as_str).unwrap_or(""))
+        } else {
+            levels.iter().filter_map(|i| fields.get(*i)).map(|f| f.trim().to_string()).take_while(|f| !f.is_empty()).collect()
+        };
         let (Some(lon), Some(lat)) = (parse_degrees(&fields[lon_col]), parse_degrees(&fields[lat_col])) else { continue };
         if path.is_empty() || !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
             continue;
@@ -281,6 +303,20 @@ mod tests {
         sorted.sort_by_cached_key(|e| e.0.iter().map(|s| fold(s)).collect::<Vec<_>>());
         assert_eq!(again, sorted);
         assert!(parse_csv("a;b\n1;2\n").is_err());
+    }
+
+    #[test]
+    fn simple_tables_of_places_are_read_too() {
+        let linz = (vec!["Österreich".to_string(), "Oberösterreich".to_string(), "Linz".to_string()], 48.30639, 14.28611);
+        let wien = (vec!["Österreich".to_string(), "Wien".to_string()], 48.2082, 16.3738);
+        // German names, semicolons, decimal commas, a column that does not matter.
+        assert_eq!(parse_csv("\u{FEFF}Ort;Breite;Länge;Bemerkung\r\nLinz, Oberösterreich, Österreich;48,30639;14,28611;Hauptplatz\r\nWien, Österreich;N48.2082;E16.3738;\r\n").unwrap(), [linz.clone(), wien.clone()]);
+        // English names, commas, the place in quotes, the columns in another order.
+        assert_eq!(parse_csv("lon,lat,place\n14.28611,48.30639,\"Linz, Oberösterreich, Österreich\"\n16.3738,48.2082,\"Wien, Österreich\"\n").unwrap(), [linz.clone(), wien.clone()]);
+        // Tabs; lines without usable coordinates are left out.
+        assert_eq!(parse_csv("Name\tLatitude\tLongitude\nWien, Österreich\t48.2082\t16.3738\nNirgends\t\t\nZu weit\t95\t10\n").unwrap(), [wien]);
+        assert!(parse_csv("Breite;Länge\n1;2\n").unwrap_err().contains("Ort"));
+        assert!(parse_csv("Ort;x\nWien;2\n").unwrap_err().contains("Breite"));
     }
 
     #[test]
