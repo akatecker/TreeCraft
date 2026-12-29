@@ -27,10 +27,27 @@ Version 0.2.0 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-o
 - **Rückgängig und Wiederholen** für jeden Schritt, auch nach einem Neustart; die Ansicht
   „Änderungen" zeigt, was sich geändert hat.
 - **Suche** über alle Datensätze (Akzente und Groß-/Kleinschreibung spielen keine Rolle).
-- **Diagramme:** Ahnentafel, Nachkommentafel, Fächer, Verwandtschaft zwischen zwei Personen –
-  zum Verschieben und Vergrößern, als PDF (auch auf A4 bis A0), PNG oder SVG.
-- **Orte und Karte:** Ortsliste mit Koordinaten, Karte der Orte. Die Ortsliste von webtrees
-  (Verwaltung → Geografische Daten → CSV) lässt sich einlesen und wieder schreiben.
+- **Diagramme:** Ahnentafel, Kompakte Ahnentafel (fünf Generationen auf einem Blatt),
+  Nachkommentafel, Fächer – wahlweise als **Zeitfächer** (die Zeit ist der Radius: je früher
+  geboren, desto weiter außen) –, Verwandtschaft zwischen zwei Personen. Zum Verschieben und
+  Vergrößern, als PDF (auch auf A4 bis A0), PNG oder SVG. Rechts neben jedem Diagramm stehen
+  die Angaben der angeklickten Person zum Bearbeiten, wie im Stammbaum; ein Doppelklick
+  macht sie zur Ausgangsperson.
+- **GeoMap:** die Familie auf der Karte, abgespielt durch die Zeit – wer wann wo lebte,
+  Wege zwischen den Orten, Kreise mit Anzahl, wo mehrere am selben Ort sind.
+- **Lebenswelt:** die Familie, wie eine Person sie zu einem Zeitpunkt ihres Lebens kannte
+  (Alter oder Kalenderjahr): der Kreis der Verwandten mit ihrem damaligen Alter, eine
+  Erzählung in der Ich-Form, die Lebenssituation jedes Einzelnen, dazu Familie und
+  Zeitgeschehen der Jahre davor. Ein Klick wechselt in die Sicht einer anderen Person.
+- **Berichte zum Aufhängen:** der **Kupferstich-Stammbaum** (Ahnenbaum oder Stammbaum als
+  Baum mit Kartuschen im Stil eines alten Stichs) und die **Alte Landkarte** (die Orte der
+  Vorfahren auf einer Karte im Stil des 17./18. Jahrhunderts) – als PDF in Blattgröße, PNG
+  oder SVG; A4 bis A0 und für die Plotterrolle mit 914 mm oder 610 mm Breite.
+- **Orte und Karte:** Ortsliste mit Koordinaten, Karte der Orte. Koordinaten kommen aus der
+  GEDCOM-Datei (`MAP`), aus einer CSV-Datei – der Ortsliste von webtrees (Verwaltung →
+  Geografische Daten → CSV) oder einer einfachen Tabelle `Ort;Breite;Länge` – oder aus der
+  **Suche im Internet**, deren Treffer als Vorschläge zum Bestätigen erscheinen. Die
+  Ortsliste lässt sich auch wieder als CSV schreiben.
 - **Auswertung:** Statistik, Jahrestage, Prüfung auf Unstimmigkeiten, Suche nach Dubletten
   mit Zusammenführen.
 
@@ -73,12 +90,28 @@ importierten Datei oder im Medienordner, der sich je Stammbaum festlegen lässt.
 
 ## Internet
 
-TreeCraft arbeitet ohne Internet und schickt keine Daten weg. Einzige Ausnahme, und nur auf
-Wunsch: Die **Online-Karte** (Haken in der Kartenansicht, anfangs aus) lädt Kartenbilder von
-`tile.openstreetmap.org`. Der Dienst erfährt dabei den gezeigten Kartenausschnitt, aber keine
-Namen, Daten oder Ortsnamen aus dem Stammbaum. Ohne Haken zeigt die Karte ein Gradnetz mit
-den Orten. Ortsnamen werden nirgends nachgeschlagen: Koordinaten kommen aus der GEDCOM-Datei
-(`MAP`/`LATI`/`LONG`), aus einer eingelesenen Ortsliste oder werden von Hand eingetragen.
+TreeCraft arbeitet ohne Internet und schickt keine Daten weg. Zwei Ausnahmen, beide nur auf
+Wunsch:
+
+- Die **Online-Karte** (Haken in der Kartenansicht und in der GeoMap, anfangs aus) lädt
+  Kartenbilder von `tile.openstreetmap.org`. Der Dienst erfährt dabei den gezeigten
+  Kartenausschnitt, aber keine Namen, Daten oder Ortsnamen aus dem Stammbaum. Ohne Haken
+  zeigt die Karte ein Gradnetz mit den Orten.
+- Die **Koordinatensuche** (Ansicht „Orte": „Koordinaten im Internet suchen …" für alle
+  Orte der Liste ohne Koordinaten, oder „Im Internet suchen" bei einem einzelnen Ort) sendet
+  die **Ortsnamen** – sonst nichts, keine Personen, keine Daten – an einen Ortssuchdienst,
+  voreingestellt `nominatim.openstreetmap.org`. Vor der Sammelsuche steht, was gesendet
+  wird. Die Treffer sind Vorschläge: Übernommen wird, was angekreuzt und bestätigt ist;
+  unsichere Treffer („bitte prüfen") sind nicht angekreuzt.
+
+Der öffentliche Dienst von OpenStreetMap ist für gelegentliche Suchen einzelner Nutzer
+gedacht. TreeCraft hält seine
+[Nutzungsbedingungen](https://operations.osmfoundation.org/policies/nominatim/) ein: eine
+Anfrage nach der anderen, höchstens eine je Sekunde, mit Programmnamen; jede Antwort wird
+in der Datenbank gemerkt und nie zweimal abgefragt; keine Suche während des Tippens; die
+Herkunft („Daten © OpenStreetMap-Mitwirkende, ODbL") steht bei den Vorschlägen. Unter
+„Suchdienst" lässt sich ein anderer Dienst mit derselben Schnittstelle (ein eigenes
+Nominatim) eintragen oder die Suche durch ein leeres Feld abschalten.
 
 ## Tests
 
@@ -95,11 +128,18 @@ cargo test
   sichern, rückgängig, Kind anlegen, GEDCOM-Text, löschen, zusammenführen, alle Ansichten,
   Diagramme als PDF/PNG/SVG; im Stammbaum: Vater über das leere Kästchen anlegen, Ort aus
   den Vorschlägen, Feld verlassen sichert, Quelle für neue Angaben, Kinderzeile, erste
-  Person in einem leeren Baum. Mit `TREECRAFT_TEST_OUT=/ordner` entsteht je Schritt ein Bild.
+  Person in einem leeren Baum; Diagramme mit Angaben daneben, GeoMap, Lebenswelt,
+  Kupferstich-Stammbaum und Alte Landkarte (auch auf Plotterrolle), Koordinatensuche gegen
+  einen Test-Suchdienst auf dem eigenen Rechner (nichts geht ins Internet). Mit
+  `TREECRAFT_TEST_OUT=/ordner` entsteht je Schritt ein Bild.
 - Die Tests in `src/` prüfen Datumsangaben, Kodierungen, Prüfregeln, Verwandtschaft, Orte
   und das Eingabeformular: Es zeigt jede Person der echten Dateien, ohne eine Zeile zu
   ändern, und ein getipptes Feld ändert nur seine eigenen Zeilen (übersprungen, wenn die
-  Dateien fehlen).
+  Dateien fehlen). Die Berichte und Diagramme werden auch mit den echten Dateien gezeichnet,
+  geprüft wird dabei nur Technisches (nichts außerhalb des Blatts, kein Text über dem Rand
+  seiner Kartusche); ausgegeben oder gesichert wird davon nichts.
+- Eine einzelne Anfrage an den öffentlichen Suchdienst (Ortsname „Steyr") prüft
+  `cargo test --lib public_service -- --ignored`; sie läuft nicht mit den anderen Tests.
 
 Die laufende App lässt sich für Tests fernsteuern, ohne Rechte für Bildschirmaufnahmen:
 
@@ -121,7 +161,14 @@ Die Schritte stehen am Anfang von `src/ui/script.rs`.
 | `src/edit.rs` | Bearbeiten: sichern, anlegen, verknüpfen, löschen, zusammenführen |
 | `src/tags.rs` | Deutsche Bezeichnungen und erlaubte Unterzeilen (aus webtrees) |
 | `src/checks.rs`, `stats.rs`, `relation.rs`, `places.rs` | Auswertungen |
-| `src/chart.rs`, `render.rs` | Diagramme zeichnen, als SVG/PDF/PNG ausgeben |
+| `src/chart.rs`, `render.rs` | Diagramme zeichnen (auch Kompakte Ahnentafel, Zeitfächer), als SVG/PDF/PNG ausgeben |
+| `src/geomap.rs` | GeoMap: wer wann wo war, Wege, Kreise (ohne Oberfläche) |
+| `src/lebenswelt.rs`, `src/lebenswelt/` | Lebenswelt: Kreis, Erzählung, Lebenssituation, Zeitgeschehen |
+| `src/kupferstich.rs`, `src/kupferstich/` | Kupferstich-Stammbaum |
+| `src/oldmap.rs`, `src/oldmap/`, `assets/oldmap/` | Alte Landkarte mit Flüssen, Seen, Küsten, Städten |
+| `src/paper.rs` | Blätter für die Plotterrolle |
+| `src/geocode.rs` | Koordinatensuche bei einem Ortssuchdienst |
+| `src/fonts.rs`, `assets/fonts/` | Schriften der Berichte (EB Garamond, Pinyon Script) |
 | `src/ui/` | Oberfläche; `workspace.rs` ist der Stammbaum mit dem Eingabeformular |
 
 ## Bekannte Grenzen
@@ -138,8 +185,28 @@ Die Schritte stehen am Anfang von `src/ui/script.rs`.
   GEDCOM-Text lassen sie sich ändern; die Prüfung meldet einseitige Verknüpfungen.
 - **Jüdische und französisch-republikanische Datumsangaben** werden angezeigt, aber nur nach
   dem Jahr eingeordnet (Sortierung, Jahrestage, Alter).
-- **Karte ohne Internet** zeigt nur Gradnetz und Orte. Orte ohne Koordinaten erscheinen nicht;
-  ein automatisches Nachschlagen von Ortsnamen gibt es bewusst nicht.
+- **Karte ohne Internet** zeigt nur Gradnetz und Orte (auch in der GeoMap). Orte ohne
+  Koordinaten erscheinen auf keiner Karte.
+- **Koordinaten** stehen in der Ortsliste neben den Stammbäumen (wie in webtrees) und werden
+  nicht in die GEDCOM-Datei geschrieben. GEDCOM kennt dafür zwar `PLAC`/`MAP`/`LATI`/`LONG`
+  (seit 5.5.1) – TreeCraft liest sie –, webtrees schreibt sie aber nicht in seine Exporte.
+  Die Sicherungen aus webtrees enthalten deshalb keine Koordinaten: Ortsliste aus webtrees
+  als CSV einlesen oder im Internet suchen.
+- **Koordinatensuche:** Alte Namen von Ländern und Regionen kennt der Dienst oft nicht; dann
+  wird mit Ort und Staat, zuletzt mit dem Ort allein gesucht, und der Treffer ist mit
+  „bitte prüfen" markiert. Gleichnamige Orte bleiben eine Entscheidung von Hand.
+- **Plotterrolle:** Die Seite ist genau so breit wie die Rolle (914 oder 610 mm), die
+  Zeichnung des A0- bzw. A1-Blatts ist darin vergrößert. Angenommen sind 5 mm Druckerrand
+  je Seite; beim Kupferstich liegt der Zierrahmen 8 mm vom Seitenrand (5 mm + 3 mm Reserve,
+  wie bei den bisherigen Druckdateien), bei der Landkarte liegt das ganze Blatt innerhalb
+  der 5 mm. Die Werte stehen in `src/paper.rs`. Mit 100 % drucken.
+- **Kupferstich-Stammbaum und Alte Landkarte** folgen den Regeln der webtrees-Module, samt
+  ihrer Schwächen: einseitige Kronen, wenn nur eine Linie tief bekannt ist; Schnörkel
+  benachbarter Kartuschen können sich berühren; auf der Karte können Namen von Gebirgen
+  an Biegungen Lücken zeigen und Städtenamen auf einem Fluss liegen. Die Landkarte kennt
+  Mitteleuropa (Länder, Gebirge, Städte); Flüsse, Seen und Küsten gibt es weltweit.
+- **Lebenswelt:** Das Zeitgeschehen ist eine feste Liste (Welt, Europa, Österreich, Böhmen
+  und Mähren, Deutschland). Eine geschiedene Partnerin heißt weiter „Ehefrau".
 - **Medien** an Internetadressen werden nicht geladen; angezeigt werden Bilddateien am Rechner.
 - **„Vermutlich lebend"** ist eine Schätzung: kein Tod vermerkt und Geburt vor weniger als
   100 Jahren. Fehlt die Geburt, wird nach Heirat, Kindern, Eltern und Partnern geschätzt;
@@ -152,5 +219,10 @@ Die Schritte stehen am Anfang von `src/ui/script.rs`.
 
 GPL-3.0-or-later, siehe `LICENSE`. Bezeichnungen der GEDCOM-Kennzeichen, die Regeln für
 erlaubte Unterzeilen und die Zeichentabellen für ANSEL und die Codepages stammen aus
-webtrees (© webtrees development team, GPL-3.0-or-later). Die Kartenbilder der Online-Karte
-stammen von den OpenStreetMap-Mitwirkenden (ODbL).
+webtrees (© webtrees development team, GPL-3.0-or-later). GeoMap, Lebenswelt, Zeitfächer,
+Kupferstich-Stammbaum und Alte Landkarte sind Übertragungen der gleichnamigen webtrees-Module
+des Autors (dort „GeoMap", „Subjektiv", „Zeitfächer", „Kupferstich", „OldMap"). Flüsse, Seen
+und Küsten der Alten Landkarte stammen von Natural Earth (gemeinfrei). Die Schriften EB
+Garamond und Pinyon Script stehen unter der SIL Open Font License (`assets/fonts/`). Die
+Kartenbilder der Online-Karte und die Treffer der Koordinatensuche stammen von den
+OpenStreetMap-Mitwirkenden (ODbL).

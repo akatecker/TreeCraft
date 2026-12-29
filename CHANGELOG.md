@@ -1,5 +1,25 @@
 # Änderungen
 
+## 0.3.0 – 2026-12-29
+
+Neue Diagramme, Berichte zum Aufhängen, Koordinaten.
+
+- **Stammbaum:** Wird eine Person per Doppelklick in die Mitte geholt, gleitet der Baum
+  dorthin, statt zu springen.
+- **Diagramme mit Angaben:** Rechts neben Ahnentafel, Nachkommen, Fächer und Verwandtschaft
+  stehen die Angaben der angeklickten Person zum Bearbeiten. Ein Klick wählt, ein
+  Doppelklick macht zur Ausgangsperson.
+- Neu: **Kompakte Ahnentafel**, **Zeitfächer** (Schalter im Fächer), **GeoMap**,
+  **Lebenswelt** (im webtrees-Modul „Subjektiv").
+- Neu unter „Berichte": **Kupferstich-Stammbaum** und **Alte Landkarte**, als PDF in
+  Blattgröße, PNG oder SVG; A4 bis A0 und **Plotterrolle 914 mm / 610 mm** (Seite in
+  Rollenbreite, A0 bzw. A1 vergrößert, 5 mm Druckerrand).
+- **Koordinaten:** Suche im Internet (Ortssuchdienst von OpenStreetMap, nur Ortsnamen, mit
+  Vorschlägen zum Bestätigen) und Import einfacher Tabellen `Ort;Breite;Länge` neben der
+  Ortsliste von webtrees.
+- Datenbank: neue Tabelle für gemerkte Antworten des Suchdienstes (wird beim ersten Start
+  angelegt).
+
 ## 0.2.0 – 2026-12-28
 
 Eingabe im Stammbaum.

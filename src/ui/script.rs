@@ -6,7 +6,11 @@
 //!                   places, map, stats, calendar, checks, duplicates, changes,
 //!                   work:XREF (the workspace around a person), record:XREF (its page),
 //!                   ancestors:XREF, descendants:XREF, fan:XREF, relation:A:B,
-//!                   search:TEXT
+//!                   search:TEXT,
+//!                   compact:XREF, timefan:XREF, geomap:XREF, geomap-all:, lebenswelt:XREF,
+//!                   engraving:XREF, oldmap:XREF (the reports);
+//!                   settings before a view: year:1880 and play: (GeoMap), age:30 and
+//!                   lwyear:1900 (Lebenswelt)
 //! - `tree:NAME`     open the tree with this name
 //! - `key:[mods+]K`  press a key (mods: cmd, shift, alt, ctrl; K = egui key name)
 //! - `text:abc`      type text (`\s` = space)
