@@ -244,6 +244,8 @@ pub enum Part {
     Value,
     Date,
     Place,
+    /// What kind of event it is (TYPE).
+    Type,
 }
 
 /// Position of the `nth` line with this tag directly below a record.
@@ -293,6 +295,7 @@ pub fn set_part(fact: &mut Node, part: Part, text: &str, eol: Eol) {
         Part::Value => fact.set_text(text.trim(), eol),
         Part::Date => set_sub(fact, "DATE", &crate::date::normalise_input(text), eol),
         Part::Place => set_sub(fact, "PLAC", text.trim(), eol),
+        Part::Type => set_sub(fact, "TYPE", text.trim(), eol),
     }
 }
 
