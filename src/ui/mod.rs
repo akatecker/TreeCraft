@@ -276,6 +276,8 @@ pub struct App {
     view_since: f64,
     /// The window may close: nothing is open any more, or the user said so.
     closing: bool,
+    /// What was typed into the dialog for a new person before the picker was opened from it.
+    typed_person: Option<(PersonTarget, NewPerson)>,
     /// When the database was last asked whether another program changed the tree.
     synced: f64,
     now: f64,
@@ -323,6 +325,7 @@ impl App {
             fresh: None,
             view_since: f64::MIN,
             closing: false,
+            typed_person: None,
             synced: 0.0,
             now: 0.0,
             script: script::Script::from_env(),
@@ -911,6 +914,12 @@ impl App {
         if escape {
             keep = false;
         }
+        // Back from the picker without a choice: what was typed about the new person is there.
+        if !keep && self.dialog.is_none() && matches!(dialog, Dialog::Pick { target: PickTarget::Person(_), .. }) {
+            if let Some((target, new)) = self.typed_person.take().filter(|_| !self.actions.iter().any(|a| matches!(a, Action::Picked { .. }))) {
+                self.dialog = Some(Dialog::Person { target, new });
+            }
+        }
         // A dialog may have opened the next one (the person dialog opens the picker).
         if keep && self.dialog.is_none() {
             self.dialog = Some(dialog);
@@ -959,11 +968,10 @@ impl App {
             });
             ui.end_row();
         });
-        ui.add_space(4.0);
-        ui.label(RichText::new("Datum z. B. 12.3.1850, um 1850, vor 1900 oder 1850–1860").small().weak());
         ui.add_space(10.0);
         ui.horizontal(|ui| {
-            if *target != PersonTarget::Standalone && ui.button("Vorhandene Person wählen …").clicked() {
+            if *target != PersonTarget::Standalone && ui.button("Vorhandene Person wählen …").on_hover_text("Jemanden nehmen, der schon im Stammbaum ist").clicked() {
+                self.typed_person = Some((target.clone(), new.clone()));
                 self.dialog = Some(Dialog::Pick { rtype: RecordType::Individual, target: PickTarget::Person(target.clone()), filter: String::new() });
                 keep = false;
             }
@@ -1465,7 +1473,13 @@ impl App {
                     (Some(n), None) => edit::create_person(store, tree, n).map_err(|e| e.to_string())?,
                     _ => return Err("Keine Angaben.".into()),
                 };
-                edit::join_family(store, tree, fam, &person, *as_child).map_err(|e| e.to_string())?;
+                if let Err(e) = edit::join_family(store, tree, fam, &person, *as_child) {
+                    // Nobody stays behind without a family.
+                    if existing.is_none() {
+                        let _ = store.undo_tree(tree);
+                    }
+                    return Err(e.to_string());
+                }
                 Ok((person, false))
             }
         })();
@@ -1685,7 +1699,15 @@ fn view_help(view: &View) -> &'static str {
 }
 
 /// Opens the database and shows the window.
+/// Runs the window. Started from the Finder nobody sees the error channel: a problem is
+/// also shown in a dialog of the system.
 pub fn run() -> Result<(), String> {
+    run_window().inspect_err(|message| {
+        rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("TreeCraft").set_description(message).show();
+    })
+}
+
+fn run_window() -> Result<(), String> {
     let path = crate::store::database_path();
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("Der Datenordner {} konnte nicht angelegt werden: {e}", dir.display()))?;

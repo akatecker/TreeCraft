@@ -300,7 +300,7 @@ fn junk_is_refused_and_the_open_tree_stays() {
         std::fs::write(&path, bytes).unwrap();
         act(&mut h, Action::Import(path));
         assert_eq!(app(&h).trees.len(), 1, "{name}");
-        assert!(app(&h).status_text().unwrap().contains("keine GEDCOM"), "{name}: {:?}", app(&h).status_text());
+        assert!(app(&h).status_text().is_some_and(|t| t.contains("keine GEDCOM") || t.contains("Die Datei ist leer")), "{name}: {:?}", app(&h).status_text());
         assert_eq!(export_text(&h), TWO_SOURCES);
     }
     act(&mut h, Action::Import(dir.path().join("fehlt.ged")));

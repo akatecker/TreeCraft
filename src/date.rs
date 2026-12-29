@@ -417,6 +417,9 @@ pub fn normalise_input(input: &str) -> String {
     if text.is_empty() || GedDate::parse(text).first.is_some() {
         return text.to_string();
     }
+    if let Some(date) = iso_date(text) {
+        return date;
+    }
     let lower = text.to_lowercase();
     for (prefix, keyword) in [("um ", "ABT"), ("ca. ", "ABT"), ("ca ", "ABT"), ("circa ", "ABT"), ("vor ", "BEF"), ("nach ", "AFT"), ("ab ", "FROM"), ("bis ", "TO"), ("geschätzt ", "EST"), ("berechnet ", "CAL")] {
         if let Some(rest) = lower.strip_prefix(prefix) {
@@ -435,6 +438,20 @@ pub fn normalise_input(input: &str) -> String {
         }
     }
     simple_date(text).unwrap_or_else(|| text.to_string())
+}
+
+/// "1850-03-12" and "1850-03", as computers write dates; "1850-60" means 1850 to 1860.
+fn iso_date(text: &str) -> Option<String> {
+    let parts: Vec<&str> = text.split('-').collect();
+    if !parts.iter().all(|p| p.chars().all(|c| c.is_ascii_digit())) || parts.first()?.len() != 4 || parts[1..].iter().any(|p| p.len() != 2) {
+        return None;
+    }
+    match parts.as_slice() {
+        [y, m, d] => simple_date(&format!("{d}.{m}.{y}")),
+        [y, m] if (1..=12).contains(&m.parse::<u32>().ok()?) => simple_date(&format!("{m}.{y}")),
+        [y, end] if *end > &y[2..] => Some(format!("BET {y} AND {}{end}", &y[..2])),
+        _ => None,
+    }
 }
 
 /// A GEDCOM date the way a person types it ("12.3.1850", "um 1850", "1850 - 1860"), as long

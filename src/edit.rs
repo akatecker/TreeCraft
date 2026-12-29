@@ -741,7 +741,8 @@ pub fn add_relative(store: &Store, tree: &mut Tree, anchor: &str, relation: Rela
             x.to_string()
         }
     };
-    if let Some(family) = family {
+    // An empty name asks for a new family even if there is one that has room.
+    if let Some(family) = family.filter(|f| !f.is_empty()) {
         work.need(family, RecordType::Family)?;
     }
     match relation {

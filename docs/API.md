@@ -195,7 +195,7 @@ Angabe inzwischen anders lautet.
 
 **Daten** schreibt man wie im Formular (`12.3.1850`, `3.1850`, `um 1850`, `vor 1900`,
 `1850 - 1860`) oder in GEDCOM (`12 MAR 1850`, `ABT 1850`, `@#DJULIAN@ 12 MAR 1650`). Worte stehen
-in Klammern: `(Ostern 1850)`. `1850-03-12` wird abgelehnt.
+in Klammern: `(Ostern 1850)`. Auch `1850-03-12` und `1850-03` werden verstanden.
 
 **Seiten.** Lange Listen kommen in Seiten: `total` ist die Gesamtzahl, `next_offset` der Wert für
 `offset` beim nächsten Aufruf, `null` am Ende.

@@ -1351,3 +1351,48 @@ fn what_another_program_changes_appears_and_nothing_typed_is_lost() {
     drop(harness);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn dates_as_computers_write_them_are_understood() {
+    use treecraft::date::normalise_input as n;
+    assert_eq!([n("1850-03-12"), n("1850-03"), n("1850-60"), n("1850-1860"), n("1850-13-40")], ["12 MAR 1850", "MAR 1850", "BET 1850 AND 1860", "BET 1850 AND 1860", "1850-13-40"]);
+}
+
+#[test]
+fn giving_up_the_choice_of_a_person_brings_back_what_was_typed() {
+    let mut harness = harness();
+    open_person(&mut harness, "Baumgartner, Karl");
+    // In the form next to the tree.
+    click(&mut harness, "+ Kind von Karl Baumgartner");
+    harness.event(egui::Event::Text("Theodor".into()));
+    harness.run_steps(3);
+    click(&mut harness, "Vorhandene Person wählen …");
+    press(&mut harness, egui::Key::Escape);
+    assert!(harness.query_by_label_contains("ist noch nicht angelegt").is_none());
+    assert_eq!(harness.get_by_role_and_label(INPUT, "Vornamen").value().as_deref(), Some("Theodor"));
+}
+
+#[test]
+fn the_smallest_window_shows_every_button_of_the_tree() {
+    for width in [900.0, 980.0, 1100.0] {
+        let mut store = Some(Store::open_in_memory().unwrap());
+        let id = store.as_ref().unwrap().import("t", "T", DEMO_GEDCOM, "").unwrap().tree_id;
+        store.as_ref().unwrap().set_setting(&format!("focus_{id}"), "I10").unwrap();
+        let mut harness: Ui<'_> = Harness::builder().with_theme(egui::Theme::Dark).with_size(egui::vec2(width, 600.0)).build_ui_state(
+            move |ui, app: &mut Option<App>| {
+                let app = app.get_or_insert_with(|| App::new(ui.ctx(), store.take().unwrap()));
+                app.frame(ui);
+            },
+            None,
+        );
+        harness.run_steps(6);
+        shot(&mut harness, &format!("83-kleines-fenster-{width}"));
+        let rects: Vec<(egui::Rect, &str)> = ["−", "+", "Geschwister", "Einpassen"].iter().flat_map(|l| harness.query_all_by_label(l).map(|n| (n.rect(), *l)).collect::<Vec<_>>()).filter(|(r, _)| r.top() < 130.0).collect();
+        assert!(rects.len() >= 6, "{width}: {rects:?}");
+        for (i, (a, la)) in rects.iter().enumerate() {
+            for (b, lb) in &rects[i + 1..] {
+                assert!(!a.shrink(1.0).intersects(b.shrink(1.0)), "{width}: {la} {a:?} lies on {lb} {b:?}");
+            }
+        }
+    }
+}

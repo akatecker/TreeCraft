@@ -170,7 +170,7 @@ impl App {
             Ok(report) => {
                 self.open_tree(report.tree_id);
                 self.view = View::Home;
-                self.info(format!("{} importiert: {} Datensätze, Kodierung {}. Die Datei selbst bleibt unverändert.", name, report.records.saturating_sub(2), report.encoding.name()));
+                self.info(format!("{} importiert: {} Datensätze, Kodierung {}. Die Datei selbst bleibt unverändert.{}", name, report.records.saturating_sub(2), report.encoding.name(), report.note.as_ref().map(|n| format!(" {n}")).unwrap_or_default()));
             }
             Err(e) => self.error(format!("{}: {e}", path.display())),
         }

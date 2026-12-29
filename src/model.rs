@@ -476,6 +476,8 @@ impl Tree {
         let death = p.death.as_ref().map(|e| e.date.short()).unwrap_or_default();
         match (birth.is_empty(), death.is_empty()) {
             (false, false) => format!("{birth}–{death}"),
+            // Dead, but nobody knows when.
+            (false, true) if p.death.is_some() => format!("{birth}–?"),
             (false, true) => format!("* {birth}"),
             (true, false) => format!("† {death}"),
             (true, true) => String::new(),

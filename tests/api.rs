@@ -103,7 +103,7 @@ fn cases(dir: &std::path::Path) -> Vec<(&'static str, Value, Value, &'static str
         ("create_record", json!({ "gedcom": "0 INDI\n1 NAME Ida /Neu/\n1 SEX F" }), json!({ "gedcom": "0 @I1@ INDI\n1 NAME x" }), "gehört schon"),
         ("export_text", json!({}), json!({ "max_bytes": 100 }), "export_file"),
         ("export_file", json!({ "path": file }), json!({ "path": "neu.ged" }), "kein vollständiger Pfad"),
-        ("import_gedcom", json!({ "text": "0 HEAD\n0 TRLR\n", "name": "Zweiter" }), json!({ "text": "kein GEDCOM" }), "keine GEDCOM-Datensätze"),
+        ("import_gedcom", json!({ "text": "0 HEAD\n0 TRLR\n", "name": "Zweiter" }), json!({ "text": "kein GEDCOM" }), "keine GEDCOM-Datei"),
         ("create_tree", json!({ "name": "Leer" }), json!({ "name": "" }), "Namen"),
     ]
 }
@@ -233,6 +233,8 @@ fn dates_are_read_like_in_the_form_and_never_guessed() {
     for (typed, gedcom) in [
         ("12.3.1850", "12 MAR 1850"),
         ("3.1850", "MAR 1850"),
+        ("1850-03-12", "12 MAR 1850"),
+        ("1850-03", "MAR 1850"),
         ("um 1850", "ABT 1850"),
         ("vor 1.1.1900", "BEF 1 JAN 1900"),
         ("1850-1860", "BET 1850 AND 1860"),
@@ -252,7 +254,7 @@ fn dates_are_read_like_in_the_form_and_never_guessed() {
         ok(&mut api, "undo", json!({}));
     }
     let before = export(&api);
-    for typed in ["Ostern 1850", "1850-03-12", "1850-03", "31.2.1850", "29.2.1900", "@#DJULIAN@ 31 APR 1700", "32.1.1850", "1860 - 1850", "BET 1850", "irgendwann", "()"] {
+    for typed in ["Ostern 1850", "1850-03-32", "1850-13-01", "31.2.1850", "29.2.1900", "@#DJULIAN@ 31 APR 1700", "32.1.1850", "1860 - 1850", "BET 1850", "irgendwann", "()"] {
         for (tool, args) in [
             ("add_fact", json!({ "record": "I31", "tag": "RESI", "date": typed })),
             ("change_fact", json!({ "record": "I1", "tag": "BIRT", "date": typed })),
@@ -438,7 +440,7 @@ fn gedcom_text_is_checked_and_kept_as_given() {
     }
     let e = err(&mut api, "replace_record", json!({ "record": "I1", "gedcom": "0 @I1@ INDI", "check": record["check"] }));
     assert!(e.message.contains("geändert, seit"), "{e}");
-    for (gedcom, message) in [("0 HEAD", "Dateikopf"), ("0 PERSON\n1 NAME x", "keine Art von Datensatz"), ("0 @a#b c@ INDI", "keine Art"), ("0 @#x@ INDI", "keine gültige Kennung")] {
+    for (gedcom, message) in [("0 HEAD", "Dateikopf"), ("0 PERSON\n1 NAME x", "keine Art von Datensatz"), ("0 @a#b c@ INDI", "keine gültige Kennung"), ("0 @#x@ INDI", "keine gültige Kennung")] {
         let e = err(&mut api, "create_record", json!({ "gedcom": gedcom }));
         assert!(e.message.contains(message), "{gedcom:?}: {e}");
     }

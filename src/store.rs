@@ -249,10 +249,22 @@ fn backup(conn: &Connection, path: &Path, version: i64) -> Result<()> {
     let prefix = format!("{stem}-sicherung-");
     let time = chrono::Local::now().format("%Y%m%d-%H%M%S%3f");
     let copy = dir.join(format!("{prefix}{time}-v{version}.sqlite"));
-    if let Err(e) = conn.execute("VACUUM INTO ?1", [copy.to_string_lossy()]) {
-        let _ = std::fs::remove_file(&copy);
-        return Err(Error(format!("Vor der Umstellung der Datenbank auf die neue Version konnte keine Sicherungskopie angelegt werden; die Datenbank blieb unverändert. {}", Error::from(e))));
+    // Written under a name of its own first: several programs may start at the same moment.
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let part = dir.join(format!(".{prefix}{}-{}.teil", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    let _ = std::fs::remove_file(&part);
+    let failed = |e: Error| {
+        let _ = std::fs::remove_file(&part);
+        Error(format!("Vor der Umstellung der Datenbank auf die neue Version konnte keine Sicherungskopie angelegt werden; die Datenbank blieb unverändert. {e}"))
+    };
+    conn.execute("VACUUM INTO ?1", [part.to_string_lossy()]).map_err(|e| failed(e.into()))?;
+    let copied: i64 = Connection::open(&part).and_then(|c| c.query_row("PRAGMA user_version", [], |r| r.get(0))).map_err(|e| failed(e.into()))?;
+    if copied != version {
+        // Another program made its copy and the change while this one was waiting.
+        let _ = std::fs::remove_file(&part);
+        return Ok(());
     }
+    std::fs::rename(&part, &copy).map_err(|e| failed(e.into()))?;
     // The names sort by time; only the latest stay. Copies the user made and named are left
     // alone: only names of exactly this form count.
     let ours = |name: &str| {
@@ -1017,8 +1029,13 @@ mod tests {
             conn.execute_batch(step).unwrap();
         }
         conn.execute_batch(&format!("PRAGMA user_version = {version}")).unwrap();
-        let store = Store { conn, path: path.to_path_buf(), update_chan: false };
-        store.import("alt", "Alt", SMALL.as_bytes(), "").unwrap().tree_id
+        conn.execute("INSERT INTO tree(name, title, created, source_file, encoding, bom, newline) VALUES('alt', 'Alt', ?1, '', 'UTF-8', 0, 'LF')", [now()]).unwrap();
+        let id = conn.last_insert_rowid();
+        for (seq, piece) in gedcom::split_records(SMALL).iter().enumerate() {
+            let node = gedcom::parse_record(piece);
+            conn.execute("INSERT INTO record(tree_id, seq, rtype, xref, gedcom) VALUES(?1, ?2, ?3, ?4, ?5)", params![id, seq as i64, node.tag, node.xref, piece]).unwrap();
+        }
+        id
     }
 
     fn backups(dir: &Path) -> Vec<PathBuf> {

@@ -628,6 +628,6 @@ impl App {
             Format::Png => crate::render::png(scene, 2.0)?,
             Format::Svg => crate::render::svg(scene).into_bytes(),
         };
-        std::fs::write(path, bytes).map_err(|e| format!("Die Datei konnte nicht geschrieben werden: {e}"))
+        super::trees::write_file(path, &bytes)
     }
 }

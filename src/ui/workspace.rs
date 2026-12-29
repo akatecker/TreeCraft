@@ -1303,7 +1303,9 @@ impl App {
 
     fn tree_toolbar(&mut self, ui: &mut egui::Ui) {
         let ws = &mut self.ws;
-        ui.horizontal(|ui| {
+        // Next to each other if there is room, else in two lines.
+        let wide = ui.available_width() >= 470.0;
+        ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Ahnen").weak());
             if ui.add_enabled(ws.up > 1, egui::Button::new("−")).on_hover_text("Eine Generation Ahnen weniger zeigen").on_disabled_hover_text("Weniger geht nicht: Die Eltern sind immer da.").clicked() {
                 ws.up -= 1;
@@ -1313,6 +1315,9 @@ impl App {
                 ws.up += 1;
             }
             ui.checkbox(&mut ws.siblings, "Geschwister").on_hover_text("Die Geschwister der Person in der Mitte zeigen");
+            if !wide {
+                ui.end_row();
+            }
             ui.with_layout(UiLayout::right_to_left(Align::Center), |ui| {
                 if ui.button("Einpassen").on_hover_text("Alles zeigen, auch wenn es dafür klein wird").clicked() {
                     ws.auto = true;
@@ -1661,7 +1666,8 @@ impl App {
         }
         ui.add_space(10.0);
         let enter = touched.get() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        // With a dialog open (the picker, a question) the key belongs to that.
+        let escape = self.dialog.is_none() && ui.input(|i| i.key_pressed(egui::Key::Escape));
         let mut close = false;
         ui.horizontal(|ui| {
             if ui.button(RichText::new("Anlegen").strong()).on_hover_text("Eingabetaste").clicked() || enter {

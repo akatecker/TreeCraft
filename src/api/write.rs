@@ -145,7 +145,7 @@ fn date_of(text: &str, current: &str) -> Result<String> {
     if matches!(date.kind, Kind::Between | Kind::FromTo) {
         if let (Some(a), Some(b)) = (date.first, date.second) {
             if b.jd_range().1 < a.jd_range().0 {
-                return unreadable("endet vor seinem Anfang (Jahr-Monat-Tag wie 1850-03-12 wird nicht verstanden)");
+                return unreadable("endet vor seinem Anfang");
             }
         }
     }
