@@ -87,7 +87,7 @@ pub const NOTE: &str = mark!("Gezeigt werden lebende Verwandte, in den letzten 1
 
 /// "letzte 10 Jahre" (the choices of the look-back period).
 pub fn window_label(years: u32) -> String {
-    format!("letzte {years} Jahre")
+    tf!("letzte {years} Jahre")
 }
 
 /// "Aus der Sicht von Anna" (switching to another person at the same time).

@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.5.0 – 2026-12-29
+
+- **14 Sprachen:** Deutsch, Englisch, Französisch, Spanisch, Italienisch, Ungarisch, Tschechisch,
+  Slowakisch, Polnisch, Ukrainisch, Rumänisch, Kroatisch, Serbisch (kyrillisch und lateinisch) und
+  Slowenisch – Oberfläche, Mouseover-Hilfen, Diagramme, Berichte, Lebenswelt mit Zeitgeschehen,
+  Datumsangaben (Anzeige und Eingabe), Verwandtschaftsnamen und die Namen auf der Alten Landkarte.
+- **Sprachwahl** unter „Stammbäume → Einstellungen" und auf der Willkommensseite; ohne Wahl gilt die
+  Sprache des Computers. Die Daten bleiben unverändert.
+- **KI-Schnittstelle und Befehlszeile** sprechen Deutsch oder, in jeder anderen Sprache, Englisch.
+
 ## 0.4.2 – 2026-12-29
 
 - **Neues Programmsymbol:** ein Ahnenfächer als Baumkrone. Der Name TreeCraft bleibt.

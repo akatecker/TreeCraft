@@ -4,7 +4,7 @@ Familienforschung am eigenen Rechner: Stammbäume ansehen, bearbeiten und auswer
 ohne Server, ohne Anmeldung, ohne Internet. TreeCraft liest und schreibt GEDCOM-Dateien
 und übernimmt die wesentlichen Funktionen von [webtrees](https://webtrees.net).
 
-Version 0.4.2 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-or-later
+Version 0.5.0 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-or-later
 
 ## Was es kann
 
@@ -16,6 +16,13 @@ Version 0.4.2 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-o
   Dazu kommen beim Export die Koordinaten aus der Ortsliste, falls dort welche stehen
   (abschaltbar).
 - **Mehrere Stammbäume** nebeneinander.
+- **14 Sprachen:** Deutsch, Englisch, Französisch, Spanisch und die Sprachen der Monarchie –
+  Ungarisch, Tschechisch, Slowakisch, Polnisch, Ukrainisch, Rumänisch, Kroatisch, Serbisch
+  (kyrillisch und lateinisch), Slowenisch, Italienisch. Übersetzt sind Oberfläche, Diagramme,
+  Berichte, die Erzählung der Lebenswelt samt Zeitgeschehen, Datumsangaben beim Anzeigen und
+  Eintippen und die Namen auf der Alten Landkarte. Wahl unter „Stammbäume → Einstellungen",
+  sonst gilt die Sprache des Computers. Die eigenen Daten und die GEDCOM-Datei bleiben, wie
+  sie sind.
 - **Eingabe im Stammbaum:** Der Baum um eine Person (Ahnen, Geschwister, Partner, Kinder)
   steht neben ihren Angaben. Ein Klick auf ein leeres Kästchen („+ Vater", „+ Kind" …) legt
   die Person an der richtigen Stelle an. Datum tippen wie geschrieben (`12.3.1850`,
@@ -157,6 +164,11 @@ cargo test
 - `tests/robustness.rs`: kaputte Dateien, widersprüchliche Daten, zufällige Bearbeitungen;
   große Bäume mit `cargo test --release --test robustness -- --ignored --nocapture`.
 - `tests/charts_robustness.rs`: Diagramme und Berichte mit denselben Schwierigkeiten.
+- `tests/languages.rs`: Jede Sprache hat jeden Text, mit denselben Platzhaltern und der
+  richtigen Zahl von Mehrzahlformen; nichts Überzähliges.
+- `tests/languages_ui.rs`: jede Ansicht, jedes Diagramm und beide Berichte in jeder Sprache;
+  nichts bleibt deutsch, Knöpfe liegen im kleinen Fenster nicht übereinander, jedes Datum wird
+  so verstanden, wie es angezeigt wird. Nur eine Sprache: `TREECRAFT_ONLY_LANG=hu`.
 - `tests/api.rs`, `tests/mcp.rs`: jedes Werkzeug der Schnittstelle, das Protokoll, mehrere
   Programme gleichzeitig auf einer Datenbank.
 - Die Tests in `src/` prüfen Datumsangaben, Kodierungen, Prüfregeln, Verwandtschaft, Orte
@@ -182,11 +194,12 @@ Die Schritte stehen am Anfang von `src/ui/script.rs`.
 |---|---|
 | `src/gedcom.rs` | Zeilen und Datensätze lesen und schreiben, ohne etwas zu verlieren |
 | `src/encoding.rs` | Kodierungen: UTF-8, UTF-16, ANSEL, Latin-1, Windows-1252, Codepages |
-| `src/date.rs` | GEDCOM-Datumsangaben lesen, prüfen, deutsch anzeigen, sortieren |
+| `src/date.rs` | GEDCOM-Datumsangaben lesen, prüfen, in jeder Sprache anzeigen und verstehen, sortieren |
 | `src/model.rs` | Stammbaum im Speicher: Personen, Familien, Verknüpfungen |
 | `src/store.rs` | SQLite: Bäume, Datensätze, Änderungsprotokoll, Orte, Einstellungen |
 | `src/edit.rs` | Bearbeiten: sichern, anlegen, verknüpfen, löschen, zusammenführen |
-| `src/tags.rs` | Deutsche Bezeichnungen und erlaubte Unterzeilen (aus webtrees) |
+| `src/i18n.rs`, `macros/`, `assets/lang/` | Sprachen (siehe unten) |
+| `src/tags.rs` | Bezeichnungen und erlaubte Unterzeilen (aus webtrees) |
 | `src/checks.rs`, `stats.rs`, `relation.rs`, `places.rs` | Auswertungen |
 | `src/chart.rs`, `render.rs` | Diagramme zeichnen (auch Kompakte Ahnentafel, Zeitfächer), als SVG/PDF/PNG ausgeben |
 | `src/geomap.rs` | GeoMap: wer wann wo war, Wege, Kreise (ohne Oberfläche) |
@@ -199,7 +212,23 @@ Die Schritte stehen am Anfang von `src/ui/script.rs`.
 | `src/api/`, `src/mcp.rs`, `src/cli.rs` | Schnittstelle für Programme und KI: Werkzeuge, MCP-Server, Befehlszeile |
 | `src/ui/` | Oberfläche; `workspace.rs` ist der Stammbaum mit dem Eingabeformular |
 
+### Sprachen
+
+Der deutsche Text im Quellcode ist der Schlüssel: `t!("Öffnen")`, mit Werten `tf!("{n} Orte in {}", x)`,
+mit Mehrzahl `tn!(n, "1 Ort", "{n} Orte")`. `mark!` kennzeichnet Texte in Tabellen, die erst bei
+der Verwendung übersetzt werden, `ta!` technische Meldungen (Schnittstelle, Befehlszeile), die es nur
+deutsch und englisch gibt. Die Übersetzungen stehen in `assets/lang/<Sprache>.json`, dazu
+`story/` (Erzählung der Lebenswelt), `events/` (Zeitgeschehen) und `map/` (Alte Landkarte). Fehlt ein
+Text, erscheint er englisch. Nach einer Änderung sagt `cargo test --test languages`, was fehlt oder
+überzählig ist. Lateinisches Serbisch entsteht aus dem kyrillischen. `TREECRAFT_LANG=hu` startet das
+Programm in einer Sprache, ohne die Einstellung zu ändern.
+
 ## Bekannte Grenzen
+
+- **Übersetzungen:** Außer Deutsch hat sie eine KI geschrieben, gestützt auf die Fachwörter von
+  webtrees; Muttersprachler haben sie nicht durchgesehen. Eingesetzte Namen und Orte werden
+  nicht gebeugt. Meldungen der KI-Schnittstelle und der Befehlszeile gibt es nur deutsch und
+  englisch. Die Dateidialoge kommen vom Betriebssystem und folgen dessen Sprache.
 
 - **ANSEL** wird gelesen, aber nicht geschrieben: Ein solcher Baum wird als UTF-8 exportiert
   (der Kopf der Datei wird angepasst). Für jede andere Kodierung gilt: Kommt durch eine

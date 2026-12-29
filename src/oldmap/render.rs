@@ -777,7 +777,7 @@ impl Renderer {
         let mut target: HashMap<usize, usize> = HashMap::new();
         let mut keys: Vec<usize> = (0..self.places.len()).collect();
         keys.sort_by(|a, b| self.places[*b].count.cmp(&self.places[*a].count));
-        let city_norms: Vec<[String; 2]> = geo::CITIES.iter().map(|c| [norm(c.0), norm(map_name(c.0))]).collect();
+        let city_norms: Vec<[String; 2]> = geo::CITIES.iter().map(|c| [norm(c.0), norm(geo::city_name(c.0, c.2))]).collect();
         for key in keys {
             if self.off(key) {
                 continue;
@@ -804,7 +804,7 @@ impl Renderer {
             let Some(&t) = target.get(&ci) else {
                 target.insert(ci, key);
                 let place = &mut self.places[key];
-                place.name = map_name(cname).to_string();
+                place.name = geo::city_name(cname, clat).to_string();
                 place.lon = clon;
                 place.lat = clat;
                 place.rank = crank;
@@ -1180,7 +1180,7 @@ impl Renderer {
         let km_per_mm = 111.0 / self.mm_per_deg();
         let names: Vec<String> = (0..self.places.len()).filter(|&k| !self.off(k)).map(|k| norm(&self.places[k].name)).collect();
         for &(name, lon, lat, rank) in geo::CITIES {
-            let name = map_name(name);
+            let name = geo::city_name(name, lat);
             if main != (rank <= 2) || names.contains(&norm(name)) {
                 continue;
             }

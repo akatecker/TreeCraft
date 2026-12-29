@@ -10,6 +10,12 @@ use std::sync::OnceLock;
 
 pub(super) use super::geo_curated::{CITIES, FORESTS, MOUNTAINS, REGIONS};
 
+/// The name of a town in the language of the map. There are two called Eger: Cheb in Bohemia
+/// and the one in Hungary.
+pub(super) fn city_name(name: &'static str, lat: f64) -> &'static str {
+    crate::i18n::map_name(if name == "Eger" && lat < 49.0 { "Eger##Ungarn" } else { name })
+}
+
 /// West, south, east, north in degrees * 10000.
 pub(super) type Bbox = [i32; 4];
 

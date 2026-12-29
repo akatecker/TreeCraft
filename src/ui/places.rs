@@ -225,7 +225,7 @@ impl App {
             let stopped = job.is_some_and(|j| j.done < j.total);
             match failed {
                 Some(e) if with == 0 => self.error(e),
-                _ => self.info(tf!("Suche {}: für {with} Orte Vorschläge, {without} ohne Treffer.", if stopped { t!("abgebrochen") } else { t!("beendet") })),
+                _ => self.info(if stopped { tf!("Suche abgebrochen: für {with} Orte Vorschläge, {without} ohne Treffer.") } else { tf!("Suche beendet: für {with} Orte Vorschläge, {without} ohne Treffer.") }),
             }
         }
     }
@@ -355,7 +355,7 @@ impl App {
                         let width = (ui.available_width() - 60.0).clamp(100.0, 200.0);
                         egui::Grid::new("coords").num_columns(2).show(ui, |ui| {
                             let label = ui.label(t!("Breite"));
-                            let field = ui.add(egui::TextEdit::singleline(&mut state.lat).hint_text("z. B. 48.30639").desired_width(width)).labelled_by(label.id);
+                            let field = ui.add(egui::TextEdit::singleline(&mut state.lat).hint_text(t!("z. B. 48.30639")).desired_width(width)).labelled_by(label.id);
                             enter |= field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                             // Both numbers at once, copied from a map program.
                             let pasted = field.changed() && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(_))));
@@ -367,7 +367,7 @@ impl App {
                             field.on_hover_text(t!("Nord-Süd-Lage in Grad: 48.30639, N48.30639 oder 48° 18' 23\""));
                             ui.end_row();
                             let label = ui.label(t!("Länge"));
-                            let field = ui.add(egui::TextEdit::singleline(&mut state.lon).hint_text("z. B. 14.28611").desired_width(width)).labelled_by(label.id);
+                            let field = ui.add(egui::TextEdit::singleline(&mut state.lon).hint_text(t!("z. B. 14.28611")).desired_width(width)).labelled_by(label.id);
                             enter |= field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                             field.on_hover_text(t!("Ost-West-Lage in Grad: 14.28611, O14.28611 oder 14° 17' 10\". Westlich von London mit Minus oder W."));
                             ui.end_row();

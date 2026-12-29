@@ -198,7 +198,7 @@ pub fn map_name(name: &'static str) -> &'static str {
         let names: HashMap<String, String> = serde_json::from_str(lang.map_json()).expect("the names of the map can be read");
         names.into_iter().map(|(k, v)| (k, &*if lang == SrLatn { latin(&v) } else { v }.leak())).collect()
     });
-    table.get(name).copied().unwrap_or(name)
+    table.get(name).copied().unwrap_or_else(|| name.split("##").next().unwrap_or(name))
 }
 
 /// The sign before the decimals.

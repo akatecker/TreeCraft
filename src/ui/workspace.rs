@@ -964,7 +964,7 @@ fn date_and_place(ui: &mut egui::Ui, env: &mut Env<'_>, record: &str, group: Gro
     if date.has_focus() || taken {
         env.busy = Some(group);
     }
-    ui.label(RichText::new("in").weak());
+    ui.label(RichText::new(t!("in##vor dem Feld für den Ort")).weak());
     let extra = if row.extra > 0 { 24.0 } else { 0.0 };
     let width = (ui.available_width() - extra - 2.0 * ui.spacing().item_spacing.x - 8.0).max(60.0);
     let (place, picked) = widgets::place_field(ui, field_id(record, &row.tag, row.nth, "place"), &tf!("{prefix}: Ort"), &mut row.place, env.places, width);
@@ -1612,7 +1612,7 @@ impl App {
                 let (field, taken) = widgets::typed_date_field(ui, draft_id(&format!("{prefix}-date")), &tf!("{prefix}: Datum"), date, 92.0);
                 note(&field);
                 touched.set(touched.get() || taken);
-                ui.label(RichText::new("in").weak());
+                ui.label(RichText::new(t!("in##vor dem Feld für den Ort")).weak());
                 let width = (ui.available_width() - 16.0).max(60.0);
                 let (field, picked) = widgets::place_field(ui, draft_id(&format!("{prefix}-place")), &tf!("{prefix}: Ort"), place, places, width);
                 note(&field);

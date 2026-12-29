@@ -539,7 +539,7 @@ impl App {
         let b = b.filter(|x| tree.person(x).is_some());
         let mut swap = false;
         ui.horizontal_wrapped(|ui| {
-            for (label, person, target) in [(t!("Von"), &a, PickTarget::RelationA), ("zu", &b, PickTarget::RelationB)] {
+            for (label, person, target) in [(t!("Von"), &a, PickTarget::RelationA), (t!("zu##Verwandtschaft von … zu …"), &b, PickTarget::RelationB)] {
                 ui.label(RichText::new(label).weak());
                 match person {
                     Some(x) => widgets::person_line(ui, tree, x, &mut self.actions),

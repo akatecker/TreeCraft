@@ -1519,7 +1519,7 @@ impl App {
         match result {
             Ok((xref, open)) => {
                 let name = self.tree.as_ref().map(|t| t.person_name(&xref)).unwrap_or_default();
-                self.info(format!("{name} {}.", if existing.is_some() { t!("verknüpft") } else { t!("angelegt") }));
+                self.info(if existing.is_some() { tf!("{name} verknüpft.") } else { tf!("{name} angelegt.") });
                 if self.has_details() {
                     // Go on with the new person: its fields next to the tree or the chart.
                     self.ws.reset();

@@ -1,7 +1,7 @@
 //! Looking for mistakes: broken links, impossible dates and persons that may be in the tree
 //! twice. Nothing is changed here; the findings are only listed.
 
-use crate::i18n::{t, tf};
+use crate::i18n::{mark, t, tf, tr};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::date::{GedDate, Kind};
@@ -68,10 +68,18 @@ fn partners(family: &Node) -> impl Iterator<Item = (&str, &str)> {
 }
 
 /// "eine Person", "ein Archiv" (or "keine Person", "kein Archiv").
-fn with_article(rtype: RecordType, none: bool) -> String {
-    let feminine = matches!(rtype, RecordType::Individual | RecordType::Family | RecordType::Source | RecordType::Note);
-    let label = if rtype == RecordType::Other { t!("anderer Datensatz") } else { rtype.label() };
-    tf!("{}ein{} {label}", if none { "k" } else { "" }, if feminine { "e" } else { "" })
+fn with_article(rtype: RecordType, none: bool) -> &'static str {
+    let (one, no) = match rtype {
+        RecordType::Individual => (mark!("eine Person"), mark!("keine Person")),
+        RecordType::Family => (mark!("eine Familie"), mark!("keine Familie")),
+        RecordType::Source => (mark!("eine Quelle"), mark!("keine Quelle")),
+        RecordType::Repository => (mark!("ein Archiv"), mark!("kein Archiv")),
+        RecordType::Note => (mark!("eine Notiz"), mark!("keine Notiz")),
+        RecordType::Media => (mark!("ein Medienobjekt"), mark!("kein Medienobjekt")),
+        RecordType::Submitter => (mark!("ein Einsender"), mark!("kein Einsender")),
+        _ => (mark!("ein anderer Datensatz"), mark!("kein anderer Datensatz")),
+    };
+    tr(if none { no } else { one })
 }
 
 /// The type of record a line with this tag has to point to.

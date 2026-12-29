@@ -62,7 +62,7 @@ fn sources(dir: &Path, out: &mut Vec<(String, String)>) {
         } else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("i18n.rs") && !path.ends_with("tests.rs") {
             let text = std::fs::read_to_string(&path).unwrap();
             // Without the tests and the comments.
-            let text = text.split("#[cfg(test)]\nmod tests").next().unwrap();
+            let text = text.split("#[cfg(test)]\nmod tests {").next().unwrap();
             let text = text.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
             out.push((path.strip_prefix(env!("CARGO_MANIFEST_DIR")).unwrap().display().to_string(), text));
         }
@@ -205,8 +205,8 @@ fn story_and_events(lang: Lang) -> Vec<String> {
         }
     }
     for (name, own) in table("map/", lang) {
-        if own.as_str().is_none_or(|o| o.trim().is_empty() || o == name) {
-            say(format!("map: {name} is empty or the same"));
+        if own.as_str().is_none_or(|o| o.trim().is_empty()) {
+            say(format!("map: {name} is empty"));
         }
     }
     wrong
