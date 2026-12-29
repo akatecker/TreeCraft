@@ -5,7 +5,7 @@
 - **Updates mit einem Klick:** TreeCraft fragt beim Start bei GitHub nach einer neuen Version. Gibt es
   eine, steht links oben „Update auf …“; ein Klick zeigt, was neu ist, ein zweiter lädt sie, tauscht das
   Programm aus und startet es neu. Abschalten und von Hand suchen: „Stammbäume → Einstellungen“.
-- **Fertiges Paket für den Mac**, für Apple-Prozessoren und Intel.
+- **Fertiges Paket für den Mac** mit Apple-Prozessor (M1 oder neuer).
 - **Anleitung „Ahnenforschung mit KI“:** Vorfahren mit Claude Code oder ChatGPT erforschen, mit fertigen
   Prompts.
 

@@ -16,7 +16,7 @@ Windows und Mac. Eine Installation ist nicht nötig.
 | | |
 |---|---|
 | **Windows** (10 oder neuer) | `TreeCraft-…-Windows-x64.zip` laden, auspacken, `TreeCraft.exe` starten. Windows warnt beim ersten Mal: „Weitere Informationen“ → „Trotzdem ausführen“. |
-| **Mac** (Apple-Prozessor und Intel) | `TreeCraft-…-macOS.zip` laden, öffnen und TreeCraft in den Ordner „Programme“ ziehen. Beim ersten Start blockiert macOS das Programm: Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“. |
+| **Mac** (mit Apple-Prozessor, M1 oder neuer) | `TreeCraft-…-macOS.zip` laden, öffnen und TreeCraft in den Ordner „Programme“ ziehen. Beim ersten Start blockiert macOS das Programm: Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“. |
 
 Die Warnungen kommen, weil das Programm nicht kostenpflichtig bei Microsoft und Apple angemeldet ist.
 Neue Versionen meldet TreeCraft selbst: Links oben erscheint „Update auf …“, ein Klick genügt.

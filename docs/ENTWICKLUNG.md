@@ -23,8 +23,11 @@ Mit `UNIVERSAL=1` davor läuft das Programm auf Apple-Prozessoren und auf Intel.
 
 1. Version in `Cargo.toml` erhöhen, in `CHANGELOG.md` den Abschnitt `## <Version> – <Datum>` schreiben
    (er wird zum Text des Releases und erscheint im Programm beim Update).
-2. Tag `v<Version>` übertragen. `.github/workflows/release.yml` testet unter Windows, baut die Pakete
-   für Windows und macOS und legt sie unter „Releases“ ab.
+2. Tag `v<Version>` übertragen. `.github/workflows/release.yml` testet unter Windows, baut das Paket
+   für Windows und legt damit einen Entwurf unter „Releases“ an.
+3. Auf einem Mac das zweite Paket bauen und an den Entwurf hängen:
+   `scripts/bundle.sh && ditto -c -k --keepParent dist/TreeCraft.app dist/TreeCraft-<Version>-macOS.zip`
+4. Den Entwurf veröffentlichen. Ab da bieten ihn die laufenden Programme als Update an.
 
 `src/update.rs` fragt die Schnittstelle von GitHub nach dem neuesten Release und nimmt die Datei, deren
 Name auf `-macOS.zip` bzw. `-Windows-x64.zip` endet. Geladen wird nur über HTTPS und nur aus diesem

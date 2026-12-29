@@ -13,7 +13,8 @@ if [[ -n "${UNIVERSAL:-}" ]]; then
 else
   targets=($(rustc -vV | sed -n 's/^host: //p'))
 fi
-cargo build --release --locked ${targets[@]/#/--target=}
+# Der Pfad des eigenen Benutzerordners steht sonst in den Fehlermeldungen des Programms.
+RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=~" cargo build --release --locked ${targets[@]/#/--target=}
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 binaries=()

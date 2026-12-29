@@ -1,6 +1,7 @@
-# Baut TreeCraft für Windows und macOS. Ein Tag wie v0.6.0 legt beide Pakete unter „Releases“
-# ab; von dort holt sich das Programm seine Updates (src/update.rs). Von Hand gestartet
-# entstehen sie nur als Artefakte dieses Laufs.
+# Testet und baut TreeCraft für Windows. Ein Tag wie v0.6.0 legt einen Entwurf unter „Releases“ an.
+# Dazu kommt von Hand das Paket für den Mac (scripts/bundle.sh); erst dann wird veröffentlicht,
+# siehe docs/ENTWICKLUNG.md. Von dort holt sich das Programm seine Updates (src/update.rs). Von Hand
+# gestartet entsteht das Paket nur als Artefakt dieses Laufs.
 name: Release
 
 on:
@@ -84,38 +85,8 @@ jobs:
           path: TreeCraft-*.zip
           if-no-files-found: error
 
-  macos:
-    # Die Rechner mit Apple-Prozessor (macos-latest) waren beim ersten Versuch ausgebucht.
-    # Gebaut wird hier wie dort für beide Prozessoren.
-    runs-on: macos-15-intel
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - run: rustup update stable --no-self-update && rustup default stable && rustup target add aarch64-apple-darwin x86_64-apple-darwin
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: macos-${{ hashFiles('Cargo.lock') }}
-          restore-keys: macos-
-      - run: UNIVERSAL=1 scripts/bundle.sh
-      - name: Paket packen und prüfen
-        run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          ditto -c -k --keepParent dist/TreeCraft.app "TreeCraft-$version-macOS.zip"
-          mkdir probe && ditto -x -k "TreeCraft-$version-macOS.zip" probe
-          codesign --verify --deep --strict probe/TreeCraft.app
-          lipo probe/TreeCraft.app/Contents/MacOS/TreeCraft -verify_arch arm64 x86_64
-          TREECRAFT_DATA="$RUNNER_TEMP" probe/TreeCraft.app/Contents/MacOS/TreeCraft tools | grep -q search_persons
-      - uses: actions/upload-artifact@v7
-        with:
-          name: TreeCraft-macOS
-          path: TreeCraft-*.zip
-          if-no-files-found: error
-
   release:
-    needs: [test, windows, macos]
+    needs: [test, windows]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -126,10 +97,10 @@ jobs:
         with:
           merge-multiple: true
           path: pakete
-      - name: Auf Releases legen
+      - name: Entwurf unter Releases anlegen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
           awk -v v="## $version " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" pakete/TreeCraft-*.zip --verify-tag --title "TreeCraft $version" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" pakete/TreeCraft-*.zip --draft --verify-tag --title "TreeCraft $version" --notes-file notes.md

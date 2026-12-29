@@ -1176,6 +1176,8 @@ fn measure<T>(what: &str, limit_ms: u128, f: impl FnOnce() -> T) -> T {
     let out = f();
     let ms = start.elapsed().as_millis();
     println!("{what:<42} {ms:>7} ms");
+    // The computers of GitHub are shared; the same step takes several times as long at times.
+    let limit_ms = if std::env::var_os("GITHUB_ACTIONS").is_some() { limit_ms * 5 } else { limit_ms };
     assert!(ms <= limit_ms, "{what}: {ms} ms, allowed are {limit_ms}");
     out
 }

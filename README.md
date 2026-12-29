@@ -16,7 +16,7 @@ and Mac. There is nothing to install.
 | | |
 |---|---|
 | **Windows** (10 or later) | Download `TreeCraft-…-Windows-x64.zip`, unpack it and start `TreeCraft.exe`. Windows warns you the first time: “More info” → “Run anyway”. |
-| **Mac** (Apple silicon and Intel) | Download `TreeCraft-…-macOS.zip`, open it and drag TreeCraft to the “Applications” folder. macOS blocks the first start: System Settings → Privacy & Security → “Open Anyway”. |
+| **Mac** (Apple silicon, M1 or later) | Download `TreeCraft-…-macOS.zip`, open it and drag TreeCraft to the “Applications” folder. macOS blocks the first start: System Settings → Privacy & Security → “Open Anyway”. |
 
 You see these warnings because the program is not registered with Microsoft and Apple, which costs
 money. TreeCraft tells you about new versions itself: “Update to …” appears at the top left, and one
