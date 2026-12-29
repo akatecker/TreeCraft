@@ -33,6 +33,9 @@ use crate::edit::{self, NewPerson, Relation, Who};
 use crate::model::{RecordType, Sex, Tree, TreeInfo};
 use crate::store::Store;
 
+/// How often the window looks whether another program changed the tree.
+const SYNC_SECONDS: f64 = 1.0;
+
 pub const DEMO_GEDCOM: &[u8] = include_bytes!("../../assets/beispiel.ged");
 pub const DEMO_PLACES: &str = include_str!("../../assets/beispiel-orte.csv");
 
@@ -258,6 +261,8 @@ pub struct App {
     changes_selected: Option<i64>,
     /// The window may close: nothing is open any more, or the user said so.
     closing: bool,
+    /// When the database was last asked whether another program changed the tree.
+    synced: f64,
     now: f64,
     script: Option<script::Script>,
     script_requests: Vec<script::Request>,
@@ -301,6 +306,7 @@ impl App {
             checks: reports::ChecksState::default(),
             changes_selected: None,
             closing: false,
+            synced: 0.0,
             now: 0.0,
             script: script::Script::from_env(),
             script_requests: Vec::new(),
@@ -356,6 +362,49 @@ impl App {
                 Err(e) => self.error(e.to_string()),
             }
             self.epoch += 1;
+        }
+    }
+
+    /// Another program (the MCP server, a second window) may have changed the tree: reads it
+    /// again. What is being typed stays, unless the same thing was changed there.
+    fn sync(&mut self) {
+        let Some(tree) = self.tree.as_ref().filter(|t| self.store.is_stale(t)) else { return };
+        let id = tree.info.id;
+        self.store.refresh_settings();
+        self.trees = self.store.trees().unwrap_or_default();
+        if !self.trees.iter().any(|t| t.id == id) {
+            self.tree = None;
+            self.epoch += 1;
+            self.editor = None;
+            self.raw = None;
+            self.ws.reset();
+            self.back.clear();
+            self.forward.clear();
+            self.view = View::Trees;
+            self.error("Dieser Stammbaum wurde inzwischen von einem anderen Programm gelöscht.");
+            return;
+        }
+        self.reload();
+        self.leave_missing();
+        let lost = self.rebase_form();
+        if !lost.is_empty() {
+            self.error(format!("Ein anderes Programm hat inzwischen dasselbe geändert. Deine Eingabe wurde nicht übernommen: {}", lost.join(", ")));
+        } else if !self.status.as_ref().is_some_and(|s| s.error) {
+            if let Ok(Some((_, label))) = self.store.next_step(id, true) {
+                self.info(format!("Von einem anderen Programm geändert – {label}"));
+            }
+        }
+    }
+
+    /// Leaves the page of a record that does not exist any more.
+    fn leave_missing(&mut self) {
+        if let Some(tree) = &self.tree {
+            self.ws.selected = self.ws.selected.take().filter(|x| tree.get(x).is_some());
+        }
+        if let (Some(tree), View::Record(x) | View::Chart(_, x) | View::Print(_, x) | View::Workspace(x)) = (&self.tree, &self.view) {
+            if !x.is_empty() && tree.get(x).is_none() {
+                self.view = if matches!(self.view, View::Workspace(_)) { View::Workspace(self.focus_person().unwrap_or_default()) } else { View::Home };
+            }
         }
     }
 
@@ -459,6 +508,11 @@ impl App {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.actions.push(Action::Quit);
         }
+        if self.now - self.synced >= SYNC_SECONDS || self.now < self.synced {
+            self.synced = self.now;
+            self.sync();
+        }
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(SYNC_SECONDS));
         self.refresh_cache();
         self.shortcuts(ui.ctx());
         egui::Panel::left("nav").exact_size(196.0).resizable(false).show(ui, |ui| self.sidebar(ui));
@@ -945,6 +999,7 @@ impl App {
             }
             let actions = std::mem::take(&mut self.actions);
             // What was typed into the entry form is saved before anything else happens.
+            self.sync();
             self.flush_form();
             for action in actions {
                 self.run(ctx, action);
@@ -1200,18 +1255,14 @@ impl App {
                 }
             }
             Action::Undo | Action::Redo => {
-                let Some(id) = self.tree.as_ref().map(|t| t.info.id) else { return };
+                let Some(tree) = &mut self.tree else { return };
                 let undo = matches!(action, Action::Undo);
-                let result = if undo { self.store.undo(id) } else { self.store.redo(id) };
+                let result = if undo { self.store.undo_tree(tree) } else { self.store.redo_tree(tree) };
                 match result {
                     Ok(Some(label)) => {
                         self.reload();
                         self.ws.reset();
-                        if let (Some(tree), View::Record(x) | View::Chart(_, x) | View::Workspace(x)) = (&self.tree, &self.view) {
-                            if tree.get(x).is_none() {
-                                self.view = if matches!(self.view, View::Workspace(_)) { View::Workspace(self.focus_person().unwrap_or_default()) } else { View::Home };
-                            }
-                        }
+                        self.leave_missing();
                         self.info(format!("{}: {label}", if undo { "Rückgängig gemacht" } else { "Wiederholt" }));
                     }
                     Ok(None) => {}

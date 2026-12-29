@@ -451,6 +451,62 @@ impl Form {
     }
 }
 
+/// Carries what was typed (`now` against `orig`) over to fields that were read again. A line
+/// that was changed on both sides stays as it was read; the typed text is returned.
+/// Gives the fields to show, the fields as the tree has them, and what was lost.
+fn rebase(now: Fields, orig: &Fields, fresh: Fields) -> (Fields, Fields, Vec<String>) {
+    let mut lost = Vec::new();
+    let (mut shown, mut base) = (fresh.clone(), fresh);
+    let mut text = |label: &str, typed: &str, before: &str, field: &mut String| {
+        if typed != before && *field != typed {
+            if *field == before { *field = typed.to_string() } else { lost.push(format!("{label} „{typed}“")) }
+        }
+    };
+    text("Vornamen", &now.given, &orig.given, &mut shown.given);
+    text("Nachname", &now.surname, &orig.surname, &mut shown.surname);
+    if now.sex != orig.sex {
+        shown.sex = now.sex;
+    }
+    let mut row = |typed: Row, before: &Row, field: Option<&mut Row>| {
+        let said = |r: &Row| (r.value.clone(), r.date.clone(), r.place.clone(), r.sources.iter().map(|c| (c.source.clone(), c.said.clone())).collect::<Vec<_>>());
+        if typed == *before {
+            return;
+        }
+        match field {
+            Some(field) if field == before => *field = typed,
+            Some(field) if said(field) == said(&typed) => {}
+            _ => {
+                let words: Vec<&str> = [&typed.value, &typed.date, &typed.place].into_iter().chain(typed.sources.iter().flat_map(|c| [&c.said.page, &c.said.text])).map(|t| t.trim()).filter(|t| !t.is_empty()).collect();
+                lost.push(format!("{} „{}“", if typed.label.is_empty() { "Quelle" } else { typed.label.as_str() }, words.join(", ")));
+            }
+        }
+    };
+    row(now.name, &orig.name, Some(&mut shown.name));
+    row(now.own, &orig.own, Some(&mut shown.own));
+    for (typed, before) in now.rows.into_iter().zip(&orig.rows) {
+        match shown.rows.iter().position(|r| r.tag == typed.tag && r.nth == typed.nth) {
+            // The other side added one as well: a second occupation, but not a second birth.
+            Some(i) if !before.exists && shown.rows[i].exists && typed.has_content() && (&typed.value, &typed.date, &typed.place) != (&shown.rows[i].value, &shown.rows[i].date, &shown.rows[i].place) && !matches!(typed.tag.as_str(), "BIRT" | "DEAT") => {
+                let nth = shown.rows.iter().filter(|r| r.tag == typed.tag).count();
+                base.rows.push(Row { nth, ..before.clone() });
+                shown.rows.push(Row { nth, ..typed });
+            }
+            Some(i) => row(typed, before, Some(&mut shown.rows[i])),
+            // Added in the form only, not in the tree yet.
+            None if !before.exists => {
+                shown.rows.push(typed);
+                base.rows.push(before.clone());
+            }
+            None => row(typed, before, None),
+        }
+    }
+    for (typed, before) in now.marriages.into_iter().zip(&orig.marriages) {
+        let field = shown.marriages.iter_mut().find(|m| m.fam == typed.fam).map(|m| &mut m.row);
+        row(typed.row, &before.row, field);
+    }
+    (shown, base, lost)
+}
+
 fn write_row(fact: &mut Node, row: &Row, old: &Row, sticky: Option<&str>, eol: Eol) {
     if row.value != old.value {
         edit::set_part(fact, Part::Value, &row.value, eol);
@@ -1064,17 +1120,41 @@ impl App {
         }
     }
 
+    /// After the tree was read again: the form shows it, with what was typed in between.
+    /// Returns what could not be kept because the same line was changed by the other side.
+    pub(super) fn rebase_form(&mut self) -> Vec<String> {
+        let (Some(tree), Some(form)) = (&self.tree, self.ws.form.take()) else { return Vec::new() };
+        let Some(fresh) = read(tree, &form.xref) else { return if form.dirty() { vec!["die Person wurde gelöscht".to_string()] } else { Vec::new() } };
+        let (now, orig, lost) = rebase(form.now, &form.orig, fresh);
+        self.ws.form = Some(Form { xref: form.xref, key: (self.epoch, tree.generation), now, orig });
+        lost
+    }
+
     pub(super) fn flush_form(&mut self) {
-        let Some(form) = &mut self.ws.form else { return };
+        // Refused because another program was quicker: once more on what it left.
+        for _ in 0..3 {
+            if !self.flush_once() {
+                return;
+            }
+            let lost = self.rebase_form();
+            if !lost.is_empty() {
+                self.error(format!("Ein anderes Programm hat inzwischen dasselbe geändert. Deine Eingabe wurde nicht übernommen: {}", lost.join(", ")));
+            }
+        }
+    }
+
+    /// Returns true if the tree had been changed by another program and was read again.
+    fn flush_once(&mut self) -> bool {
+        let Some(form) = &mut self.ws.form else { return false };
         if !form.dirty() {
-            return;
+            return false;
         }
         // Whatever happens, the form is read again from the tree afterwards.
         form.key = (0, 0);
         let (xref, orig, now) = (form.xref.clone(), form.orig.clone(), form.now.clone());
         let sticky = self.sticky_source();
-        let Some(tree) = &mut self.tree else { return };
-        let Some(node) = tree.node(&xref) else { return };
+        let Some(tree) = &mut self.tree else { return false };
+        let Some(node) = tree.node(&xref) else { return false };
         let eol = tree.info.eol;
         let name = tree.person_name(&xref);
         let mut saved: Vec<String> = Vec::new();
@@ -1085,9 +1165,10 @@ impl App {
             match edit::update_record(&self.store, tree, &xref, &label, |node, _| *node = changed) {
                 Ok(true) => saved.extend(what),
                 Ok(false) => {}
+                Err(e) if e.is_stale() => return true,
                 Err(e) => {
                     self.error(e.to_string());
-                    return;
+                    return false;
                 }
             }
         }
@@ -1098,15 +1179,17 @@ impl App {
             }) {
                 Ok(true) => saved.push("Heirat".to_string()),
                 Ok(false) => {}
+                Err(e) if e.is_stale() => return true,
                 Err(e) => {
                     self.error(e.to_string());
-                    return;
+                    return false;
                 }
             }
         }
         if !saved.is_empty() {
             self.info(format!("Gesichert: {}", saved.join(", ")));
         }
+        false
     }
 
     /// Cites a source for a line of a record and opens the citation for page and words.

@@ -1294,3 +1294,60 @@ fn somebody_can_be_dead_without_a_date() {
     click(&mut harness, "Rückgängig");
     assert_eq!(exported(&harness), DEMO_GEDCOM);
 }
+
+/// The window on a database file, and a second program on the same file.
+fn two_programs(name: &str) -> (Ui<'static>, treecraft::api::Api, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("treecraft-ui-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let store = Store::open(&dir.join("t.sqlite")).unwrap();
+    store.import("t", "T", DEMO_GEDCOM, "").unwrap();
+    let harness = harness_with(store);
+    let api = treecraft::api::Api::new(Store::open(&dir.join("t.sqlite")).unwrap(), None, false).unwrap();
+    (harness, api, dir)
+}
+
+#[test]
+fn what_another_program_changes_appears_and_nothing_typed_is_lost() {
+    use serde_json::json;
+    let (mut harness, mut api, dir) = two_programs("sync");
+    click(&mut harness, "Personen  ·  33");
+    click(&mut harness, "Baumgartner, Lena");
+    let value = |harness: &Ui<'_>, name: &str| harness.get_by_role_and_label(INPUT, name).value().unwrap_or_default();
+
+    // Somebody else enters an occupation: it appears by itself.
+    api.call("add_fact", &json!({"record": "I31", "tag": "OCCU", "value": "Ärztin"})).unwrap();
+    harness.run_steps(8);
+    assert_eq!(value(&harness, "Beruf"), "Ärztin");
+    assert!(harness.query_by_label_contains("Von einem anderen Programm geändert").is_some());
+
+    // While a place is typed here, the date of death is entered there: both stay.
+    type_into(&mut harness, "Beruf: Ort", "Graz");
+    api.call("add_fact", &json!({"record": "I31", "tag": "DEAT", "date": "2024"})).unwrap();
+    harness.run_steps(8);
+    assert_eq!((value(&harness, "Beruf: Ort").as_str(), value(&harness, "Tod: Datum").as_str()), ("Graz", "2024"));
+    leave(&mut harness);
+    let text = export_text(&harness);
+    assert!(text.contains("1 OCCU Ärztin\n2 PLAC Graz\n") && text.contains("1 DEAT\n2 DATE 2024\n"));
+
+    // The same line on both sides: what is in the tree stays, and the typed text is named.
+    type_into(&mut harness, "Beruf: Datum", "2020");
+    api.call("change_fact", &json!({"record": "I31", "tag": "OCCU", "nth": 0, "value": "Chirurgin"})).unwrap();
+    harness.run_steps(8);
+    assert_eq!(value(&harness, "Beruf"), "Chirurgin");
+    assert!(harness.query_by_label_contains("nicht übernommen: Beruf „Ärztin, 2020, Graz“").is_some());
+
+    // Taking back works across both programs, down to the first file.
+    leave(&mut harness);
+    for _ in 0..4 { click(&mut harness, "Rückgängig"); }
+    assert_eq!(exported(&harness), DEMO_GEDCOM);
+
+    // The person shown is deleted elsewhere, with something typed: no crash, a message.
+    type_into(&mut harness, "Beruf", "Lehrerin");
+    api.call("delete_record", &json!({"record": "I31"})).unwrap();
+    harness.run_steps(8);
+    assert_ne!(app(&harness).shown_person(), Some("I31"));
+    assert!(harness.query_by_label_contains("Lehrerin").is_some() || harness.query_by_label_contains("gelöscht").is_some());
+    drop(harness);
+    let _ = std::fs::remove_dir_all(dir);
+}
