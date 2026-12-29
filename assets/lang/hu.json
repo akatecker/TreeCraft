@@ -1390,7 +1390,7 @@
  "vertraulich": "bizalmas",
  "verwitwet seit {year} ({name})": "{year} óta özvegy ({name})",
  "von {a} bis {b}": "{a} – {b}",
- "von {a} bis {b}|{a} bis {b}|von {a} - {b}|von {a}-{b}##Eingabe": "ettől: {a} eddig: {b}|ettől {a} eddig {b}|ettol {a} eddig {b}|{a}-tól {b}-ig|{a}-től {b}-ig|{a}tól {b}ig|{a}től {b}ig|{a}-ától {b}-áig|{a}-ától {b}-éig|{a}-étől {b}-áig|{a}-étől {b}-éig|{a}-tol {b}-ig|{a} óta {b}-ig|{a} – {b}",
+ "von {a} bis {b}|{a} bis {b}|von {a} - {b}|von {a}-{b}##Eingabe": "{a} – {b}|ettől: {a} eddig: {b}|ettől {a} eddig {b}|ettol {a} eddig {b}|{a}-tól {b}-ig|{a}-től {b}-ig|{a}tól {b}ig|{a}től {b}ig|{a}-ától {b}-áig|{a}-ától {b}-éig|{a}-étől {b}-áig|{a}-étől {b}-éig|{a}-tol {b}-ig|{a} óta {b}-ig",
  "von {name} geschieden seit {year}": "{year} óta elvált, volt házastársa: {name}",
  "von {name} · in {generations} Generation ¦ von {name} · in {generations} Generationen": [
   "{name} · {generations} nemzedék",

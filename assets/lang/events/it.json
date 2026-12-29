@@ -1,1 +1,678 @@
-{}
+{
+ "ABGB tritt in Kraft": [
+  "Entra in vigore l’ABGB",
+  "Il Codice civile generale vale nei territori ereditari."
+ ],
+ "Allgemeine Schulordnung": [
+  "Ordinamento scolastico generale",
+  "Maria Teresa introduce l’obbligo di istruzione per i bambini dai 6 ai 12 anni."
+ ],
+ "Allgemeines Krankenhaus Wien": [
+  "Ospedale generale di Vienna",
+  "Giuseppe II inaugura l’ospedale allora più grande d’Europa."
+ ],
+ "Allgemeines Männerwahlrecht": [
+  "Suffragio universale maschile",
+  "Tutti gli uomini dai 24 anni in su possono eleggere il Consiglio imperiale."
+ ],
+ "Amerikanischer Bürgerkrieg": [
+  "Guerra di secessione americana",
+  "Guerra tra Stati del Nord e del Sud (fino al 1865); poi l’abolizione della schiavitù."
+ ],
+ "Annexion Bosniens": [
+  "Annessione della Bosnia",
+  "L’Austria-Ungheria annette la Bosnia ed Erzegovina."
+ ],
+ "Anschläge auf das World Trade Center": [
+  "Attentati al World Trade Center",
+  "Attacchi terroristici a New York e Washington con quasi 3000 morti."
+ ],
+ "Atlantikflug": [
+  "Volo transatlantico",
+  "Charles Lindbergh vola da solo e senza scalo da New York a Parigi."
+ ],
+ "Atombombe auf Hiroshima": [
+  "Bomba atomica su Hiroshima",
+  "Il 9 agosto segue Nagasaki; il Giappone capitola."
+ ],
+ "Attentat auf Hitler": [
+  "Attentato a Hitler",
+  "Fallisce il tentativo di colpo di Stato intorno a Stauffenberg."
+ ],
+ "Attentat von Sarajevo": [
+  "Attentato di Sarajevo",
+  "L’erede al trono Francesco Ferdinando e la moglie Sofia vengono assassinati."
+ ],
+ "Aufhebung der Leibeigenschaft": [
+  "Abolizione della servitù della gleba",
+  "In Boemia e Moravia i contadini possono ora sposarsi, trasferirsi e scegliere un mestiere."
+ ],
+ "Ausschaltung des Parlaments": [
+  "Esautorazione del parlamento",
+  "Dollfuß governa senza Consiglio nazionale; nasce lo Stato corporativo."
+ ],
+ "Aussiedlung aus der Tschechoslowakei": [
+  "Trasferimento dalla Cecoslovacchia",
+  "Quasi tre milioni di persone di lingua tedesca vengono espulse."
+ ],
+ "Automobil": [
+  "Automobile",
+  "Carl Benz deposita il brevetto della sua vettura a motore."
+ ],
+ "Bau der Berliner Mauer": [
+  "Costruzione del Muro di Berlino",
+  "La RDT isola Berlino Ovest."
+ ],
+ "Bauernbefreiung": [
+  "Liberazione dei contadini",
+  "Vengono abolite la sudditanza fondiaria e le corvée."
+ ],
+ "Befreiung von Auschwitz": [
+  "Liberazione di Auschwitz",
+  "L’Armata Rossa libera il campo di sterminio."
+ ],
+ "Beginn des Ersten Weltkriegs": [
+  "Inizia la prima guerra mondiale",
+  "L’Austria-Ungheria dichiara guerra alla Serbia; milioni di uomini vengono arruolati."
+ ],
+ "Beginn des Zweiten Weltkriegs": [
+  "Inizia la seconda guerra mondiale",
+  "La Germania invade la Polonia."
+ ],
+ "Berlin-Blockade": [
+  "Blocco di Berlino",
+  "I settori occidentali vengono riforniti per quasi un anno con un ponte aereo."
+ ],
+ "Bombenkrieg über Wien": [
+  "Bombardamenti su Vienna",
+  "Pesanti attacchi aerei colpiscono Vienna e le zone industriali."
+ ],
+ "Brünner Todesmarsch": [
+  "Marcia della morte di Brno",
+  "La popolazione di lingua tedesca di Brno viene espulsa verso l’Austria."
+ ],
+ "Bundesrepublik Deutschland": [
+  "Repubblica Federale di Germania",
+  "Entra in vigore la Legge fondamentale; in ottobre segue la RDT."
+ ],
+ "Bundesverfassung": [
+  "Costituzione federale",
+  "Viene approvata la Legge costituzionale federale."
+ ],
+ "Burgenland kommt zu Österreich": [
+  "Il Burgenland all’Austria",
+  "L’Ungheria occidentale di lingua tedesca diventa uno Stato federato austriaco."
+ ],
+ "Börsenkrach in New York": [
+  "Crollo della Borsa di New York",
+  "Inizia la Grande depressione; segue la disoccupazione di massa."
+ ],
+ "COVID-19-Pandemie": [
+  "Pandemia di COVID-19",
+  "L’OMS dichiara la pandemia; il 16 marzo inizia in Austria il primo lockdown."
+ ],
+ "Charta 77": [
+  "Charta 77",
+  "Attivisti intorno a Václav Havel chiedono il rispetto dei diritti umani."
+ ],
+ "Cholera in Mitteleuropa": [
+  "Colera in Europa centrale",
+  "La prima epidemia di colera raggiunge Vienna, Praga e Brno."
+ ],
+ "Deutsch-Französischer Krieg": [
+  "Guerra franco-prussiana",
+  "La Francia dichiara guerra alla Prussia; nel 1871 nasce l’Impero tedesco."
+ ],
+ "Deutsche Wiedervereinigung": [
+  "Riunificazione tedesca",
+  "La RDT entra a far parte della Repubblica Federale."
+ ],
+ "Deutsches Kaiserreich": [
+  "Impero tedesco",
+  "Guglielmo I viene proclamato imperatore tedesco a Versailles."
+ ],
+ "Dezemberverfassung": [
+  "Costituzione di dicembre",
+  "Legge fondamentale sui diritti generali dei cittadini."
+ ],
+ "EU-Osterweiterung": [
+  "Allargamento dell’UE a est",
+  "La Cechia e altri nove Stati aderiscono all’UE."
+ ],
+ "Einsturz der Reichsbrücke": [
+  "Crollo del Reichsbrücke",
+  "Il ponte viennese sul Danubio crolla di primo mattino."
+ ],
+ "Eiserner Vorhang durchschnitten": [
+  "Tagliata la cortina di ferro",
+  "I ministri degli Esteri Mock e Horn tagliano la recinzione di confine."
+ ],
+ "Ende der Sowjetunion": [
+  "Fine dell’Unione Sovietica",
+  "L’URSS si dissolve."
+ ],
+ "Ende des Ersten Weltkriegs": [
+  "Fine della prima guerra mondiale",
+  "Armistizio di Compiègne; l’Austria-Ungheria aveva già capitolato il 3 novembre."
+ ],
+ "Ende des Heiligen Römischen Reiches": [
+  "Fine del Sacro Romano Impero",
+  "Francesco II depone la corona del Sacro Romano Impero."
+ ],
+ "Ende des Prager Frühlings": [
+  "Fine della Primavera di Praga",
+  "Le truppe del Patto di Varsavia invadono la Cecoslovacchia."
+ ],
+ "Erdbeben von Lissabon": [
+  "Terremoto di Lisbona",
+  "Terremoto, tsunami e incendi distruggono Lisbona e scuotono il pensiero dell’Illuminismo."
+ ],
+ "Erste Dampfeisenbahn Österreichs": [
+  "Prima ferrovia a vapore austriaca",
+  "La Ferrovia del Nord Imperatore Ferdinando va da Floridsdorf a Deutsch-Wagram."
+ ],
+ "Erste Herztransplantation": [
+  "Primo trapianto di cuore",
+  "Christiaan Barnard trapianta un cuore a Città del Capo."
+ ],
+ "Erste öffentliche Eisenbahn": [
+  "Prima ferrovia pubblica",
+  "Tra Stockton e Darlington viaggia il primo treno a vapore per passeggeri."
+ ],
+ "Erster Mai": [
+  "Primo maggio",
+  "Prima grande manifestazione operaia di maggio al Prater di Vienna."
+ ],
+ "Erster Mensch im All": [
+  "Primo uomo nello spazio",
+  "Jurij Gagarin compie un’orbita intorno alla Terra."
+ ],
+ "Erster Motorflug": [
+  "Primo volo a motore",
+  "I fratelli Wright volano presso Kitty Hawk."
+ ],
+ "Eröffnung der Ringstraße": [
+  "Inaugurazione della Ringstraße",
+  "Il grande viale di Vienna viene inaugurato solennemente."
+ ],
+ "Euro-Bargeld": [
+  "Euro in contanti",
+  "L’euro sostituisce lo scellino e il marco tedesco."
+ ],
+ "Fall der Berliner Mauer": [
+  "Caduta del Muro di Berlino",
+  "Si apre il confine tra Est e Ovest."
+ ],
+ "Februarkämpfe": [
+  "Scontri di febbraio",
+  "Guerra civile tra governo e socialdemocratici."
+ ],
+ "Fernsehen in Österreich": [
+  "Televisione in Austria",
+  "Iniziano le trasmissioni sperimentali."
+ ],
+ "Fluchtbewegung über die Balkanroute": [
+  "Profughi sulla rotta balcanica",
+  "Decine di migliaia di profughi arrivano attraverso l’Ungheria in Austria e Germania."
+ ],
+ "Fotografie": [
+  "Fotografia",
+  "Il procedimento della dagherrotipia viene presentato in pubblico a Parigi."
+ ],
+ "Franz Joseph I. wird Kaiser": [
+  "Francesco Giuseppe I imperatore",
+  "A 18 anni sale al trono a Olomouc e regna per 68 anni."
+ ],
+ "Frauen wählen": [
+  "Le donne votano",
+  "Prime elezioni in Austria con il suffragio femminile."
+ ],
+ "Fukushima": [
+  "Fukushima",
+  "Terremoto, tsunami e disastro nucleare in Giappone."
+ ],
+ "Glühlampe": [
+  "Lampadina",
+  "Thomas Edison sviluppa una lampadina durevole; la luce elettrica si diffonde."
+ ],
+ "Google": [
+  "Google",
+  "Nasce l’azienda del motore di ricerca."
+ ],
+ "Gründung der Tschechoslowakei": [
+  "Nasce la Cecoslovacchia",
+  "A Praga viene proclamato lo Stato cecoslovacco indipendente."
+ ],
+ "Hainfelder Parteitag": [
+  "Congresso di Hainfeld",
+  "A Hainfeld viene fondato il Partito operaio socialdemocratico."
+ ],
+ "Hitler wird Reichskanzler": [
+  "Hitler cancelliere",
+  "Inizia la dittatura nazionalsocialista in Germania."
+ ],
+ "Hochzeit von Franz Joseph und Elisabeth": [
+  "Nozze di Francesco Giuseppe ed Elisabetta",
+  "L’imperatore sposa a Vienna Elisabetta di Baviera («Sissi»)."
+ ],
+ "Hungerkrise": [
+  "Crisi alimentare",
+  "Cattivi raccolti e peronospora della patata causano nel 1846/47 fame e carovita in tutta Europa."
+ ],
+ "Hungersnot in Böhmen": [
+  "Carestia in Boemia",
+  "I cattivi raccolti provocano nel 1771/72 una delle più gravi carestie della Boemia."
+ ],
+ "Hyperinflation in Deutschland": [
+  "Iperinflazione in Germania",
+  "Il denaro perde ogni valore; un pane costa miliardi di marchi."
+ ],
+ "Immerwährende Neutralität": [
+  "Neutralità perpetua",
+  "Il Consiglio nazionale approva la legge sulla neutralità."
+ ],
+ "Italien tritt in den Krieg ein": [
+  "L’Italia entra in guerra",
+  "Iniziano le battaglie dell’Isonzo sul fronte sudoccidentale."
+ ],
+ "Jahr ohne Sommer": [
+  "L’anno senza estate",
+  "Dopo l’eruzione del Tambora, cattivi raccolti e fame in Europa centrale."
+ ],
+ "Jahrhunderthochwasser": [
+  "Alluvione del secolo",
+  "Straripano la Moldava, il Kamp e il Danubio; Praga e la Bassa Austria finiscono sott’acqua."
+ ],
+ "Jahrhunderthochwasser in Mähren": [
+  "Alluvione del secolo in Moravia",
+  "Straripano la Morava e l’Oder."
+ ],
+ "Jugoslawienkriege": [
+  "Guerre jugoslave",
+  "Slovenia e Croazia dichiarano l’indipendenza; seguono diverse guerre."
+ ],
+ "Juliputsch": [
+  "Putsch di luglio",
+  "I nazionalsocialisti assassinano il cancelliere federale Dollfuß."
+ ],
+ "Justizpalastbrand": [
+  "Incendio del Palazzo di Giustizia",
+  "Dopo la sentenza di Schattendorf brucia il Palazzo di Giustizia; muoiono 89 persone."
+ ],
+ "Kaiserin Elisabeth ermordet": [
+  "Assassinata l’imperatrice Elisabetta",
+  "Sissi viene pugnalata a Ginevra da un anarchico."
+ ],
+ "Kaisertum Österreich": [
+  "Impero d’Austria",
+  "Francesco II assume il titolo di imperatore d’Austria."
+ ],
+ "Kampf um Wien endet": [
+  "Finisce la battaglia di Vienna",
+  "L’Armata Rossa conquista Vienna."
+ ],
+ "Kennedy ermordet": [
+  "Assassinio di Kennedy",
+  "Il presidente degli USA John F. Kennedy viene ucciso a Dallas."
+ ],
+ "Kino": [
+  "Cinema",
+  "I fratelli Lumière proiettano a Parigi i primi film davanti a un pubblico pagante."
+ ],
+ "Kommunistische Machtübernahme": [
+  "Presa del potere comunista",
+  "Il KSČ prende il potere in Cecoslovacchia."
+ ],
+ "Koreakrieg": [
+  "Guerra di Corea",
+  "In Corea la guerra fredda diventa calda."
+ ],
+ "Kriegsende in Europa": [
+  "Fine della guerra in Europa",
+  "Capitolazione incondizionata della Wehrmacht."
+ ],
+ "Kubakrise": [
+  "Crisi dei missili di Cuba",
+  "Il mondo è sull’orlo di una guerra atomica."
+ ],
+ "Landung in der Normandie": [
+  "Sbarco in Normandia",
+  "Gli Alleati aprono il fronte occidentale («D-Day»)."
+ ],
+ "Letzte große Pest in Wien": [
+  "Ultima grande peste a Vienna",
+  "In segno di gratitudine si fa voto di costruire la chiesa di San Carlo."
+ ],
+ "Lidice": [
+  "Lidice",
+  "Dopo l’attentato a Heydrich il villaggio di Lidice viene annientato."
+ ],
+ "Maria Theresia übernimmt die Herrschaft": [
+  "Maria Teresa sale al potere",
+  "Dopo la morte di Carlo VI governa la monarchia asburgica (fino al 1780)."
+ ],
+ "Marshallplan": [
+  "Piano Marshall",
+  "Gli USA annunciano aiuti per la ricostruzione dell’Europa."
+ ],
+ "Mondlandung": [
+  "Sbarco sulla Luna",
+  "Neil Armstrong è il primo essere umano a camminare sulla Luna."
+ ],
+ "Mozart geboren": [
+  "Nasce Mozart",
+  "Wolfgang Amadeus Mozart viene alla luce a Salisburgo."
+ ],
+ "Märzrevolution": [
+  "Rivoluzione di marzo",
+  "Insurrezione a Vienna; Metternich si dimette, vengono promesse libertà di stampa e costituzione."
+ ],
+ "Münchner Abkommen": [
+  "Accordo di Monaco",
+  "La Cecoslovacchia deve cedere i Sudeti alla Germania."
+ ],
+ "Napoleon wird Kaiser": [
+  "Napoleone imperatore",
+  "Napoleone Bonaparte si incorona a Parigi imperatore dei francesi."
+ ],
+ "Napoleons Russlandfeldzug": [
+  "Campagna di Russia di Napoleone",
+  "La Grande Armée invade la Russia e in inverno viene annientata."
+ ],
+ "Neue Matrikenführung": [
+  "Nuovi registri parrocchiali",
+  "Norma di Giuseppe II: i registri di battesimi, matrimoni e morti sono tenuti in forma di tabella."
+ ],
+ "Nordbahn erreicht Brünn": [
+  "La Ferrovia del Nord arriva a Brno",
+  "Vienna e Brno sono collegate dalla ferrovia."
+ ],
+ "Novemberpogrom": [
+  "Pogrom di novembre",
+  "Le sinagoghe bruciano; gli ebrei vengono arrestati, maltrattati e assassinati."
+ ],
+ "Oktoberrevolution": [
+  "Rivoluzione d’ottobre",
+  "I bolscevichi prendono il potere in Russia."
+ ],
+ "Olympische Spiele": [
+  "Giochi olimpici",
+  "Ad Atene iniziano le prime Olimpiadi moderne."
+ ],
+ "Pearl Harbor": [
+  "Pearl Harbor",
+  "Il Giappone attacca la flotta statunitense; gli USA entrano in guerra."
+ ],
+ "Penicillin": [
+  "Penicillina",
+  "Alexander Fleming scopre il primo antibiotico."
+ ],
+ "Personal Computer": [
+  "Personal computer",
+  "L’IBM presenta il PC; i computer entrano in uffici e case."
+ ],
+ "Pest in Wien": [
+  "Peste a Vienna",
+  "Una delle più gravi epidemie di peste colpisce Vienna (l’epoca del «lieber Augustin»)."
+ ],
+ "Pockenimpfung": [
+  "Vaccino contro il vaiolo",
+  "Edward Jenner vaccina per la prima volta con il vaiolo bovino; il vaccino si diffonde rapidamente."
+ ],
+ "Prager Aufstand": [
+  "Insurrezione di Praga",
+  "I praghesi insorgono contro l’occupazione tedesca."
+ ],
+ "Pragmatische Sanktion": [
+  "Prammatica Sanzione",
+  "I territori asburgici devono essere ereditati indivisi, anche dalle figlie."
+ ],
+ "Preußen fällt in Schlesien ein": [
+  "La Prussia invade la Slesia",
+  "Iniziano la prima guerra di Slesia e la guerra di successione austriaca."
+ ],
+ "Protektorat Böhmen und Mähren": [
+  "Protettorato di Boemia e Moravia",
+  "La Germania occupa ciò che resta della Cechia."
+ ],
+ "Radio in Österreich": [
+  "Radio in Austria",
+  "La RAVAG inizia le trasmissioni regolari."
+ ],
+ "Reichsvolksschulgesetz": [
+  "Legge sulla scuola primaria",
+  "Otto anni di scuola obbligatoria e vigilanza scolastica dello Stato."
+ ],
+ "Relativitätstheorie": [
+  "Teoria della relatività",
+  "Albert Einstein pubblica la teoria della relatività ristretta."
+ ],
+ "Republik Deutschösterreich": [
+  "Repubblica dell’Austria tedesca",
+  "Proclamazione della repubblica davanti al parlamento di Vienna."
+ ],
+ "Ringtheaterbrand": [
+  "Incendio del Ringtheater",
+  "Nell’incendio del Ringtheater di Vienna muoiono più di 380 persone."
+ ],
+ "Russischer Angriff auf die Ukraine": [
+  "Attacco russo all’Ucraina",
+  "Guerra in Europa; milioni di persone fuggono."
+ ],
+ "Römische Verträge": [
+  "Trattati di Roma",
+  "Nasce la Comunità economica europea."
+ ],
+ "Röntgenstrahlen": [
+  "Raggi X",
+  "Wilhelm Conrad Röntgen scopre i raggi che portano il suo nome."
+ ],
+ "Samtene Revolution": [
+  "Rivoluzione di velluto",
+  "Caduta pacifica del regime comunista in Cecoslovacchia."
+ ],
+ "Schilling statt Krone": [
+  "Lo scellino sostituisce la corona",
+  "Dopo l’inflazione viene introdotto lo scellino come nuova moneta."
+ ],
+ "Schlacht am Kahlenberg": [
+  "Battaglia di Vienna",
+  "Sul Kahlenberg un esercito di soccorso pone fine al secondo assedio turco di Vienna."
+ ],
+ "Schlacht bei Aspern": [
+  "Battaglia di Aspern",
+  "Prima grande sconfitta di Napoleone; Vienna resta comunque occupata."
+ ],
+ "Schlacht bei Austerlitz": [
+  "Battaglia di Austerlitz",
+  "Napoleone sconfigge Austria e Russia a Slavkov, vicino a Brno."
+ ],
+ "Schlacht bei Königgrätz": [
+  "Battaglia di Sadowa",
+  "La Prussia sconfigge l’Austria presso Hradec Králové; l’Austria è esclusa dalla Germania."
+ ],
+ "Schlacht bei Solferino": [
+  "Battaglia di Solferino",
+  "L’Austria perde la Lombardia; le sofferenze dei feriti portano alla nascita della Croce Rossa."
+ ],
+ "Schlacht bei Waterloo": [
+  "Battaglia di Waterloo",
+  "Sconfitta definitiva di Napoleone."
+ ],
+ "Schlesien an Preußen": [
+  "La Slesia alla Prussia",
+  "Con la pace di Breslavia l’Austria perde la maggior parte della Slesia."
+ ],
+ "Seelenkonskription und Hausnummern": [
+  "Censimento e numeri civici",
+  "Per la prima volta nella monarchia asburgica si numerano tutte le case e si contano gli abitanti."
+ ],
+ "Siebenjähriger Krieg": [
+  "Guerra dei sette anni",
+  "La Prussia invade la Sassonia; guerra in Europa e oltremare fino al 1763."
+ ],
+ "Spanische Grippe": [
+  "Influenza spagnola",
+  "La pandemia influenzale causa decine di milioni di morti nel mondo (fino al 1920)."
+ ],
+ "Sputnik": [
+  "Sputnik",
+  "Il primo satellite artificiale orbita intorno alla Terra."
+ ],
+ "Staat Israel": [
+  "Stato di Israele",
+  "David Ben-Gurion proclama lo Stato di Israele."
+ ],
+ "Staatsbankrott": [
+  "Bancarotta dello Stato",
+  "L’Austria svaluta la cartamoneta a un quinto; molti risparmi vanno perduti."
+ ],
+ "Staatsvertrag": [
+  "Trattato di Stato",
+  "«L’Austria è libera!»: finisce l’occupazione."
+ ],
+ "Stalingrad": [
+  "Stalingrado",
+  "Capitola la 6ª Armata; svolta nella guerra."
+ ],
+ "Sturm auf die Bastille": [
+  "Presa della Bastiglia",
+  "Inizia la Rivoluzione francese."
+ ],
+ "Telefon": [
+  "Telefono",
+  "Alexander Graham Bell fa la prima telefonata."
+ ],
+ "Tod Kaiser Franz Josephs": [
+  "Morte di Francesco Giuseppe",
+  "Dopo 68 anni di regno gli succede Carlo I."
+ ],
+ "Tod Maria Theresias": [
+  "Morte di Maria Teresa",
+  "Giuseppe II governa ora da solo e porta avanti le riforme."
+ ],
+ "Tod Stalins": [
+  "Morte di Stalin",
+  "Fine dell’era staliniana in Unione Sovietica."
+ ],
+ "Toleranzpatent": [
+  "Patente di tolleranza",
+  "Protestanti, ortodossi e più tardi ebrei ottengono la libertà di culto in forma privata."
+ ],
+ "Tragödie von Mayerling": [
+  "Tragedia di Mayerling",
+  "Il principe ereditario Rodolfo muore con Mary Vetsera."
+ ],
+ "Tschechien und Slowakei": [
+  "Cechia e Slovacchia",
+  "La Cecoslovacchia si divide pacificamente in due Stati."
+ ],
+ "Tschernobyl": [
+  "Černobyl’",
+  "Incidente nucleare; pioggia radioattiva anche sull’Austria."
+ ],
+ "Tsunami im Indischen Ozean": [
+  "Tsunami nell’oceano Indiano",
+  "Muoiono circa 230.000 persone."
+ ],
+ "Tuberkulose-Erreger entdeckt": [
+  "Scoperto il bacillo della tubercolosi",
+  "Robert Koch individua il batterio della tubercolosi."
+ ],
+ "USA im Krieg": [
+  "Gli USA in guerra",
+  "Gli Stati Uniti dichiarano guerra alla Germania."
+ ],
+ "Unabhängigkeit der USA": [
+  "Indipendenza degli USA",
+  "Le tredici colonie dichiarano l’indipendenza dalla Gran Bretagna."
+ ],
+ "Ungarischer Volksaufstand": [
+  "Rivoluzione ungherese",
+  "Dopo la repressione circa 180.000 persone fuggono in Austria."
+ ],
+ "Untergang der Titanic": [
+  "Affondamento del Titanic",
+  "Più di 1500 persone muoiono nell’Atlantico settentrionale."
+ ],
+ "Vereinte Nationen": [
+  "Nazioni Unite",
+  "Entra in vigore la Carta dell’ONU."
+ ],
+ "Vertrag von Saint-Germain": [
+  "Trattato di Saint-Germain",
+  "L’Austria diventa un piccolo Stato; l’unione con la Germania è vietata."
+ ],
+ "Vietnamkrieg": [
+  "Guerra del Vietnam",
+  "Gli USA inviano truppe da combattimento in Vietnam."
+ ],
+ "Volksabstimmung Zwentendorf": [
+  "Referendum di Zwentendorf",
+  "L’Austria vota contro l’avvio della centrale nucleare."
+ ],
+ "Wannseekonferenz": [
+  "Conferenza di Wannsee",
+  "Si organizza il genocidio degli ebrei europei."
+ ],
+ "Weltausstellung in Wien": [
+  "Esposizione universale di Vienna",
+  "Vienna si presenta al mondo nel Prater."
+ ],
+ "Weltfinanzkrise": [
+  "Crisi finanziaria mondiale",
+  "Il fallimento di Lehman Brothers scuote l’economia mondiale."
+ ],
+ "Wiener Börsenkrach": [
+  "Crollo della Borsa di Vienna",
+  "Il «Venerdì nero» scatena una lunga crisi economica."
+ ],
+ "Wiener Kongress": [
+  "Congresso di Vienna",
+  "Le potenze europee ridisegnano a Vienna il continente (fino a giugno 1815)."
+ ],
+ "Wiener Stadtmauer fällt": [
+  "Cadono le mura di Vienna",
+  "L’imperatore ordina di abbattere le fortificazioni e di costruire la Ringstraße."
+ ],
+ "World Wide Web": [
+  "World Wide Web",
+  "Tim Berners-Lee presenta pubblicamente il WWW."
+ ],
+ "Zusammenbruch der Creditanstalt": [
+  "Crollo del Creditanstalt",
+  "La più grande banca austriaca è insolvente."
+ ],
+ "Zweite Republik": [
+  "Seconda Repubblica",
+  "Dichiarazione d’indipendenza dell’Austria."
+ ],
+ "iPhone": [
+  "iPhone",
+  "Lo smartphone cambia la vita quotidiana."
+ ],
+ "Ära Kreisky": [
+  "Era Kreisky",
+  "Bruno Kreisky diventa cancelliere federale (fino al 1983)."
+ ],
+ "Ölkrise": [
+  "Crisi petrolifera",
+  "Shock dei prezzi del petrolio; in Austria arriva il «giorno senz’auto»."
+ ],
+ "Österreich in der EU": [
+  "L’Austria nell’UE",
+  "L’Austria aderisce all’Unione europea."
+ ],
+ "Österreich-Ungarn": [
+  "Austria-Ungheria",
+  "Con il Compromesso nasce la duplice monarchia."
+ ],
+ "Überfall auf die Sowjetunion": [
+  "Invasione dell’Unione Sovietica",
+  "La guerra a est causa milioni di vittime."
+ ],
+ "„Anschluss“ Österreichs": [
+  "«Anschluss» dell’Austria",
+  "Le truppe tedesche entrano nel paese; l’Austria diventa parte del Reich tedesco."
+ ]
+}

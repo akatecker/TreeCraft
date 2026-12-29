@@ -248,7 +248,7 @@ impl App {
             ui.columns(2, |cols| {
                 let ui = &mut cols[0];
                 widgets::card(ui, t!("Geburten und Todesfälle je Jahrhundert"), |ui| {
-                    let rows: Vec<(String, Vec<(f64, egui::Color32)>)> = stats.centuries.iter().map(|(c, b, d)| (format!("{c}er"), vec![(*b as f64, widgets::ACCENT), (*d as f64, egui::Color32::from_gray(150))])).collect();
+                    let rows: Vec<(String, Vec<(f64, egui::Color32)>)> = stats.centuries.iter().map(|(c, b, d)| (century_name(*c), vec![(*b as f64, widgets::ACCENT), (*d as f64, egui::Color32::from_gray(150))])).collect();
                     widgets::columns(ui, &rows, 130.0);
                     ui.label(RichText::new(t!("grün: Geburten · grau: Todesfälle")).small().weak());
                 });
@@ -575,5 +575,14 @@ impl App {
                 ui.add_space(10.0);
             }
         });
+    }
+}
+
+/// "1700er" for the hundred years from 1700.
+fn century_name(start: i32) -> String {
+    match crate::i18n::lang() {
+        crate::i18n::Lang::De => format!("{start}er"),
+        crate::i18n::Lang::En => format!("{start}s"),
+        _ => format!("{start}–{:02}", start.rem_euclid(100) + 99),
     }
 }

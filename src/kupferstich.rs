@@ -13,7 +13,7 @@ mod plates;
 mod scenery;
 mod wood;
 
-use crate::i18n::{tr, tn, t, mark, tf};
+use crate::i18n::{self, Lang, mark, t, tf, tn, tr};
 use std::collections::HashSet;
 
 use crate::chart::shortened;
@@ -443,11 +443,24 @@ fn person_text(tree: &Tree, xref: &str) -> PersonText {
     PersonText { given, surname, lines }
 }
 
+/// The word between a date and a place. Where the name of the place would have to be inflected
+/// a comma stands instead.
+fn before_place() -> &'static str {
+    match i18n::lang() {
+        Lang::De | Lang::En => "in",
+        Lang::Fr => "à",
+        Lang::Es => "en",
+        Lang::It => "a",
+        Lang::Ro => "în",
+        _ => ",",
+    }
+}
+
 /// An event for the cartouche: sign, date, place (only its first part, e.g. "Wien").
 fn event_text(event: &Event, symbol: &str) -> EventText {
     let date = if event.date.first.is_some() { event.date.display() } else { String::new() };
     let place = split_place(&event.place).pop().unwrap_or_default();
-    EventText { symbol: symbol.to_string(), date, prep: "in".to_string(), place }
+    EventText { symbol: symbol.to_string(), date, prep: before_place().to_string(), place }
 }
 
 /// The marriage of a family; without one only the sign.

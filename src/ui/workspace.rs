@@ -760,8 +760,22 @@ fn one_line(painter: &egui::Painter, text: &str, font: FontId, color: Color32, w
 const ADD_HINT: &str = mark!("Eine neue Person anlegen oder eine vorhandene wählen");
 
 fn label_cell(ui: &mut egui::Ui, text: &str) {
-    let (rect, _) = ui.allocate_exact_size(vec2(LABEL_W, 22.0), Sense::hover());
-    ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, text, FontId::proportional(13.0), ui.visuals().weak_text_color());
+    let width = label_width(ui);
+    let (rect, response) = ui.allocate_exact_size(vec2(width, 22.0), Sense::hover());
+    let color = ui.visuals().weak_text_color();
+    let line = one_line(ui.painter(), text, FontId::proportional(13.0), color, width);
+    let cut = line.elided;
+    ui.painter().galley(pos2(rect.left(), rect.center().y - line.size().y / 2.0), line, color);
+    if cut {
+        response.on_hover_text(text);
+    }
+}
+
+/// Width of the labels in front of the fields: as wide as the longest in this language.
+fn label_width(ui: &egui::Ui) -> f32 {
+    let labels = [t!("Vornamen"), t!("Nachname"), t!("Geschlecht"), t!("Beruf"), t!("Heirat"), t!("Geboren"), t!("Gestorben")];
+    let widest = labels.iter().map(|l| ui.painter().layout_no_wrap(l.to_string(), FontId::proportional(13.0), Color32::PLACEHOLDER).size().x).fold(0.0, f32::max);
+    widest.ceil().clamp(LABEL_W, LABEL_W * 1.6)
 }
 
 fn text_field(ui: &mut egui::Ui, id: Id, name: &str, value: &mut String, width: f32, hint: &str) -> egui::Response {
@@ -815,7 +829,7 @@ struct Env<'a> {
     busy: Option<Group>,
 }
 
-/// Width of the labels in front of the fields.
+/// Least width of the labels in front of the fields.
 const LABEL_W: f32 = 76.0;
 
 /// t!("+ Quelle"): offers the sources used last and the list of all. `cite` makes the action for
@@ -1789,7 +1803,7 @@ impl App {
                 env.busy = Some(Group::Name);
             }
         });
-        let indent = LABEL_W + ui.spacing().item_spacing.x;
+        let indent = label_width(ui) + ui.spacing().item_spacing.x;
         source_lines(ui, &mut env, &xref, Group::Name, &mut now.name, indent);
         ui.horizontal(|ui| {
             label_cell(ui, t!("Geschlecht"));
