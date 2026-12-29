@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.4.2 – 2026-12-29
+
+- **Neues Programmsymbol:** ein Ahnenfächer als Baumkrone. Der Name TreeCraft bleibt.
+
 ## 0.4.1 – 2026-12-29
 
 - **Koordinaten beim Export:** Zu jeder Ortsangabe kommen die Koordinaten aus der Ortsliste in die

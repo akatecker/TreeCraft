@@ -4,7 +4,7 @@ Familienforschung am eigenen Rechner: Stammbäume ansehen, bearbeiten und auswer
 ohne Server, ohne Anmeldung, ohne Internet. TreeCraft liest und schreibt GEDCOM-Dateien
 und übernimmt die wesentlichen Funktionen von [webtrees](https://webtrees.net).
 
-Version 0.4.1 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-or-later
+Version 0.4.2 · Rust, Oberfläche mit egui, Daten in SQLite · Lizenz GPL-3.0-or-later
 
 ## Was es kann
 
