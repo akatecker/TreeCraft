@@ -555,7 +555,7 @@ fn pdf_and_png_can_be_made() {
 /// technical properties are checked.
 #[test]
 fn a_real_file_does_not_break_the_map() {
-    let path = std::path::Path::new("/pfad/zu/eigener.ged");
+    let Some(path) = crate::testdata::real_files().into_iter().next() else { return };
     let Ok(bytes) = std::fs::read(path) else { return };
     let store = Store::open_in_memory().unwrap();
     let Ok(report) = store.import("r", "R", &bytes, "") else { panic!("the file cannot be imported") };

@@ -818,10 +818,8 @@ mod tests {
     /// the messages name persons by their position in the file only.
     #[test]
     fn real_data_draws_without_trouble() {
-        let Ok(bytes) = std::fs::read("/pfad/zu/eigener.ged") else {
-            eprintln!("real data: file not found, test skipped");
-            return;
-        };
+        let Some(path) = crate::testdata::real_files().into_iter().next() else { return };
+        let Ok(bytes) = std::fs::read(path) else { return };
         let store = Store::open_in_memory().unwrap();
         let Ok(imported) = store.import("r", "R", &bytes, "") else { panic!("real data: the file could not be imported") };
         let tree = store.load(imported.tree_id).unwrap();

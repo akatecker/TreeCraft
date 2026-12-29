@@ -760,11 +760,7 @@ mod tests {
     /// data is printed or written anywhere.
     #[test]
     fn real_trees_are_played_back() {
-        let files = [
-            "/pfad/zu/eigener.ged",
-            "/pfad/zu/eigener.ged",
-            "/pfad/zu/eigener.ged",
-        ];
+        let files = crate::testdata::real_files();
         for (number, file) in files.iter().enumerate() {
             let Ok(bytes) = std::fs::read(file) else {
                 eprintln!("skipped, not there: file {number}");

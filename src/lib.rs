@@ -26,4 +26,6 @@ pub mod render;
 pub mod stats;
 pub mod store;
 pub mod tags;
+#[cfg(test)]
+mod testdata;
 pub mod ui;

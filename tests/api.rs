@@ -1,6 +1,9 @@
 //! The API without a window: every tool with a good and a bad call, one undo step per change,
 //! the same GEDCOM as the entry form, and two programs on one database.
 
+#[path = "../src/testdata.rs"]
+mod testdata;
+
 use std::collections::HashSet;
 
 use egui_kittest::Harness;
@@ -729,11 +732,7 @@ fn the_api_follows_the_window_and_nothing_gets_lost() {
 /// Reads and edits the real family files where they are; prints only numbers.
 #[test]
 fn real_files_are_read_and_restored() {
-    let files = [
-        "/pfad/zu/eigener.ged",
-        "/pfad/zu/eigener.ged",
-        "/pfad/zu/eigener.ged",
-    ];
+    let files = testdata::real_files();
     for (n, file) in files.iter().enumerate() {
         let Ok(bytes) = std::fs::read(file) else {
             eprintln!("skipped, not there: file {n}");

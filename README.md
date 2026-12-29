@@ -145,7 +145,8 @@ cargo test
 - `tests/roundtrip.rs`: Import → Export ist byte-gleich (Beispielbaum, absichtlich schwierige
   Dateien: CRLF, BOM, ANSEL, Latin-1, eigene Kennzeichen, leere Zeilen, überlange Texte);
   nach einer Änderung an einer Stelle bleibt der Rest unverändert; Rückgängig stellt die Datei
-  wieder her. Liegen die echten Sicherungsdateien an ihrem Ort, werden auch sie geprüft –
+  wieder her. Stehen in `private/gedcom.txt` (nicht im
+  Repository) Pfade eigener GEDCOM-Dateien, werden auch sie geprüft –
   sonst wird dieser Teil übersprungen. Echte Daten stehen nie im Repository.
 - `tests/coordinates.rs`: Koordinaten im Export; außer ihren Zeilen ändert sich nichts, auch bei
   den echten Dateien (gerechnet mit erfundenen Koordinaten).

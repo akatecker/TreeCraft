@@ -632,7 +632,7 @@ fn toggles_hide_in_diagram_and_table() {
 /// checked, nothing of it is printed or written.
 #[test]
 fn real_data_is_robust() {
-    let path = "/pfad/zu/eigener.ged";
+    let Some(path) = crate::testdata::real_files().into_iter().next() else { return };
     let Ok(bytes) = std::fs::read(path) else { return };
     let store = Store::open_in_memory().unwrap();
     let Ok(report) = store.import("r", "R", &bytes, "") else { panic!("Import fehlgeschlagen") };

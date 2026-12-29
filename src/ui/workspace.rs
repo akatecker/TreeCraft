@@ -2194,15 +2194,11 @@ mod tests {
     /// own lines.
     #[test]
     fn the_form_leaves_real_records_alone() {
-        let files = [
-            "/pfad/zu/eigener.ged",
-            "/pfad/zu/eigener.ged",
-            "/pfad/zu/eigener.ged",
-        ];
+        let files = crate::testdata::real_files();
         let mut persons = 0;
         for file in files {
             let Ok(bytes) = std::fs::read(file) else {
-                eprintln!("skipped, not there: {file}");
+                eprintln!("skipped: a file cannot be read");
                 continue;
             };
             let store = crate::store::Store::open_in_memory().unwrap();

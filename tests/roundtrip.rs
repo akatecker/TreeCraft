@@ -2,8 +2,11 @@
 //! write, and record for record after an edit elsewhere in the tree.
 //!
 //! The tests against real family files read them where they are (they are never copied into
-//! the project) and are skipped if the files are missing. `TREECRAFT_REAL_GED` adds more files
-//! (paths separated by `:`).
+//! the project) and are skipped if the files are missing. See `src/testdata.rs` for how
+//! to name them.
+
+#[path = "../src/testdata.rs"]
+mod testdata;
 
 use treecraft::edit;
 use treecraft::encoding::{self, Encoding};
@@ -13,20 +16,7 @@ use treecraft::store::Store;
 
 const DEMO: &str = include_str!("../assets/beispiel.ged");
 
-fn real_files() -> Vec<std::path::PathBuf> {
-    let mut files: Vec<std::path::PathBuf> = [
-        "/pfad/zu/eigener.ged",
-        "/pfad/zu/eigener.ged",
-        "/pfad/zu/eigener.ged",
-    ]
-    .iter()
-    .map(std::path::PathBuf::from)
-    .collect();
-    if let Ok(extra) = std::env::var("TREECRAFT_REAL_GED") {
-        files.extend(extra.split(':').filter(|p| !p.is_empty()).map(std::path::PathBuf::from));
-    }
-    files.into_iter().filter(|p| p.exists()).collect()
-}
+use testdata::real_files;
 
 /// Import, load, export; returns the exported bytes.
 fn through_store(bytes: &[u8]) -> (Store, i64, Vec<u8>) {

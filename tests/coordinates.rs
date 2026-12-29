@@ -1,5 +1,8 @@
 //! Coordinates from the table of places in exported GEDCOM files.
 
+#[path = "../src/testdata.rs"]
+mod testdata;
+
 use treecraft::places::{places, split_place};
 use treecraft::store::Store;
 
@@ -90,11 +93,7 @@ fn it_can_be_switched_off() {
 /// The real files, read where they lie; only counted, nothing shown or kept.
 #[test]
 fn real_files_only_gain_lines_with_coordinates() {
-    let files = [
-        "/pfad/zu/eigener.ged",
-        "/pfad/zu/eigener.ged",
-        "/pfad/zu/eigener.ged",
-    ];
+    let files = testdata::real_files();
     for (number, path) in files.iter().enumerate() {
         let Ok(bytes) = std::fs::read(path) else { continue };
         let store = Store::open_in_memory().unwrap();
