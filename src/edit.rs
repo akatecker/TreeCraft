@@ -104,7 +104,7 @@ pub struct NewPerson {
 }
 
 impl NewPerson {
-    fn display(&self) -> String {
+    pub fn display(&self) -> String {
         let name = format!("{} {}", self.given.trim(), self.surname.trim());
         if name.trim().is_empty() { crate::model::UNKNOWN_NAME.to_string() } else { name.trim().to_string() }
     }
@@ -244,6 +244,8 @@ pub enum Part {
     Value,
     Date,
     Place,
+    /// What kind of event it is (TYPE).
+    Type,
 }
 
 /// Position of the `nth` line with this tag directly below a record.
@@ -303,6 +305,7 @@ pub fn set_part(fact: &mut Node, part: Part, text: &str, eol: Eol) {
         Part::Value => fact.set_text(text.trim(), eol),
         Part::Date => set_sub(fact, "DATE", &crate::date::normalise_input(text), eol),
         Part::Place => set_sub(fact, "PLAC", text.trim(), eol),
+        Part::Type => set_sub(fact, "TYPE", text.trim(), eol),
     }
 }
 

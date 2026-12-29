@@ -1,7 +1,9 @@
 //! TreeCraft – local genealogy with lossless GEDCOM import and export.
 
+pub mod api;
 pub mod chart;
 pub mod checks;
+pub mod cli;
 pub mod date;
 pub mod edit;
 pub mod encoding;
@@ -12,6 +14,7 @@ pub mod geocode;
 pub mod geomap;
 pub mod kupferstich;
 pub mod lebenswelt;
+pub mod mcp;
 pub mod model;
 pub mod oldmap;
 pub mod paper;

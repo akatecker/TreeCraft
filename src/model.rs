@@ -377,11 +377,13 @@ pub struct Tree {
     backlinks: HashMap<String, Vec<String>>,
     /// Counts up with every change; views use it to refresh what they cache.
     pub generation: u64,
+    /// State of the database this tree was read at (kept by the store).
+    pub revision: i64,
 }
 
 impl Tree {
     pub fn new(info: TreeInfo, records: Vec<Record>) -> Tree {
-        let mut tree = Tree { info, records, index: HashMap::new(), backlinks: HashMap::new(), generation: 0 };
+        let mut tree = Tree { info, records, index: HashMap::new(), backlinks: HashMap::new(), generation: 0, revision: 0 };
         tree.reindex();
         tree
     }

@@ -436,6 +436,56 @@ fn a_table_of_places_does_not_replace_coordinates_without_asking() {
     assert_eq!(coordinates(&h, "Erfundendorf"), Some((48.3, 14.2)));
 }
 
+// ----- a second program -----
+
+/// A window and a second connection to the same database.
+fn with_second_program(name: &str, gedcom: &str) -> (Ui<'static>, Store, i64, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("treecraft-traps-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("t.sqlite");
+    let store = Store::open(&file).unwrap();
+    let id = store.import("t", "T", gedcom.as_bytes(), "").unwrap().tree_id;
+    (harness_with(store), Store::open(&file).unwrap(), id, dir)
+}
+
+const ONE_PERSON: &str = "0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Eva /Muster/\n1 OCCU Lehrerin\n0 TRLR\n";
+
+#[test]
+fn saving_a_record_does_not_wipe_out_what_another_program_wrote() {
+    let (mut h, other, id, dir) = with_second_program("both", ONE_PERSON);
+    act(&mut h, Action::Page("I1".into()));
+    click(&mut h, "Bearbeiten");
+    retype(&mut h, "Lehrerin", "Bäuerin");
+    let mut tree = other.load(id).unwrap();
+    treecraft::edit::update_record(&other, &mut tree, "I1", "Religion", |node, eol| node.children.push(treecraft::gedcom::Node::new(1, "RELI", "ev.").with_eol(eol))).unwrap();
+    h.run_steps(12);
+    click(&mut h, "Sichern");
+    assert!(export_text(&h).contains("1 RELI ev."), "nothing is overwritten without a question");
+    assert!(has(&h, "inzwischen von einem anderen Programm geändert"));
+    assert!(has(&h, "Rückgängig“ holt sie zurück"));
+    click(&mut h, "Trotzdem sichern");
+    assert!(export_text(&h).contains("1 OCCU Bäuerin"));
+    drop(h);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_record_deleted_elsewhere_is_not_offered_for_saving() {
+    let (mut h, other, id, dir) = with_second_program("gone", ONE_PERSON);
+    act(&mut h, Action::Page("I1".into()));
+    click(&mut h, "Bearbeiten");
+    retype(&mut h, "Lehrerin", "Bäuerin");
+    let mut tree = other.load(id).unwrap();
+    treecraft::edit::delete_record(&other, &mut tree, "I1").unwrap();
+    h.run_steps(12);
+    assert!(app(&h).status_text().is_some_and(|t| t.contains("gelöscht")), "{:?}", app(&h).status_text());
+    act(&mut h, Action::Go(View::Stats));
+    assert!(!has(&h, "Änderungen sichern?"));
+    drop(h);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 // ----- the window -----
 
 #[test]

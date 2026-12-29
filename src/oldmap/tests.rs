@@ -161,11 +161,13 @@ fn lines(dot: &Dot) -> Vec<(u8, u32)> {
 #[test]
 fn the_demo_tree_gives_a_map_at_every_size() {
     let (tree, locations) = demo();
-    for generations in [2, 4, 6, 10] {
-        for format in Format::ALL {
+    // Every size on its own thread: the same work in a fraction of the time.
+    let (tree, locations) = (&tree, &locations);
+    std::thread::scope(|scope| for format in Format::ALL {
+        scope.spawn(move || for generations in [2, 4, 6, 10] {
             for orientation in Orientation::ALL {
                 let options = Options { generations, format, orientation, ..options() };
-                let map = map(&tree, &locations, "I30", &options).unwrap();
+                let map = map(tree, locations, "I30", &options).unwrap();
                 let (short, long) = format.size();
                 let landscape = map.width > map.height;
                 match orientation {
@@ -185,7 +187,7 @@ fn the_demo_tree_gives_a_map_at_every_size() {
                     // A roll: the page is as wide as the roll and carries the map of the A
                     // format, enlarged, with all of it inside the margin of the plotter.
                     assert_eq!(short, roll.short);
-                    let plain = super::map(&tree, &locations, "I30", &Options { format: base, ..options.clone() }).unwrap();
+                    let plain = super::map(tree, locations, "I30", &Options { format: base, ..options.clone() }).unwrap();
                     let body = &plain.svg[plain.svg.find('>').unwrap() + 1..plain.svg.rfind("</svg>").unwrap()];
                     assert!(map.svg.contains(body), "the map of {base:?} is the content");
                     let margin = crate::paper::PRINTER_MARGIN_MM;
@@ -197,12 +199,12 @@ fn the_demo_tree_gives_a_map_at_every_size() {
                 }
                 check_bounds(&map);
             }
-        }
-    }
+        });
+    });
     // The section of the demo family is wider than high, so the sheet lies.
-    let map = map(&tree, &locations, "I30", &options()).unwrap();
+    let map = map(tree, locations, "I30", &options()).unwrap();
     assert_eq!((map.width, map.height), (594.0, 420.0));
-    assert_eq!(svg(&tree, &locations, "I30", &options()).unwrap(), map.svg);
+    assert_eq!(svg(tree, locations, "I30", &options()).unwrap(), map.svg);
 }
 
 #[test]

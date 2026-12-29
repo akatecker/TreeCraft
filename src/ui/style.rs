@@ -51,6 +51,17 @@ pub fn install_fonts(ctx: &egui::Context) {
         fonts.font_data.insert("system-mono".into(), Arc::new(egui::FontData::from_owned(bytes)));
         fonts.families.entry(FontFamily::Monospace).or_default().insert(0, "system-mono".into());
     }
+    // Read once: the tests open many windows, and these files are large.
+    static FALLBACK: std::sync::OnceLock<Vec<Vec<u8>>> = std::sync::OnceLock::new();
+    for (i, bytes) in FALLBACK.get_or_init(|| crate::platform::fallback_fonts().iter().filter_map(|p| std::fs::read(p).ok()).collect()).iter().enumerate() {
+        let name = format!("fallback-{i}");
+        fonts.font_data.insert(name.clone(), Arc::new(egui::FontData::from_static(bytes)));
+        for family in [FontFamily::Proportional, FontFamily::Monospace] {
+            fonts.families.entry(family).or_default().push(name.clone());
+        }
+        semibold.push(name.clone());
+        bold.push(name);
+    }
     fonts.families.insert(FontFamily::Name(SEMIBOLD.into()), semibold);
     fonts.families.insert(FontFamily::Name(BOLD.into()), bold);
     ctx.set_fonts(fonts);

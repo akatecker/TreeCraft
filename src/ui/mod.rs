@@ -33,6 +33,9 @@ use crate::edit::{self, NewPerson, Relation, Who};
 use crate::model::{RecordType, Sex, Tree, TreeInfo};
 use crate::store::Store;
 
+/// How often the window looks whether another program changed the tree.
+const SYNC_SECONDS: f64 = 1.0;
+
 pub const DEMO_GEDCOM: &[u8] = include_bytes!("../../assets/beispiel.ged");
 pub const DEMO_PLACES: &str = include_str!("../../assets/beispiel-orte.csv");
 
@@ -123,6 +126,11 @@ pub enum Action {
     Uncite { record: String, tag: String, nth: usize, citation: usize },
     /// The source of the person being entered.
     DraftSource(String),
+    /// Notes that a person is dead without a date.
+    MarkDead(String),
+    /// Closes the form of a new person (asks if something was typed).
+    LeaveEntry,
+    DropEntry,
     /// Shows or folds away the column with the fields of a person.
     FoldDetails(bool),
     /// Opens the page of a record with its GEDCOM text for editing.
@@ -147,6 +155,8 @@ pub enum Action {
     SaveEdit,
     CancelEdit,
     SaveRaw,
+    /// Save what is open although the record was changed by another program.
+    SaveOver,
     /// Save the record being edited and go on, unless it could not be saved.
     SaveAnd(Option<Box<Action>>),
     NewRecord(RecordType),
@@ -180,6 +190,8 @@ pub enum Dialog {
     Confirm { title: String, text: String, button: String, then: Option<Box<Action>> },
     /// The record being edited has changes; `then` is what the user wanted to do.
     Unsaved { then: Option<Box<Action>> },
+    /// Somebody was typed but not created; `create` does that, `then` is what the user wanted.
+    HalfEntered { name: String, create: Option<Box<Action>>, then: Option<Box<Action>> },
     Person { target: PersonTarget, new: NewPerson },
     Pick { rtype: RecordType, target: PickTarget, filter: String },
     Rename { id: i64, name: String, title: String },
@@ -257,11 +269,15 @@ pub struct App {
     calendar: reports::CalendarState,
     checks: reports::ChecksState,
     changes_selected: Option<i64>,
-    /// A record that was just created and the state of the tree then: given up without
+    /// A record that was just created and the revision of the tree then: given up without
     /// an entry, it is taken away again.
-    fresh: Option<(String, u64)>,
+    fresh: Option<(String, i64)>,
     /// When a click led to another view.
     view_since: f64,
+    /// The window may close: nothing is open any more, or the user said so.
+    closing: bool,
+    /// When the database was last asked whether another program changed the tree.
+    synced: f64,
     now: f64,
     script: Option<script::Script>,
     script_requests: Vec<script::Request>,
@@ -306,6 +322,8 @@ impl App {
             changes_selected: None,
             fresh: None,
             view_since: f64::MIN,
+            closing: false,
+            synced: 0.0,
             now: 0.0,
             script: script::Script::from_env(),
             script_requests: Vec::new(),
@@ -372,6 +390,55 @@ impl App {
         }
     }
 
+    /// Another program (the MCP server, a second window) may have changed the tree: reads it
+    /// again. What is being typed stays, unless the same thing was changed there.
+    fn sync(&mut self) {
+        let Some(tree) = self.tree.as_ref().filter(|t| self.store.is_stale(t)) else { return };
+        let id = tree.info.id;
+        self.store.refresh_settings();
+        self.trees = self.store.trees().unwrap_or_default();
+        if !self.trees.iter().any(|t| t.id == id) {
+            self.tree = None;
+            self.epoch += 1;
+            self.editor = None;
+            self.raw = None;
+            self.ws.reset();
+            self.back.clear();
+            self.forward.clear();
+            self.view = View::Trees;
+            self.error("Dieser Stammbaum wurde inzwischen von einem anderen Programm gelöscht.");
+            return;
+        }
+        self.reload();
+        self.leave_missing();
+        let lost = self.rebase_form();
+        if !lost.is_empty() {
+            self.error(format!("Ein anderes Programm hat inzwischen dasselbe geändert. Deine Eingabe wurde nicht übernommen: {}", lost.join(", ")));
+        } else if !self.status.as_ref().is_some_and(|s| s.error) {
+            if let Ok(Some((_, label))) = self.store.next_step(id, true) {
+                self.info(format!("Von einem anderen Programm geändert – {label}"));
+            }
+        }
+    }
+
+    /// Leaves the page of a record that does not exist any more.
+    fn leave_missing(&mut self) {
+        let gone = |x: &str| self.tree.as_ref().is_some_and(|t| t.get(x).is_none());
+        if self.has_unsaved() && self.editor.as_ref().map(|e| &e.xref).or(self.raw.as_ref().map(|r| &r.xref)).is_some_and(|x| gone(x)) {
+            self.editor = None;
+            self.raw = None;
+            self.error("Der Datensatz wurde inzwischen gelöscht. Deine Eingabe wurde nicht übernommen.");
+        }
+        if let Some(tree) = &self.tree {
+            self.ws.selected = self.ws.selected.take().filter(|x| tree.get(x).is_some());
+        }
+        if let (Some(tree), View::Record(x) | View::Chart(_, x) | View::Print(_, x) | View::Workspace(x)) = (&self.tree, &self.view) {
+            if !x.is_empty() && tree.get(x).is_none() {
+                self.view = if matches!(self.view, View::Workspace(_)) { View::Workspace(self.focus_person().unwrap_or_default()) } else { View::Home };
+            }
+        }
+    }
+
     fn refresh_cache(&mut self) {
         let key = (self.epoch, self.tree.as_ref().map(|t| t.generation).unwrap_or(0));
         if self.cache.key != key {
@@ -416,12 +483,12 @@ impl App {
 
     /// Takes away a record that was just created and never filled in.
     fn drop_fresh(&mut self) -> bool {
-        let Some((xref, generation)) = self.fresh.take() else { return false };
-        let Some(id) = self.tree.as_ref().filter(|t| t.generation == generation && t.get(&xref).is_some()).map(|t| t.info.id) else { return false };
-        if !matches!(self.store.undo(id), Ok(Some(_))) {
+        let Some((xref, revision)) = self.fresh.take() else { return false };
+        let Some(tree) = self.tree.as_mut().filter(|t| t.revision == revision && t.get(&xref).is_some()) else { return false };
+        // Refused if another program was quicker: then its step would be taken back.
+        if !matches!(self.store.undo_tree(tree), Ok(Some(_))) {
             return false;
         }
-        self.reload();
         let gone = |v: &View| matches!(v, View::Record(x) if *x == xref);
         self.back.retain(|v| !gone(v));
         self.forward.retain(|v| !gone(v));
@@ -485,13 +552,18 @@ impl App {
     pub fn frame(&mut self, ui: &mut egui::Ui) {
         self.now = ui.input(|i| i.time);
         self.flush_when_window_is_left(ui.ctx());
-        self.refresh_cache();
-        self.shortcuts(ui.ctx());
-        // The red button asks about unsaved changes like every other way out.
-        if self.has_unsaved() && ui.input(|i| i.viewport().close_requested()) {
+        // Closing the window asks like every other way out if something is not saved.
+        if ui.input(|i| i.viewport().close_requested()) && !self.closing && (self.has_unsaved() || self.half_entered().is_some()) {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.actions.push(Action::Quit);
         }
+        if self.now - self.synced >= SYNC_SECONDS || self.now < self.synced {
+            self.synced = self.now;
+            self.sync();
+        }
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(SYNC_SECONDS));
+        self.refresh_cache();
+        self.shortcuts(ui.ctx());
         egui::Panel::left("nav").exact_size(196.0).resizable(false).show(ui, |ui| self.sidebar(ui));
         egui::Panel::top("top").show(ui, |ui| self.topbar(ui));
         if self.status.as_ref().is_some_and(|s| s.until < self.now) {
@@ -746,7 +818,7 @@ impl App {
                 ui.add_space(6.0);
                 ui.label(text.as_str());
                 ui.add_space(10.0);
-                let for_good = matches!(then.as_deref(), Some(Action::DeleteTree(_) | Action::CancelEdit | Action::SetLocation { coords: None, .. }));
+                let for_good = matches!(then.as_deref(), Some(Action::DeleteTree(_) | Action::CancelEdit | Action::SaveOver | Action::SetLocation { coords: None, .. }));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let yes = ui.button(button.as_str());
                     if yes.clicked() {
@@ -780,6 +852,30 @@ impl App {
                         keep = false;
                     }
                     if ui.button("Abbrechen").clicked() {
+                        keep = false;
+                    }
+                });
+            }
+            Dialog::HalfEntered { name, create, then } => {
+                ui.set_width(420.0);
+                ui.label(RichText::new("Person anlegen?").font(style::semibold(16.0)));
+                ui.add_space(6.0);
+                ui.label(format!("{name} ist noch nicht angelegt."));
+                ui.add_space(10.0);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let yes = ui.button("Anlegen");
+                    first_focus(ui, &yes);
+                    if yes.clicked() {
+                        self.actions.extend(create.take().map(|a| *a));
+                        self.actions.extend(then.take().map(|a| *a));
+                        keep = false;
+                    }
+                    if ui.button("Verwerfen").clicked() {
+                        self.actions.push(Action::DropEntry);
+                        self.actions.extend(then.take().map(|a| *a));
+                        keep = false;
+                    }
+                    if ui.button("Weiter eingeben").clicked() {
                         keep = false;
                     }
                 });
@@ -987,6 +1083,7 @@ impl App {
             }
             let actions = std::mem::take(&mut self.actions);
             // What was typed into the entry form is saved before anything else happens.
+            self.sync();
             self.flush_form();
             for action in actions {
                 self.run(ctx, action);
@@ -1005,10 +1102,18 @@ impl App {
             self.dialog = Some(Dialog::Unsaved { then: Some(Box::new(action)) });
             return;
         }
+        if self.drops_entry(&action) {
+            if let Some((name, create)) = self.half_entered() {
+                self.dialog = Some(Dialog::HalfEntered { name, create: Some(Box::new(create)), then: Some(Box::new(action)) });
+                return;
+            }
+        }
         if matches!(action, Action::OpenTree(_) | Action::Quit | Action::LoadDemo | Action::NewTree | Action::Import(_)) {
             self.drop_fresh();
         }
         match action {
+            Action::LeaveEntry => self.ws.draft = None,
+            Action::DropEntry => self.ws.reset(),
             Action::Go(view) => {
                 let view = match view {
                     // Persons live in the workspace; their own page is one click further.
@@ -1055,6 +1160,7 @@ impl App {
                 self.ws.sticky = source;
             }
             Action::Cite { record, tag, nth, source } => self.cite(&record, &tag, nth, &source),
+            Action::MarkDead(person) => self.mark_dead(&person),
             Action::Uncite { record, tag, nth, citation } => self.uncite(&record, &tag, nth, citation),
             Action::DraftSource(source) => {
                 if let Some(draft) = &mut self.ws.draft {
@@ -1063,6 +1169,7 @@ impl App {
             }
             Action::FoldDetails(folded) => {
                 self.ws.folded = folded;
+                self.refit();
                 let _ = self.store.set_setting("details_folded", if folded { "1" } else { "0" });
             }
             Action::EditRaw(xref) => {
@@ -1182,6 +1289,7 @@ impl App {
                 }
             }
             Action::SaveRaw => self.save_raw(),
+            Action::SaveOver => self.save_over(),
             Action::NewRecord(rtype) => {
                 if rtype == RecordType::Individual {
                     self.actions.push(Action::PersonDialog(PersonTarget::Standalone));
@@ -1189,7 +1297,7 @@ impl App {
                     match self.create_titled(rtype, "") {
                         Ok(xref) => {
                             self.set_view(View::Record(xref.clone()));
-                            self.fresh = self.tree.as_ref().map(|t| (xref.clone(), t.generation));
+                            self.fresh = self.tree.as_ref().map(|t| (xref.clone(), t.revision));
                             // Partners and children of a family are added on its page.
                             if rtype != RecordType::Family {
                                 self.actions.push(Action::Edit(xref));
@@ -1255,18 +1363,14 @@ impl App {
                 }
             }
             Action::Undo | Action::Redo => {
-                let Some(id) = self.tree.as_ref().map(|t| t.info.id) else { return };
+                let Some(tree) = &mut self.tree else { return };
                 let undo = matches!(action, Action::Undo);
-                let result = if undo { self.store.undo(id) } else { self.store.redo(id) };
+                let result = if undo { self.store.undo_tree(tree) } else { self.store.redo_tree(tree) };
                 match result {
                     Ok(Some(label)) => {
                         self.reload();
                         self.ws.reset();
-                        if let (Some(tree), View::Record(x) | View::Chart(_, x) | View::Workspace(x)) = (&self.tree, &self.view) {
-                            if tree.get(x).is_none() {
-                                self.view = if matches!(self.view, View::Workspace(_)) { View::Workspace(self.focus_person().unwrap_or_default()) } else { View::Home };
-                            }
-                        }
+                        self.leave_missing();
                         self.info(format!("{}: {label}", if undo { "Rückgängig gemacht" } else { "Wiederholt" }));
                     }
                     Ok(None) => {}
@@ -1316,7 +1420,7 @@ impl App {
             }
             Action::ExportPlacesDialog => {
                 if let Some(path) = rfd::FileDialog::new().set_title("Ortsliste exportieren").set_file_name("orte.csv").add_filter("CSV", &["csv"]).save_file() {
-                    let result = self.store.locations().map_err(|e| e.to_string()).and_then(|rows| std::fs::write(&path, crate::places::to_csv(&rows)).map_err(|e| e.to_string()));
+                    let result = self.store.locations().map_err(|e| e.to_string()).and_then(|rows| trees::write_file(&path, crate::places::to_csv(&rows).as_bytes()));
                     match result {
                         Ok(()) => self.info(format!("Ortsliste gesichert: {}", path.display())),
                         Err(e) => self.error(e),
@@ -1328,7 +1432,10 @@ impl App {
             Action::Confirm { title, text, button, then } => self.dialog = Some(Dialog::Confirm { title, text, button, then: Some(then) }),
             Action::Info(text) => self.info(text),
             Action::Error(text) => self.error(text),
-            Action::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Action::Quit => {
+                self.closing = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
         }
     }
 
@@ -1387,9 +1494,7 @@ impl App {
         use script::Request;
         match request {
             Request::Quit => {
-                // Nobody is there to answer a question.
-                self.editor = None;
-                self.raw = None;
+                self.closing = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
             Request::Shot(path) => ctx.request_screenshot(move |img| script::save_png(&path, &img)),
@@ -1523,7 +1628,7 @@ impl eframe::App for App {
         self.drop_fresh();
         // "Quit" in the menu does not ask. Saved is better than lost: it can be undone.
         if self.has_unsaved() {
-            self.run(&egui::Context::default(), Action::SaveAnd(None));
+            self.save_over();
         }
     }
 

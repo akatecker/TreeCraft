@@ -41,6 +41,16 @@ impl RawEdit {
     }
 }
 
+/// Asks before the fields replace what another program wrote into the record.
+fn changed_elsewhere() -> Action {
+    Action::Confirm {
+        title: "Trotzdem sichern?".into(),
+        text: "Der Datensatz wurde inzwischen von einem anderen Programm geändert. Wenn du sicherst, gilt dein Stand, und die andere Änderung fällt weg. „Rückgängig“ holt sie zurück.".into(),
+        button: "Trotzdem sichern".into(),
+        then: Box::new(Action::SaveOver),
+    }
+}
+
 enum Op {
     Delete,
     Add(String),
@@ -521,8 +531,28 @@ impl App {
         });
     }
 
+    /// Saves although another program changed the record in the meantime.
+    pub(super) fn save_over(&mut self) {
+        let Some(tree) = &self.tree else { return };
+        if self.show_raw && let Some(raw) = &mut self.raw {
+            if let Some(record) = tree.get(&raw.xref) {
+                raw.original = RawEdit::new(record).text;
+            }
+            self.save_raw();
+        } else if let Some(editor) = &mut self.editor {
+            if let Some(record) = tree.get(&editor.xref) {
+                editor.original = record.node.clone();
+            }
+            self.save_editor();
+        }
+    }
+
     pub(super) fn save_editor(&mut self) {
         let (Some(tree), Some(editor)) = (&mut self.tree, &self.editor) else { return };
+        if tree.get(&editor.xref).is_some_and(|r| r.node != editor.original) {
+            self.actions.push(changed_elsewhere());
+            return;
+        }
         let label = format!("{} bearbeitet", widgets::shorten(&tree.title(&editor.xref), 60));
         match crate::edit::save_record(&self.store, tree, editor.id, editor.result(), &label) {
             Ok(changed) => {
@@ -546,6 +576,10 @@ impl App {
         let expected = tree.get(&raw.xref).map(|r| r.node.tag.clone()).unwrap_or_default();
         if node.tag != expected {
             raw.error = Some(format!("Die Art des Datensatzes ({expected}) kann nicht geändert werden."));
+            return;
+        }
+        if tree.get(&raw.xref).is_some_and(|r| RawEdit::new(r).text != raw.original) {
+            self.actions.push(changed_elsewhere());
             return;
         }
         let new_xref = node.xref.clone();

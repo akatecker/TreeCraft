@@ -213,6 +213,15 @@ pub fn place_matches(typed: &str, names: &[String]) -> Vec<String> {
 /// below it: arrow down and Enter (or Tab) or a click takes one. Returns the field and
 /// whether a place was taken from the list in this frame.
 pub fn place_field(ui: &mut egui::Ui, id: egui::Id, name: &str, value: &mut String, names: &[String], width: f32) -> (egui::Response, bool) {
+    let (field, taken) = place_input(ui, id, name, value, names, width);
+    // A long place does not fit into the field: show it. An empty field tells how to write one.
+    let hover = if value.trim().is_empty() { PLACE_HINT } else { value.as_str() };
+    (field.on_hover_text(hover), taken)
+}
+
+const PLACE_HINT: &str = "Vom Ort zum Land, mit Beistrichen: „Linz, Oberösterreich, Österreich“. Orte, die es im Stammbaum schon gibt, werden beim Tippen vorgeschlagen.";
+
+fn place_input(ui: &mut egui::Ui, id: egui::Id, name: &str, value: &mut String, names: &[String], width: f32) -> (egui::Response, bool) {
     use egui::{Key, Modifiers};
     let list_id = id.with("places");
     // The list only opens after something was typed, not when the keyboard just passes by.

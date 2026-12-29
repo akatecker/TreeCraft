@@ -451,6 +451,62 @@ impl Form {
     }
 }
 
+/// Carries what was typed (`now` against `orig`) over to fields that were read again. A line
+/// that was changed on both sides stays as it was read; the typed text is returned.
+/// Gives the fields to show, the fields as the tree has them, and what was lost.
+fn rebase(now: Fields, orig: &Fields, fresh: Fields) -> (Fields, Fields, Vec<String>) {
+    let mut lost = Vec::new();
+    let (mut shown, mut base) = (fresh.clone(), fresh);
+    let mut text = |label: &str, typed: &str, before: &str, field: &mut String| {
+        if typed != before && *field != typed {
+            if *field == before { *field = typed.to_string() } else { lost.push(format!("{label} „{typed}“")) }
+        }
+    };
+    text("Vornamen", &now.given, &orig.given, &mut shown.given);
+    text("Nachname", &now.surname, &orig.surname, &mut shown.surname);
+    if now.sex != orig.sex {
+        shown.sex = now.sex;
+    }
+    let mut row = |typed: Row, before: &Row, field: Option<&mut Row>| {
+        let said = |r: &Row| (r.value.clone(), r.date.clone(), r.place.clone(), r.sources.iter().map(|c| (c.source.clone(), c.said.clone())).collect::<Vec<_>>());
+        if typed == *before {
+            return;
+        }
+        match field {
+            Some(field) if field == before => *field = typed,
+            Some(field) if said(field) == said(&typed) => {}
+            _ => {
+                let words: Vec<&str> = [&typed.value, &typed.date, &typed.place].into_iter().chain(typed.sources.iter().flat_map(|c| [&c.said.page, &c.said.text])).map(|t| t.trim()).filter(|t| !t.is_empty()).collect();
+                lost.push(format!("{} „{}“", if typed.label.is_empty() { "Quelle" } else { typed.label.as_str() }, words.join(", ")));
+            }
+        }
+    };
+    row(now.name, &orig.name, Some(&mut shown.name));
+    row(now.own, &orig.own, Some(&mut shown.own));
+    for (typed, before) in now.rows.into_iter().zip(&orig.rows) {
+        match shown.rows.iter().position(|r| r.tag == typed.tag && r.nth == typed.nth) {
+            // The other side added one as well: a second occupation, but not a second birth.
+            Some(i) if !before.exists && shown.rows[i].exists && typed.has_content() && (&typed.value, &typed.date, &typed.place) != (&shown.rows[i].value, &shown.rows[i].date, &shown.rows[i].place) && !matches!(typed.tag.as_str(), "BIRT" | "DEAT") => {
+                let nth = shown.rows.iter().filter(|r| r.tag == typed.tag).count();
+                base.rows.push(Row { nth, ..before.clone() });
+                shown.rows.push(Row { nth, ..typed });
+            }
+            Some(i) => row(typed, before, Some(&mut shown.rows[i])),
+            // Added in the form only, not in the tree yet.
+            None if !before.exists => {
+                shown.rows.push(typed);
+                base.rows.push(before.clone());
+            }
+            None => row(typed, before, None),
+        }
+    }
+    for (typed, before) in now.marriages.into_iter().zip(&orig.marriages) {
+        let field = shown.marriages.iter_mut().find(|m| m.fam == typed.fam).map(|m| &mut m.row);
+        row(typed.row, &before.row, field);
+    }
+    (shown, base, lost)
+}
+
 fn write_row(fact: &mut Node, row: &Row, old: &Row, sticky: Option<&str>, eol: Eol) {
     if row.value != old.value {
         edit::set_part(fact, Part::Value, &row.value, eol);
@@ -540,6 +596,8 @@ fn apply_person(node: &mut Node, orig: &Fields, now: &Fields, sticky: Option<&st
 pub struct Draft {
     pub target: PersonTarget,
     pub new: NewPerson,
+    /// What the form started with; anything else was typed.
+    start: NewPerson,
     /// The sex was chosen by hand or follows from the relation; a guess must not change it.
     sex_fixed: bool,
 }
@@ -547,7 +605,13 @@ pub struct Draft {
 impl Draft {
     pub fn new(target: PersonTarget, new: NewPerson) -> Draft {
         let sex_fixed = new.sex != Sex::Unknown;
-        Draft { target, new, sex_fixed }
+        Draft { target, start: new.clone(), new, sex_fixed }
+    }
+
+    fn typed(&self) -> bool {
+        let texts = |n: &NewPerson| [&n.given, &n.surname, &n.birth_date, &n.birth_place, &n.death_date, &n.death_place].map(|t| t.trim().to_string());
+        let now = texts(&self.new);
+        now != texts(&self.start) && now.iter().any(|t| !t.is_empty())
     }
 }
 
@@ -573,6 +637,8 @@ pub struct Workspace {
     /// The view follows the tree (fits it) until the user moves or zooms it.
     auto: bool,
     fitted: Option<(Rect, Vec2)>,
+    /// The next fit shows everybody, however small the boxes get.
+    fit_all: bool,
     key: String,
     visible: Vec<String>,
     form: Option<Form>,
@@ -611,6 +677,7 @@ impl Default for Workspace {
             offset: Vec2::ZERO,
             auto: true,
             fitted: None,
+            fit_all: false,
             key: String::new(),
             visible: Vec::new(),
             form: None,
@@ -639,6 +706,12 @@ impl Workspace {
         self.focus = None;
         self.open_citation = None;
         self.raw_record = None;
+    }
+
+    /// The tree is fitted again to its part of the window.
+    pub fn refit(&mut self) {
+        self.auto = true;
+        self.fitted = None;
     }
 
     /// Remembers a source that was cited, to offer it first next time.
@@ -682,6 +755,8 @@ fn one_line(painter: &egui::Painter, text: &str, font: FontId, color: Color32, w
     job.wrap = egui::text::TextWrapping::truncate_at_width(width);
     painter.layout_job(job)
 }
+
+const ADD_HINT: &str = "Eine neue Person anlegen oder eine vorhandene wählen";
 
 fn label_cell(ui: &mut egui::Ui, text: &str) {
     let (rect, _) = ui.allocate_exact_size(vec2(LABEL_W, 22.0), Sense::hover());
@@ -1023,17 +1098,63 @@ impl App {
         self.ws.window_active = active;
     }
 
+    /// Somebody who was typed but not created yet: how to call them, and what creates them.
+    pub(super) fn half_entered(&self) -> Option<(String, Action)> {
+        if let Some(draft) = self.ws.draft.as_ref().filter(|d| d.typed()) {
+            return Some((draft.new.display(), Action::AddPerson { target: draft.target.clone(), new: Some(draft.new.clone()), existing: None }));
+        }
+        let anchor = self.ws.form.as_ref()?.xref.clone();
+        let (family, row) = self.ws.child_rows.iter().find(|(_, r)| !r.given.trim().is_empty() || !r.date.trim().is_empty())?;
+        let name = if row.given.trim().is_empty() { "Das neue Kind".to_string() } else { row.given.trim().to_string() };
+        Some((name, Action::AddChild { anchor, family: (!family.is_empty()).then(|| family.clone()) }))
+    }
+
+    /// Whether an action would throw away what is typed into the form of a new person.
+    pub(super) fn drops_entry(&self, action: &Action) -> bool {
+        match action {
+            Action::Go(view) => *view != self.view,
+            Action::Select(xref) => self.ws.draft.is_some() || self.shown_person() != Some(xref.as_str()),
+            Action::PersonDialog(target) => self.ws.draft.as_ref().is_none_or(|d| d.target != *target),
+            Action::Page(_) | Action::EditRaw(_) | Action::Back | Action::Forward | Action::OpenTree(_) | Action::Quit | Action::Delete(_) | Action::LoadDemo | Action::NewTree | Action::Import(_) | Action::LeaveEntry => true,
+            _ => false,
+        }
+    }
+
+    /// After the tree was read again: the form shows it, with what was typed in between.
+    /// Returns what could not be kept because the same line was changed by the other side.
+    pub(super) fn rebase_form(&mut self) -> Vec<String> {
+        let (Some(tree), Some(form)) = (&self.tree, self.ws.form.take()) else { return Vec::new() };
+        let Some(fresh) = read(tree, &form.xref) else { return if form.dirty() { vec!["die Person wurde gelöscht".to_string()] } else { Vec::new() } };
+        let (now, orig, lost) = rebase(form.now, &form.orig, fresh);
+        self.ws.form = Some(Form { xref: form.xref, key: (self.epoch, tree.generation), now, orig });
+        lost
+    }
+
     pub(super) fn flush_form(&mut self) {
-        let Some(form) = &mut self.ws.form else { return };
+        // Refused because another program was quicker: once more on what it left.
+        for _ in 0..3 {
+            if !self.flush_once() {
+                return;
+            }
+            let lost = self.rebase_form();
+            if !lost.is_empty() {
+                self.error(format!("Ein anderes Programm hat inzwischen dasselbe geändert. Deine Eingabe wurde nicht übernommen: {}", lost.join(", ")));
+            }
+        }
+    }
+
+    /// Returns true if the tree had been changed by another program and was read again.
+    fn flush_once(&mut self) -> bool {
+        let Some(form) = &mut self.ws.form else { return false };
         if !form.dirty() {
-            return;
+            return false;
         }
         // Whatever happens, the form is read again from the tree afterwards.
         form.key = (0, 0);
         let (xref, orig, now) = (form.xref.clone(), form.orig.clone(), form.now.clone());
         let sticky = self.sticky_source();
-        let Some(tree) = &mut self.tree else { return };
-        let Some(node) = tree.node(&xref) else { return };
+        let Some(tree) = &mut self.tree else { return false };
+        let Some(node) = tree.node(&xref) else { return false };
         let eol = tree.info.eol;
         let name = tree.person_name(&xref);
         let mut saved: Vec<String> = Vec::new();
@@ -1044,9 +1165,10 @@ impl App {
             match edit::update_record(&self.store, tree, &xref, &label, |node, _| *node = changed) {
                 Ok(true) => saved.extend(what),
                 Ok(false) => {}
+                Err(e) if e.is_stale() => return true,
                 Err(e) => {
                     self.error(e.to_string());
-                    return;
+                    return false;
                 }
             }
         }
@@ -1057,15 +1179,17 @@ impl App {
             }) {
                 Ok(true) => saved.push("Heirat".to_string()),
                 Ok(false) => {}
+                Err(e) if e.is_stale() => return true,
                 Err(e) => {
                     self.error(e.to_string());
-                    return;
+                    return false;
                 }
             }
         }
         if !saved.is_empty() {
             self.info(format!("Gesichert: {}", saved.join(", ")));
         }
+        false
     }
 
     /// Cites a source for a line of a record and opens the citation for page and words.
@@ -1102,6 +1226,23 @@ impl App {
         self.ws.open_citation = None;
         match result {
             Ok(true) => self.info("Quelle bei dieser Angabe entfernt. Mit „Rückgängig“ lässt sich das zurücknehmen."),
+            Ok(false) => {}
+            Err(e) => self.error(e.to_string()),
+        }
+    }
+
+    /// Notes that a person is dead when neither date nor place are known.
+    pub(super) fn mark_dead(&mut self, person: &str) {
+        let Some(tree) = &mut self.tree else { return };
+        let eol = tree.info.eol;
+        let result = edit::update_record(&self.store, tree, person, "Gestorben, Datum unbekannt", |node, _| {
+            if edit::fact_position(node, "DEAT", 0).is_none() {
+                let pos = edit::insert_fact(node, "DEAT", eol);
+                edit::set_part(&mut node.children[pos], Part::Value, "Y", eol);
+            }
+        });
+        match result {
+            Ok(true) => self.info("Als gestorben vermerkt. Mit „Rückgängig“ lässt sich das zurücknehmen."),
             Ok(false) => {}
             Err(e) => self.error(e.to_string()),
         }
@@ -1164,17 +1305,18 @@ impl App {
         let ws = &mut self.ws;
         ui.horizontal(|ui| {
             ui.label(RichText::new("Ahnen").weak());
-            if ui.add_enabled(ws.up > 1, egui::Button::new("−")).on_hover_text("Eine Generation Ahnen weniger zeigen").clicked() {
+            if ui.add_enabled(ws.up > 1, egui::Button::new("−")).on_hover_text("Eine Generation Ahnen weniger zeigen").on_disabled_hover_text("Weniger geht nicht: Die Eltern sind immer da.").clicked() {
                 ws.up -= 1;
             }
             ui.label(format!("{}", ws.up));
-            if ui.add_enabled(ws.up < 4, egui::Button::new("+")).on_hover_text("Eine Generation Ahnen mehr zeigen").clicked() {
+            if ui.add_enabled(ws.up < 4, egui::Button::new("+")).on_hover_text("Eine Generation Ahnen mehr zeigen").on_disabled_hover_text("Mehr Generationen zeigt die Ahnentafel unter „Diagramme“.").clicked() {
                 ws.up += 1;
             }
-            ui.checkbox(&mut ws.siblings, "Geschwister");
+            ui.checkbox(&mut ws.siblings, "Geschwister").on_hover_text("Die Geschwister der Person in der Mitte zeigen");
             ui.with_layout(UiLayout::right_to_left(Align::Center), |ui| {
-                if ui.button("Einpassen").on_hover_text("Den ganzen Ausschnitt zeigen").clicked() {
+                if ui.button("Einpassen").on_hover_text("Alles zeigen, auch wenn es dafür klein wird").clicked() {
                     ws.auto = true;
+                    ws.fit_all = true;
                     ws.fitted = None;
                 }
                 if ui.button("+").on_hover_text("Vergrößern").clicked() {
@@ -1215,16 +1357,17 @@ impl App {
             }
             ws.key = key;
             ws.auto = true;
+            ws.fit_all = false;
         }
         if ws.auto && rect.width() > 40.0 && ws.fitted != Some((bounds, rect.size())) {
             ws.fitted = Some((bounds, rect.size()));
             let room = rect.size() - vec2(36.0, 36.0);
             // Brothers and sisters are in the picture as long as the boxes stay easy to read.
             let wide = layout.bounds_with_siblings();
-            if (room.x / wide.width()).min(room.y / wide.height()) >= 0.72 {
+            if ws.fit_all || (room.x / wide.width()).min(room.y / wide.height()) >= 0.72 {
                 bounds = wide;
             }
-            ws.zoom = (room.x / bounds.width()).min(room.y / bounds.height()).clamp(0.55, 1.0);
+            ws.zoom = (room.x / bounds.width()).min(room.y / bounds.height()).clamp(if ws.fit_all { 0.05 } else { 0.55 }, 1.0);
             let size = bounds.size() * ws.zoom;
             ws.offset = rect.size() / 2.0 - bounds.center().to_vec2() * ws.zoom;
             // A tree too large for the window keeps the person in the middle in view.
@@ -1337,10 +1480,10 @@ impl App {
                         actions.push(Action::Select(xref.clone()));
                     }
                     hit.context_menu(|ui| {
-                        if ui.button("In die Mitte holen").clicked() {
+                        if ui.button("In die Mitte holen").on_hover_text("Den Stammbaum um diese Person zeigen (Doppelklick)").clicked() {
                             actions.push(Action::Go(View::Workspace(xref.clone())));
                         }
-                        if ui.button("Alle Angaben").clicked() {
+                        if ui.button("Alle Angaben").on_hover_text("Die ganze Seite der Person: jede Zeile, Notizen, Medien, Löschen").clicked() {
                             actions.push(Action::Page(xref.clone()));
                         }
                         ui.separator();
@@ -1502,7 +1645,7 @@ impl App {
                         ui.label(format!("{} {}", widgets::shorten(&tree.person_name(xref), 28), tree.lifespan(xref)));
                         match &draft.target {
                             PersonTarget::Standalone => {
-                                if ui.small_button("zeigen").clicked() {
+                                if ui.small_button("zeigen").on_hover_text("Zu dieser Person gehen; hier wird dann niemand angelegt").clicked() {
                                     actions.push(Action::Go(View::Workspace(xref.to_string())));
                                 }
                             }
@@ -1524,8 +1667,12 @@ impl App {
             if ui.button(RichText::new("Anlegen").strong()).on_hover_text("Eingabetaste").clicked() || enter {
                 actions.push(Action::AddPerson { target: draft.target.clone(), new: Some(new.clone()), existing: None });
             }
-            if ui.button("Abbrechen").on_hover_text("Esc").clicked() || escape {
+            if ui.button("Abbrechen").on_hover_text("Niemanden anlegen (Esc)").clicked() {
                 close = true;
+            }
+            // Escape may be meant for a list or a menu: it asks if something was typed.
+            if escape {
+                actions.push(Action::LeaveEntry);
             }
         });
         if draft.target != PersonTarget::Standalone {
@@ -1595,7 +1742,7 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             match &self.view {
                 View::Chart(kind, _) => {
-                    if ui.add_enabled(centre != Some(xref.as_str()), egui::Button::new("Als Ausgangsperson")).on_hover_text("Das Diagramm von dieser Person aus zeigen").clicked() {
+                    if ui.add_enabled(centre != Some(xref.as_str()), egui::Button::new("Als Ausgangsperson")).on_hover_text("Das Diagramm von dieser Person aus zeigen").on_disabled_hover_text("Das Diagramm geht schon von dieser Person aus.").clicked() {
                         env.actions.push(Action::Go(View::Chart(*kind, xref.clone())));
                     }
                     if ui.button("Im Stammbaum").on_hover_text("Diese Person im Stammbaum zeigen").clicked() {
@@ -1608,7 +1755,7 @@ impl App {
                     }
                 }
                 _ => {
-                    if ui.add_enabled(centre != Some(xref.as_str()), egui::Button::new("In die Mitte")).on_hover_text("Den Stammbaum um diese Person zeigen").clicked() {
+                    if ui.add_enabled(centre != Some(xref.as_str()), egui::Button::new("In die Mitte")).on_hover_text("Den Stammbaum um diese Person zeigen").on_disabled_hover_text("Diese Person ist schon in der Mitte.").clicked() {
                         env.actions.push(Action::Go(View::Workspace(xref.clone())));
                     }
                 }
@@ -1643,7 +1790,13 @@ impl App {
         });
         for (i, (label, prefix)) in [("Geboren", "Geburt"), ("Gestorben", "Tod")].into_iter().enumerate() {
             ui.horizontal(|ui| {
-                label_cell(ui, label);
+                let row = &now.rows[i];
+                // Known to be dead, but not when or where.
+                if i == 1 && row.exists && !row.has_content() {
+                    label_cell(ui, "† ohne Datum");
+                } else {
+                    label_cell(ui, label);
+                }
                 date_and_place(ui, &mut env, &xref, Group::Row(i), &mut now.rows[i], prefix);
             });
             source_lines(ui, &mut env, &xref, Group::Row(i), &mut now.rows[i], indent);
@@ -1718,7 +1871,7 @@ impl App {
         }
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            ui.menu_button("+ Angabe", |ui| {
+            let more = ui.menu_button("+ Angabe", |ui| {
                 for tag in ["BAPM", "CHR", "RESI", "OCCU", "BURI", "RELI", "EDUC", "CONF", "EMIG", "IMMI", "TITL", "NOTE"] {
                     if ui.button(tags::label(tag, "INDI")).clicked() {
                         // A second occupation only if the first one is filled in.
@@ -1740,7 +1893,11 @@ impl App {
                 if ui.button("Quelle zur Person").on_hover_text("Eine Quelle, die die Person als Ganzes belegt, nicht eine einzelne Angabe").clicked() {
                     env.actions.push(Action::Pick { rtype: RecordType::Source, target: PickTarget::Cite { record: xref.clone(), tag: String::new(), nth: 0 } });
                 }
+                if !now.rows[1].exists && !now.rows[1].has_content() && ui.button("Gestorben, Datum unbekannt").on_hover_text("Festhalten, dass die Person nicht mehr lebt, auch wenn sonst nichts darüber bekannt ist").clicked() {
+                    env.actions.push(Action::MarkDead(xref.clone()));
+                }
             });
+            more.response.on_hover_text("Noch etwas über die Person: Taufe, Wohnort, Ausbildung, Notiz …");
             if now.hidden > 0 {
                 let lines = if now.hidden == 1 { "1 weitere Zeile".to_string() } else { format!("{} weitere Zeilen", now.hidden) };
                 ui.label(RichText::new(format!("{lines} unter „Alle Angaben“")).small().weak());
@@ -1763,7 +1920,7 @@ impl App {
             match person {
                 Some(p) => person_chip(ui, tree, p, env.actions),
                 None => {
-                    if ui.small_button(format!("+ {}", relation.label())).clicked() {
+                    if ui.small_button(format!("+ {}", relation.label())).on_hover_text(ADD_HINT).clicked() {
                         env.actions.push(add(relation, fam));
                     }
                 }
@@ -1774,7 +1931,7 @@ impl App {
         for sibling in &siblings {
             person_chip(ui, tree, sibling, env.actions);
         }
-        if ui.small_button("+ Geschwister").clicked() {
+        if ui.small_button("+ Geschwister").on_hover_text(ADD_HINT).clicked() {
             env.actions.push(add(Relation::Sibling, fam));
         }
 
@@ -1784,7 +1941,7 @@ impl App {
             match partner {
                 Some(p) => person_chip(ui, tree, p, env.actions),
                 None => {
-                    if ui.small_button("+ Partner").clicked() {
+                    if ui.small_button("+ Partner").on_hover_text(ADD_HINT).clicked() {
                         env.actions.push(Action::PersonDialog(PersonTarget::Family { fam: fam.clone(), as_child: false }));
                     }
                 }
@@ -1812,7 +1969,7 @@ impl App {
             child_row(ui, &mut env, &mut ws.child_rows, &xref, None);
         }
         ui.add_space(6.0);
-        if ui.small_button(if families.is_empty() { "+ Partner" } else { "+ Weiterer Partner" }).clicked() {
+        if ui.small_button(if families.is_empty() { "+ Partner" } else { "+ Weiterer Partner" }).on_hover_text(ADD_HINT).clicked() {
             env.actions.push(add(Relation::Partner, None));
         }
 
@@ -1867,7 +2024,7 @@ fn child_row(ui: &mut egui::Ui, env: &mut Env<'_>, rows: &mut HashMap<String, Ch
     let row = rows.entry(key.to_string()).or_default();
     let mut used = false;
     ui.horizontal(|ui| {
-        let given = text_field(ui, child_id(key, "given"), "Neues Kind: Vornamen", &mut row.given, 96.0, "Neues Kind …");
+        let given = text_field(ui, child_id(key, "given"), "Neues Kind: Vornamen", &mut row.given, 96.0, "Neues Kind …").on_hover_text("Vornamen, Geburtsdatum und Ort eintippen, dann Eingabetaste: Das Kind wird angelegt, und die Zeile ist frei für das nächste.");
         if given.changed() && !row.sex_fixed {
             row.sex = edit::guess_sex(env.tree, &row.given);
         }
