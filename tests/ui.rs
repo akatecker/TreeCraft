@@ -1119,8 +1119,15 @@ fn nasty_trees() -> Vec<(&'static str, String)> {
 
 #[test]
 fn nasty_trees_do_not_break_the_window() {
+    // Each tree in a window of its own, at the same time.
+    std::thread::scope(|scope| for (what, text) in nasty_trees() {
+        std::thread::Builder::new().name(what.to_string()).spawn_scoped(scope, move || look_everywhere(what, &text)).unwrap();
+    });
+}
+
+fn look_everywhere(what: &str, text: &str) {
     use treecraft::ui::{Action, ChartKind, PrintKind, View};
-    for (what, text) in nasty_trees() {
+    {
         let store = Store::open_in_memory().unwrap();
         store.import("t", "T", text.as_bytes(), "").unwrap();
         let mut harness = build(Harness::builder().with_theme(egui::Theme::Dark).allow_missing_glyphs(), store);
@@ -1265,4 +1272,25 @@ fn monkey(seed: u64, steps: u64, text: &str) {
 fn spots(harness: &Ui<'_>, role: egui::accesskit::Role) -> Vec<(egui::Pos2, String)> {
     use egui_kittest::kittest::NodeT;
     harness.query_all_by_role(role).filter(|n| !n.accesskit_node().is_disabled()).map(|n| (n.rect().center(), n.accesskit_node().label().unwrap_or_default().to_string())).collect()
+}
+
+#[test]
+fn somebody_can_be_dead_without_a_date() {
+    let mut harness = harness();
+    open_person(&mut harness, "Baumgartner, Lena");
+    click(&mut harness, "+ Angabe");
+    click(&mut harness, "Gestorben, Datum unbekannt");
+    assert!(export_text(&harness).contains("1 DEAT Y\n"));
+    shot(&mut harness, "82-gestorben-ohne-datum");
+    // It is not offered twice, and a date found later is entered as usual.
+    click(&mut harness, "+ Angabe");
+    assert!(harness.query_by_label("Gestorben, Datum unbekannt").is_none());
+    press(&mut harness, egui::Key::Escape);
+    type_into(&mut harness, "Tod: Datum", "um 2024");
+    leave(&mut harness);
+    let text = export_text(&harness);
+    assert!(text.contains("1 DEAT") && text.contains("2 DATE ABT 2024\n"));
+    click(&mut harness, "Rückgängig");
+    click(&mut harness, "Rückgängig");
+    assert_eq!(exported(&harness), DEMO_GEDCOM);
 }

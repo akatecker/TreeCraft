@@ -123,6 +123,8 @@ pub enum Action {
     Uncite { record: String, tag: String, nth: usize, citation: usize },
     /// The source of the person being entered.
     DraftSource(String),
+    /// Notes that a person is dead without a date.
+    MarkDead(String),
     /// Closes the form of a new person (asks if something was typed).
     LeaveEntry,
     DropEntry,
@@ -1016,6 +1018,7 @@ impl App {
                 self.ws.sticky = source;
             }
             Action::Cite { record, tag, nth, source } => self.cite(&record, &tag, nth, &source),
+            Action::MarkDead(person) => self.mark_dead(&person),
             Action::Uncite { record, tag, nth, citation } => self.uncite(&record, &tag, nth, citation),
             Action::DraftSource(source) => {
                 if let Some(draft) = &mut self.ws.draft {

@@ -75,7 +75,7 @@ pub(super) fn zoom_buttons(state: &mut ChartState, ui: &mut egui::Ui) {
     if ui.button("+").on_hover_text("Vergrößern").clicked() {
         state.zoom = (state.zoom * 1.25).min(6.0);
     }
-    if ui.button("Einpassen").clicked() {
+    if ui.button("Einpassen").on_hover_text("Das ganze Diagramm zeigen").clicked() {
         state.fit = true;
     }
 }
@@ -88,8 +88,8 @@ pub(super) fn export_buttons(state: &mut ChartState, actions: &mut Vec<Action>, 
             ui.selectable_value(&mut state.paper, i, name(i));
         }
     }).response.on_hover_text("Seitengröße des PDF. Bei einem Papierformat wird das Diagramm auf eine Seite eingepasst.").widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Seitengröße"));
-    for (label, format) in [("PDF …", Format::Pdf), ("PNG …", Format::Png), ("SVG …", Format::Svg)] {
-        if ui.button(label).clicked() {
+    for (label, format, hint) in [("PDF …", Format::Pdf, "Als PDF sichern, zum Drucken und Weitergeben"), ("PNG …", Format::Png, "Als Bild sichern"), ("SVG …", Format::Svg, "Als Zeichnung sichern, die sich in einem Grafikprogramm bearbeiten lässt")] {
+        if ui.button(label).on_hover_text(hint).clicked() {
             actions.push(Action::ExportChart(format));
         }
     }
@@ -464,7 +464,7 @@ impl App {
         let Some(tree) = &self.tree else { return };
         ui.horizontal_wrapped(|ui| {
             widgets::person_line(ui, tree, xref, &mut self.actions);
-            if ui.button("Person wählen …").clicked() {
+            if ui.button("Person wählen …").on_hover_text("Das Diagramm von jemand anderem aus zeigen").clicked() {
                 self.actions.push(Action::Pick { rtype: RecordType::Individual, target: PickTarget::ChartRoot });
             }
             ui.separator();
@@ -482,21 +482,21 @@ impl App {
             match generations {
                 Some((value, max)) => {
                     ui.label("Generationen");
-                    ui.add(egui::DragValue::new(value).range(2..=max));
+                    ui.add(egui::DragValue::new(value).range(2..=max)).on_hover_text(format!("2 bis {max}: ziehen, oder klicken und eine Zahl eintippen"));
                 }
                 None => {
-                    ui.label(RichText::new("5 Generationen").weak());
+                    ui.label(RichText::new("5 Generationen").weak()).on_hover_text("Die kompakte Tafel hat immer fünf Generationen; die Pfeile an den ältesten Ahnen führen weiter.");
                 }
             }
             if kind == ChartKind::Fan && self.chart.time {
-                ui.checkbox(&mut self.chart.rings, "Jahresringe");
+                ui.checkbox(&mut self.chart.rings, "Jahresringe").on_hover_text("Kreise für die Jahre hinter den Fächer zeichnen");
             }
             if kind == ChartKind::Fan {
                 egui::ComboBox::from_id_salt("spread").selected_text(format!("{:.0}°", self.chart.spread)).width(70.0).show_ui(ui, |ui| {
                     for spread in [180.0, 210.0, 240.0, 270.0, 300.0, 360.0] {
                         ui.selectable_value(&mut self.chart.spread, spread, format!("{spread:.0}°"));
                     }
-                }).response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Öffnungswinkel"));
+                }).response.on_hover_text("Wie weit der Fächer offen ist").widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Öffnungswinkel"));
             }
             ui.separator();
             zoom_buttons(&mut self.chart, ui);
@@ -551,7 +551,7 @@ impl App {
                 }
                 ui.add_space(10.0);
             }
-            if a.is_some() && b.is_some() && ui.button("Tauschen").clicked() {
+            if a.is_some() && b.is_some() && ui.button("Tauschen").on_hover_text("Von der zweiten Person aus zur ersten").clicked() {
                 swap = true;
             }
             ui.separator();
