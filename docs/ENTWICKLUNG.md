@@ -131,6 +131,7 @@ Die Schritte stehen am Anfang von `src/ui/script.rs`.
 | `src/geocode.rs` | Koordinatensuche bei einem Ortssuchdienst |
 | `src/fonts.rs`, `assets/fonts/` | Schriften der Berichte (EB Garamond, Pinyon Script) |
 | `src/api/`, `src/mcp.rs`, `src/cli.rs` | Schnittstelle für Programme und KI: Werkzeuge, MCP-Server, Befehlszeile |
+| `src/connect.rs` | Was man in ein KI-Programm einfügt (Befehl, Eintrag, Argumente) |
 | `src/ui/` | Oberfläche; `workspace.rs` ist der Stammbaum mit dem Eingabeformular |
 
 ### Sprachen
@@ -182,8 +183,8 @@ Programm in einer Sprache, ohne die Einstellung zu ändern.
   der 5 mm. Die Werte stehen in `src/paper.rs`. Mit 100 % drucken.
 - **Kupferstich-Stammbaum und Alte Landkarte** folgen den Regeln der webtrees-Module, samt
   ihrer Schwächen: einseitige Kronen, wenn nur eine Linie tief bekannt ist; Schnörkel
-  benachbarter Kartuschen können sich berühren; auf der Karte können Namen von Gebirgen
-  an Biegungen Lücken zeigen und Städtenamen auf einem Fluss liegen. Die Landkarte kennt
+  benachbarter Kartuschen können sich berühren; auf der Karte können Städtenamen auf einem
+  Fluss liegen. Die Landkarte kennt
   Mitteleuropa (Länder, Gebirge, Städte); Flüsse, Seen und Küsten gibt es weltweit.
 - **Lebenswelt:** Das Zeitgeschehen ist eine feste Liste (Welt, Europa, Österreich, Böhmen
   und Mähren, Deutschland). Eine geschiedene Partnerin heißt weiter „Ehefrau".

@@ -602,3 +602,65 @@ fn a_real_file_does_not_break_the_map() {
     assert!(dots > 0);
     assert!(svg(&tree, &Locations::default(), "@@nobody@@", &options()).is_err());
 }
+
+/// The letters of the names that follow a line: x, y, angle and size of each, by name.
+fn bent_names(svg: &str) -> Vec<(String, Vec<(f64, f64, f64, f64)>)> {
+    let mut out: Vec<(String, Vec<(f64, f64, f64, f64)>)> = Vec::new();
+    let mut open = false;
+    for piece in svg.split('<').skip(1).filter(|p| !p.starts_with("/text")) {
+        let (head, text) = piece.split_once('>').unwrap_or((piece, ""));
+        let text = text.trim_end_matches('\n');
+        if !(head.starts_with("text") && text.chars().count() == 1 && head.contains("font-style=\"italic\"")) {
+            open = false;
+            continue;
+        }
+        let turn = head.split_once("rotate(").map_or(0.0, |r| r.1.split(' ').next().unwrap().parse::<f64>().unwrap());
+        let letter = (attr(head, "x").unwrap(), attr(head, "y").unwrap(), turn.to_radians(), attr(head, "font-size").unwrap());
+        // A new name begins with another size or far away.
+        if open && out.last().is_some_and(|(_, l)| l.last().is_some_and(|p| p.3 == letter.3 && (p.0 - letter.0).hypot(p.1 - letter.1) < letter.3 * 2.2)) {
+            let last = out.last_mut().unwrap();
+            last.0.push_str(text);
+            last.1.push(letter);
+        } else {
+            out.push((text.to_string(), vec![letter]));
+        }
+        open = true;
+    }
+    out
+}
+
+#[test]
+fn names_along_a_bend_have_even_gaps() {
+    let (tree, locations) = demo();
+    let mut names = 0;
+    let mut carpathians = false;
+    for lang in [crate::i18n::Lang::De, crate::i18n::Lang::En] {
+        crate::i18n::set_lang_here(Some(lang));
+        for format in [Format::A4, Format::A2, Format::A0] {
+            let map = map(&tree, &locations, "I30", &Options { format, ..options() }).unwrap();
+            for (name, letters) in bent_names(&map.svg) {
+                if name.chars().count() < 4 {
+                    continue;
+                }
+                names += 1;
+                carpathians |= name == "KARPATEN" || name == "CARPATHIANS";
+                // The blank between two words is not drawn: that gap does not count.
+                let blank = ["Kleine|Donau", "Little|Danube", "BOHEMIAN|FOREST"].iter().find(|n| n.replace('|', "") == name).and_then(|n| n.find('|'));
+                let gaps: Vec<f64> = letters.windows(2).zip(name.chars()).enumerate().filter(|(i, _)| Some(i + 1) != blank).map(|(_, (pair, c))| {
+                    let (a, b) = (pair[0], pair[1]);
+                    let wide = render::text_w(&c.to_string(), crate::fonts::Face::Italic, a.3 / canvas::PT, 0.0);
+                    // From the middle of the end of one letter to the start of the next, at half
+                    // the height of the letters.
+                    let up = a.3 * 0.33;
+                    let end = (a.0 + a.2.cos() * wide + a.2.sin() * up, a.1 + a.2.sin() * wide - a.2.cos() * up);
+                    let start = (b.0 + b.2.sin() * up, b.1 - b.2.cos() * up);
+                    ((start.0 - end.0) * a.2.cos() + (start.1 - end.1) * a.2.sin()) / a.3
+                }).collect();
+                let (low, high) = gaps.iter().fold((f64::MAX, f64::MIN), |(l, h), g| (l.min(*g), h.max(*g)));
+                assert!(high - low < 0.15 && low > 0.0, "{lang:?} {format:?} {name}: {gaps:.2?}");
+            }
+        }
+    }
+    crate::i18n::set_lang_here(None);
+    assert!(names > 5 && carpathians, "{names}");
+}

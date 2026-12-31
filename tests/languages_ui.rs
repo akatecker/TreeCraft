@@ -79,6 +79,12 @@ fn every_view_draws_in_every_language() {
             let name = format!("{view:?}").replace(|c: char| !c.is_alphanumeric(), "");
             act(&mut harness, Action::Go(view));
             shot(&mut harness, &format!("{}-{:02}-{name}", lang.code(), i + 1));
+            if i == 0 {
+                act(&mut harness, Action::ShowConnect);
+                shot(&mut harness, &format!("{}-00-verbinden", lang.code()));
+                harness.key_press(egui::Key::Escape);
+                harness.run_steps(3);
+            }
             if lang == Lang::Uk {
                 // The only language of ours with other letters all over: what is left in Latin
                 // letters has been forgotten.

@@ -1455,3 +1455,106 @@ fn a_new_version_is_offered_and_never_installed_unasked() {
     click(&mut harness, label);
     assert_eq!(app(&harness).store.setting("updates").as_deref(), Some("0"));
 }
+
+#[test]
+fn an_impossible_date_is_marked_and_gives_no_year() {
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    click(&mut harness, "Personen  ·  33");
+    click(&mut harness, "Baumgartner, Karl");
+    type_over(&mut harness, "Geburt: Datum", "31/2/1995");
+    harness.get_by_role_and_label(INPUT, "Vornamen").focus();
+    harness.run_steps(4);
+    let tree = app(&harness).tree.as_ref().unwrap();
+    assert_eq!(tree.person("I10").unwrap().birth.as_ref().unwrap().date.year(), None, "not the year 31");
+    assert_eq!(harness.get_by_role_and_label(INPUT, "Geburt: Datum").value().as_deref(), Some("31/2/1995"), "it stays as typed");
+    shot(&mut harness, "62-kein-datum");
+    assert!(app(&harness).status_text().unwrap().contains("31/2/1995: Wird nicht als Datum erkannt"), "{:?}", app(&harness).status_text());
+    let findings = treecraft::checks::check(tree_of(&harness));
+    assert!(findings.iter().any(|f| f.xref == "I10" && f.text.contains("31/2/1995")), "the check names the date");
+}
+
+/// Types into a field in place of what stands there.
+fn type_over(harness: &mut Ui<'_>, name: &str, text: &str) {
+    harness.get_by_role_and_label(INPUT, name).focus();
+    harness.run_steps(2);
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.run_steps(2);
+    harness.event(egui::Event::Text(text.into()));
+    harness.run_steps(3);
+}
+
+fn tree_of<'h>(harness: &'h Ui<'_>) -> &'h treecraft::model::Tree {
+    app(harness).tree.as_ref().unwrap()
+}
+
+#[test]
+fn undo_works_with_the_keyboard_in_a_saved_field() {
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    click(&mut harness, "Personen  ·  33");
+    click(&mut harness, "Baumgartner, Karl");
+    let occupation = |harness: &Ui<'_>| harness.get_by_role_and_label(INPUT, "Beruf").value().unwrap();
+    let keys = |harness: &mut Ui<'_>, modifiers| {
+        harness.key_press_modifiers(modifiers, egui::Key::Z);
+        harness.run_steps(4);
+    };
+    type_over(&mut harness, "Beruf", "Prokurist");
+    harness.get_by_role_and_label(INPUT, "Vornamen").focus();
+    harness.run_steps(4);
+    assert!(export_text(&harness).contains("1 OCCU Prokurist"));
+    // The keyboard is in the next field, where nothing was typed: the change is taken back.
+    keys(&mut harness, egui::Modifiers::COMMAND);
+    assert_eq!(exported(&harness), DEMO_GEDCOM);
+    assert_eq!(occupation(&harness), "Buchhalter");
+    keys(&mut harness, egui::Modifiers::COMMAND | egui::Modifiers::SHIFT);
+    assert_eq!(occupation(&harness), "Prokurist");
+    // While something is typed, ⌘Z belongs to the field and leaves the tree alone.
+    type_over(&mut harness, "Nachname", "Baumgärtner");
+    keys(&mut harness, egui::Modifiers::COMMAND);
+    assert!(export_text(&harness).contains("1 OCCU Prokurist"));
+    // So does the search.
+    let search = harness.get_all_by_role(INPUT).next().unwrap();
+    search.focus();
+    harness.run_steps(3);
+    let before = exported(&harness);
+    keys(&mut harness, egui::Modifiers::COMMAND);
+    assert_eq!(exported(&harness), before);
+}
+
+#[test]
+fn an_ai_is_connected_with_what_the_dialog_copies() {
+    let mut harness = harness();
+    click(&mut harness, "Beispielbaum laden");
+    harness.get_by_label("Mit KI verbinden …").scroll_to_me();
+    harness.run_steps(3);
+    click(&mut harness, "Mit KI verbinden …");
+    shot(&mut harness, "63-mit-ki-verbinden");
+    let copied = |harness: &Ui<'_>| {
+        harness.output().platform_output.commands.iter().find_map(|c| if let egui::OutputCommand::CopyText(text) = c { Some(text.clone()) } else { None })
+    };
+    let copy = |harness: &mut Ui<'_>, label: &str| {
+        harness.get_by_label(label).click();
+        for _ in 0..4 {
+            harness.step();
+            if let Some(text) = copied(harness) {
+                return text;
+            }
+        }
+        panic!("{label} copies nothing");
+    };
+    let line = copy(&mut harness, "Befehl kopieren");
+    assert!(line.starts_with("claude mcp add --scope user treecraft ") && line.ends_with(" mcp"), "{line}");
+    harness.run_steps(3);
+    assert!(harness.query_by_label("Kopiert").is_some());
+    click(&mut harness, "Nur lesen");
+    assert!(harness.query_by_label("Kopiert").is_none(), "what was copied is out of date");
+    let title = tree_of(&harness).info.title.clone();
+    click(&mut harness, &format!("Nur der Stammbaum „{title}“"));
+    let entry: serde_json::Value = serde_json::from_str(&copy(&mut harness, "Eintrag kopieren")).unwrap();
+    let server = &entry["mcpServers"]["treecraft"];
+    assert_eq!(server["command"], std::env::current_exe().unwrap().display().to_string());
+    assert_eq!(server["args"], serde_json::json!(["mcp", "--read-only", "--tree", tree_of(&harness).info.name]));
+    click(&mut harness, "Schließen");
+    assert!(harness.query_by_label("Befehl kopieren").is_none());
+}

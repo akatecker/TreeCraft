@@ -685,12 +685,20 @@ impl Renderer {
             q += (tw / 40.0).max(0.5);
         }
         // Smoothed, so the letters do not run apart at bends.
-        let mut seg = smooth(seg, 4);
+        // Over the length of a letter, so that several share a bend, and over the distance
+        // to the ridge or river, or the line would fold on the inner side of a sharp bend.
+        let reach = (tw / name.chars().count() as f64).max(lift) / (tw / 40.0).max(0.5);
+        let passes = ((2.0 * reach * reach) as usize).clamp(4, 400);
+        let mut seg = smooth(seg, passes);
         // Readable from left to right
         if seg[seg.len() - 1].0 < seg[0].0 {
             seg.reverse();
         }
-        self.text_on_path(name, face, size, space, &seg, 0.0, INK, lift);
+        // The letters are spaced on the line they stand on, not on the ridge or river below
+        // it: on the outer side of a bend that line is longer, on the inner side shorter.
+        let base = smooth(offset(&seg, &vec![lift; seg.len()]), passes);
+        let (base, start) = line_for_text(base, tw);
+        self.text_on_path(name, face, size, space, &base, start, INK, 0.0);
         for p in &seg {
             self.mark_disc(p.0, p.1, lift + th, G_LABEL);
         }

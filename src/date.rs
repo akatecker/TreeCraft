@@ -286,8 +286,12 @@ fn parse_part(tokens: &mut &[&str]) -> Option<DatePart> {
         t = &t[1..];
     }
     let year_token = t.first()?;
-    // "1699/00": the first year counts.
-    let year_text = year_token.split('/').next()?;
+    // "1699/00": the first year counts. "31/2/1995" and "13/1850" are no double years.
+    let year_text = match year_token.split_once('/') {
+        Some((first, second)) if first.len() >= 3 && number(second).is_some() => first,
+        Some(_) => return None,
+        None => year_token,
+    };
     // There is no year 0: 1 B.C. is followed by A.D. 1.
     let mut year = number(year_text).filter(|y| *y > 0)? as i32;
     t = &t[1..];
@@ -374,6 +378,11 @@ impl GedDate {
     /// False for text that is not a GEDCOM date.
     pub fn is_valid(&self) -> bool {
         self.first.is_some() || self.is_empty() || (self.kind == Kind::Phrase && self.raw.trim().starts_with('('))
+    }
+
+    /// False for text that is not a date and for a day the calendar does not have.
+    pub fn is_real(&self) -> bool {
+        self.is_valid() && [self.first, self.second].into_iter().flatten().all(|part| part.exists())
     }
 
     /// True for a range that ends before it begins.
@@ -741,6 +750,30 @@ mod tests {
         assert_eq!(GedDate::parse("44 B.C.").year(), Some(-44));
         assert_eq!(GedDate::parse("1699/00").year(), Some(1699));
         assert_eq!(GedDate::parse("bef 1900").short(), "<1900");
+    }
+
+    #[test]
+    fn a_date_with_strokes_is_no_double_year() {
+        // What cannot be a date stays as typed; its first number is not taken for the year.
+        for typed in ["31/2/1995", "45/13/1850", "2/31/1995", "13/1850", "um 31/2/1995", "31/2/1995 - 1999", "1995/2/31", "31/2/95"] {
+            let date = GedDate::parse(&normalise_input(typed));
+            assert!(!date.is_valid() && date.year().is_none(), "{typed}: {date:?}");
+            assert_eq!(date.display(), typed);
+        }
+        assert_eq!(normalise_input("28/2/1995"), "28 FEB 1995");
+        for (double, year) in [("1699/00", 1699), ("1699/1700", 1699), ("11 FEB 1731/32", 1731), ("BET 1699/00 AND 1701", 1699), ("988/89", 988)] {
+            assert_eq!(GedDate::parse(double).year(), Some(year), "{double}");
+        }
+    }
+
+    #[test]
+    fn a_day_the_calendar_does_not_have_is_not_real() {
+        for text in ["31 FEB 1995", "ABT 30 FEB 1900", "BET 1 JAN 1900 AND 31 APR 1901", "31/2/1995", "irgendwann"] {
+            assert!(!GedDate::parse(text).is_real(), "{text}");
+        }
+        for text in ["", "28 FEB 1995", "29 FEB 2000", "1995", "(Ostern 1850)", "@#DJULIAN@ 29 FEB 1900"] {
+            assert!(GedDate::parse(text).is_real(), "{text}");
+        }
     }
 
     #[test]

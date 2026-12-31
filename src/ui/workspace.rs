@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use egui::{Align, Align2, Color32, FontId, Id, Layout as UiLayout, Pos2, Rect, RichText, Role, Sense, Stroke, Vec2, WidgetInfo, pos2, vec2};
 
 use super::{Action, App, ChartKind, PersonTarget, PickTarget, View, style, widgets};
+use crate::date::GedDate;
 use crate::edit::{self, NewPerson, Part, Relation};
 use crate::gedcom::{Eol, Node, pointer_of};
 use crate::model::{RecordType, Sex, Tree, fold};
@@ -781,7 +782,15 @@ fn label_width(ui: &egui::Ui) -> f32 {
 fn text_field(ui: &mut egui::Ui, id: Id, name: &str, value: &mut String, width: f32, hint: &str) -> egui::Response {
     let response = ui.add(egui::TextEdit::singleline(value).id(id).hint_text(hint).desired_width(width));
     response.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, name));
+    remember_focus(ui, &response);
     response
+}
+
+/// Notes that the keyboard is in a field of the entry form (not in the search, say).
+fn remember_focus(ui: &egui::Ui, field: &egui::Response) {
+    if field.has_focus() {
+        ui.data_mut(|d| d.insert_temp(Id::unique("entry-focus"), field.id));
+    }
 }
 
 /// The sex as four buttons in a row. Returns true if one was clicked.
@@ -985,6 +994,8 @@ fn date_and_place(ui: &mut egui::Ui, env: &mut Env<'_>, record: &str, group: Gro
     if place.has_focus() || picked {
         env.busy = Some(group);
     }
+    remember_focus(ui, &date);
+    remember_focus(ui, &place);
     if row.extra > 0 {
         ui.label(RichText::new(format!("+{}", row.extra)).small().weak()).on_hover_text(t!("Weitere Zeilen zu dieser Angabe (Alter, Ursache, Zeugen …) stehen unter „Alle Angaben“."));
     }
@@ -1113,6 +1124,13 @@ impl App {
         self.ws.window_active = active;
     }
 
+    /// The keyboard is in a field of the entry form, and everything in the form is saved.
+    /// Then ⌘Z means the last change of the tree, not the letters in the field.
+    pub(super) fn entry_is_saved(&self, ctx: &egui::Context) -> bool {
+        let field: Option<Id> = ctx.data(|d| d.get_temp(Id::unique("entry-focus")));
+        field.is_some() && ctx.memory(|m| m.focused()) == field && self.ws.form.as_ref().is_some_and(|f| !f.dirty()) && self.half_entered().is_none()
+    }
+
     /// Somebody who was typed but not created yet: how to call them, and what creates them.
     pub(super) fn half_entered(&self) -> Option<(String, Action)> {
         if let Some(draft) = self.ws.draft.as_ref().filter(|d| d.typed()) {
@@ -1202,7 +1220,14 @@ impl App {
             }
         }
         if !saved.is_empty() {
-            self.info(tf!("Gesichert: {}", saved.join(", ")));
+            let text = tf!("Gesichert: {}", saved.join(", "));
+            let rows = |f: &Fields| f.rows.iter().chain(f.marriages.iter().map(|m| &m.row)).map(|r| r.date.clone()).collect::<Vec<_>>();
+            let before = rows(&orig);
+            let odd = rows(&now).into_iter().find(|d| !before.contains(d) && !GedDate::parse(&crate::date::normalise_input(d)).is_real());
+            match odd {
+                Some(date) => self.error(format!("{text}. {date}: {}", tr(widgets::NO_DATE))),
+                None => self.info(text),
+            }
         }
         false
     }

@@ -54,8 +54,8 @@ als alte Landkarte: als PDF bis A0, für den Plotter oder direkt zum Drucker.
 **Wege nachverfolgen.** Die *GeoMap* spielt ab, wer wann wo lebte. Dazu Ahnentafel, Nachkommen,
 Fächer, Verwandtschaft zweier Personen, Statistik und Jahrestage.
 
-**Mit einer KI forschen.** Claude oder ChatGPT können in deinem Stammbaum nachsehen, Lücken finden,
-alte Handschriften lesen und Gefundenes mit Quelle eintragen. Wie das geht, Schritt für Schritt und
+**Mit einer KI forschen.** Über „Mit KI verbinden …“ können Claude oder ChatGPT in deinem
+Stammbaum nachsehen, Lücken finden, alte Handschriften lesen und Gefundenes mit Quelle eintragen. Wie das geht, Schritt für Schritt und
 mit fertigen Prompts: **[Ahnenforschung mit KI](docs/Ahnenforschung-mit-KI.md)**.
 
 **In deiner Sprache.** Deutsch, Englisch, Französisch, Spanisch, Italienisch, Ungarisch, Tschechisch,

@@ -257,7 +257,7 @@ fn dates_are_read_like_in_the_form_and_never_guessed() {
         ok(&mut api, "undo", json!({}));
     }
     let before = export(&api);
-    for typed in ["Ostern 1850", "1850-03-32", "1850-13-01", "31.2.1850", "29.2.1900", "@#DJULIAN@ 31 APR 1700", "32.1.1850", "1860 - 1850", "BET 1850", "irgendwann", "()"] {
+    for typed in ["Ostern 1850", "1850-03-32", "1850-13-01", "31.2.1850", "29.2.1900", "@#DJULIAN@ 31 APR 1700", "32.1.1850", "1860 - 1850", "BET 1850", "irgendwann", "()", "31/2/1995", "45/13/1850", "13/1850"] {
         for (tool, args) in [
             ("add_fact", json!({ "record": "I31", "tag": "RESI", "date": typed })),
             ("change_fact", json!({ "record": "I1", "tag": "BIRT", "date": typed })),

@@ -4,6 +4,7 @@ pub mod api;
 pub mod chart;
 pub mod checks;
 pub mod cli;
+pub mod connect;
 pub mod date;
 pub mod edit;
 pub mod encoding;

@@ -18,7 +18,7 @@ pub fn show_date(value: &str) -> String {
     GedDate::parse(value).display()
 }
 
-const NO_DATE: &str = mark!("Wird nicht als Datum erkannt und bleibt so stehen, wie es getippt ist.");
+pub const NO_DATE: &str = mark!("Wird nicht als Datum erkannt und bleibt so stehen, wie es getippt ist.");
 
 /// A small round question mark for what has no control of its own to explain it on hover.
 pub fn help(ui: &mut egui::Ui, text: &str) -> egui::Response {
@@ -110,7 +110,7 @@ fn date_help(ui: &egui::Ui, field: &egui::Response, value: &mut String) -> bool 
             let read = GedDate::parse(&crate::date::normalise_input(value));
             let (text, color) = if value.trim().is_empty() {
                 (t!("Datum: so kannst du schreiben").to_string(), ui.visuals().weak_text_color())
-            } else if read.is_valid() {
+            } else if read.is_real() {
                 (format!("= {}", read.display()), ui.visuals().text_color())
             } else {
                 (tr(NO_DATE).to_string(), style::WARNING)
@@ -144,7 +144,7 @@ fn date_hover(response: egui::Response, value: &str) -> egui::Response {
     let date = GedDate::parse(&crate::date::normalise_input(value));
     if value.trim().is_empty() {
         response
-    } else if date.is_valid() {
+    } else if date.is_real() {
         response.on_hover_text(date.display())
     } else {
         response.on_hover_text(tr(NO_DATE))
@@ -153,7 +153,7 @@ fn date_hover(response: egui::Response, value: &str) -> egui::Response {
 
 /// A field for a date. What is typed is turned into a GEDCOM date when the field is left.
 pub fn date_field(ui: &mut egui::Ui, value: &mut String, width: f32) -> egui::Response {
-    let valid = GedDate::parse(&crate::date::normalise_input(value)).is_valid();
+    let valid = GedDate::parse(&crate::date::normalise_input(value)).is_real();
     let mut field = egui::TextEdit::singleline(value).hint_text(t!("Datum")).desired_width(width);
     if !valid {
         field = field.text_color(style::WARNING);
@@ -173,7 +173,7 @@ pub fn date_field(ui: &mut egui::Ui, value: &mut String, width: f32) -> egui::Re
 /// is left, what was typed is shown in that short form; a date that is not understood stays
 /// as typed and is marked. Returns the field and whether a line of the help was taken.
 pub fn typed_date_field(ui: &mut egui::Ui, id: egui::Id, name: &str, value: &mut String, width: f32) -> (egui::Response, bool) {
-    let valid = GedDate::parse(&crate::date::normalise_input(value)).is_valid();
+    let valid = GedDate::parse(&crate::date::normalise_input(value)).is_real();
     let mut field = egui::TextEdit::singleline(value).id(id).hint_text(t!("Datum")).desired_width(width);
     if !valid {
         field = field.text_color(style::WARNING);

@@ -331,6 +331,20 @@ pub(super) fn lengths(pts: &[Pt]) -> Vec<f64> {
     cum
 }
 
+/// A line with room for a text of the width `tw` in its middle, and where the text starts:
+/// a line that is too short goes on straight at both ends.
+pub(super) fn line_for_text(mut pts: Vec<Pt>, tw: f64) -> (Vec<Pt>, f64) {
+    let cum = lengths(&pts);
+    let len = cum[cum.len() - 1];
+    let more = (tw - len) / 2.0;
+    if more > 0.0 {
+        let (first, last) = (along(&pts, &cum, 0.0), along(&pts, &cum, len));
+        pts.insert(0, (first.0 - first.2.cos() * more, first.1 - first.2.sin() * more));
+        pts.push((last.0 + last.2.cos() * more, last.1 + last.2.sin() * more));
+    }
+    (pts, (-more).max(0.0))
+}
+
 /// Point and direction at the length `s` along a line.
 pub(super) fn along(pts: &[Pt], cum: &[f64], s: f64) -> (f64, f64, f64) {
     let n = pts.len();

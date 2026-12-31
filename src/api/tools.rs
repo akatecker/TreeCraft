@@ -377,7 +377,7 @@ fn list() -> Vec<Tool> {
         ta!("Angabe hinzufügen"),
         Add,
         ta!("Fügt einer Person, Familie, Quelle oder einem Archiv eine Angabe hinzu. Personen: BIRT Geburt, CHR Taufe, DEAT Tod, BURI Beerdigung, OCCU Beruf, RESI Wohnort, EDUC Ausbildung, RELI Religion, EMIG, IMMI, CENS, NOTE Notiz, EVEN/FACT mit type, NAME weiterer Name („Anna /Huber/“) und andere. Familien: MARR Heirat, DIV Scheidung, ENGA Verlobung. Gibt es die Angabe schon und stimmt nur etwas nicht, ist change_fact richtig."),
-        &joined(&[&[("record", text(ta!("Kennung der Person, Familie …"))), ("tag", text("GEDCOM-Kennzeichen."))], &fact_fields()]),
+        &joined(&[&[("record", text(ta!("Kennung der Person, Familie …"))), ("tag", text(ta!("GEDCOM-Kennzeichen.")))], &fact_fields()]),
         &["record", "tag"],
         "id:string fact:object",
         Tree(write::add_fact),
@@ -440,7 +440,7 @@ fn list() -> Vec<Tool> {
         ta!("Archiv anlegen"),
         Add,
         ta!("Legt ein Archiv, eine Bibliothek oder eine Sammlung an."),
-        &[("name", text(ta!("Name."))), ("address", text(ta!("Adresse, auch mehrzeilig."))), ("phone", text(ta!("Telefon."))), ("email", text("E-Mail.")), ("website", text(ta!("Webseite."))), ("note", text(ta!("Notiz.")))],
+        &[("name", text(ta!("Name."))), ("address", text(ta!("Adresse, auch mehrzeilig."))), ("phone", text(ta!("Telefon."))), ("email", text(ta!("E-Mail."))), ("website", text(ta!("Webseite."))), ("note", text(ta!("Notiz.")))],
         &["name"],
         "id:string title:string",
         Tree(write::create_repository),
@@ -566,7 +566,7 @@ fn list() -> Vec<Tool> {
     );
     t.add(
         "import_gedcom",
-        "GEDCOM importieren",
+        ta!("GEDCOM importieren"),
         Add,
         ta!("Liest eine GEDCOM-Datei oder GEDCOM-Text als neuen Stammbaum ein. Vorhandene Stammbäume bleiben, wie sie sind. Löschen kann ihn nur der Nutzer im Programm."),
         &[("path", text(ta!("Vollständiger Pfad der Datei; ~/ steht für den Benutzerordner."))), ("text", text(ta!("GEDCOM-Text statt einer Datei."))), ("name", text(ta!("Kurzname des neuen Stammbaums."))), ("title", text(ta!("Titel.")))],

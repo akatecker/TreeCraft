@@ -7,6 +7,7 @@
 //! at the end of the frame, so nothing is borrowed while the tree changes.
 
 mod charts;
+mod connect;
 mod editor;
 mod geomap;
 mod lebenswelt;
@@ -187,6 +188,8 @@ pub enum Action {
     /// Shows what is new in the version that was found.
     ShowUpdate,
     InstallUpdate,
+    /// Shows how an AI program is connected.
+    ShowConnect,
     Confirm { title: String, text: String, button: String, then: Box<Action> },
     Info(String),
     Error(String),
@@ -204,6 +207,8 @@ pub enum Dialog {
     Rename { id: i64, name: String, title: String },
     /// A new version of the program.
     Update(crate::update::Release),
+    /// What to paste into an AI program.
+    Connect(connect::Connect),
 }
 
 pub struct Status {
@@ -670,6 +675,8 @@ impl App {
             if hit(ctx, Modifiers::ALT, Key::ArrowRight) {
                 self.actions.push(Action::Forward);
             }
+        }
+        if !typing || self.entry_is_saved(ctx) {
             if hit(ctx, Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) {
                 self.actions.push(Action::Redo);
             } else if hit(ctx, Modifiers::COMMAND, Key::Z) {
@@ -748,6 +755,9 @@ impl App {
                 item(ui, self, t!("Änderungen"), None, View::Changes, v == View::Changes);
                 group(ui, t!("VERWALTUNG"));
                 item(ui, self, t!("Stammbäume"), None, View::Trees, v == View::Trees);
+                if ui.add(egui::Button::selectable(false, t!("Mit KI verbinden …"))).on_hover_text(t!("Claude, ChatGPT oder eine andere KI mit deinen Stammbäumen arbeiten lassen")).clicked() {
+                    self.actions.push(Action::ShowConnect);
+                }
                 ui.add_space(12.0);
                 ui.label(RichText::new(tf!("Version {}", env!("CARGO_PKG_VERSION"))).small().weak());
                 ui.add_space(6.0);
@@ -937,6 +947,13 @@ impl App {
             }
             Dialog::Person { target, new } => keep = self.person_dialog(ui, target, new),
             Dialog::Pick { rtype, target, filter } => keep = self.pick_dialog(ui, *rtype, target, filter),
+            Dialog::Connect(state) => {
+                let program = std::env::current_exe().unwrap_or_else(|_| "TreeCraft".into());
+                let tree = self.tree.as_ref().map(|t| (t.info.name.as_str(), t.info.title.as_str()));
+                // Only a folder of one's own has to be named.
+                let data = std::env::var_os("TREECRAFT_DATA").and_then(|_| self.store.path.parent());
+                keep = connect::dialog(ui, state, program, tree, data);
+            }
             Dialog::Update(release) => keep = updates::dialog(ui, release, &mut self.actions),
             Dialog::Rename { id, name, title } => {
                 ui.set_width(420.0);
@@ -1492,6 +1509,7 @@ impl App {
             Action::ExportPrint(kind, format) => self.export_print(kind, format),
             Action::PrintSheet => self.print_sheet(),
             Action::ShowUpdate => self.show_update(),
+            Action::ShowConnect => self.dialog = Some(Dialog::Connect(Default::default())),
             Action::InstallUpdate => self.install_update(ctx),
             Action::Confirm { title, text, button, then } => self.dialog = Some(Dialog::Confirm { title, text, button, then: Some(then) }),
             Action::Info(text) => self.info(text),

@@ -810,6 +810,11 @@ mod tests {
                 std::fs::create_dir_all(dir).unwrap();
                 std::fs::write(dir.join(format!("{name}.png")), &png).unwrap();
                 std::fs::write(dir.join(format!("{name}.pdf")), &pdf).unwrap();
+                // Small sheets, where the title has the least room.
+                for (sheet, format, orientation) in [("a4-quer", Format::A4, Orientation::Landscape), ("a4-hoch", Format::A4, Orientation::Portrait), ("a3-quer", Format::A3, Orientation::Landscape), ("a2-hoch", Format::A2, Orientation::Portrait)] {
+                    let small = super::svg(&tree, root, &Options { format, orientation, ..options.clone() }).unwrap();
+                    std::fs::write(dir.join(format!("{name}-{sheet}.png")), render::png_from_svg(&small, 2000).unwrap()).unwrap();
+                }
             }
         }
     }

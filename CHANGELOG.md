@@ -1,5 +1,20 @@
 # Änderungen
 
+## 0.6.1 – 2026-12-31
+
+- **„Mit KI verbinden …“** links unten: stellt für Claude Code, Claude Desktop, ChatGPT und andere
+  KI-Programme die Angaben zum Einfügen zusammen, auf Wunsch nur zum Lesen oder nur für einen Stammbaum.
+- **Behoben:** Unmögliche Datumsangaben mit Schrägstrichen wie „31/2/1995“ oder „45/13/1850“ galten als
+  Jahr 31 oder 45. Sie bleiben jetzt stehen, wie sie getippt sind, werden orange markiert und beim
+  Sichern und in der Prüfung gemeldet; ein Jahr wird daraus nicht mehr gelesen.
+- **⌘Z / Strg+Z** nimmt die letzte Änderung auch dann zurück, wenn die Schreibmarke in einem Feld des
+  Stammbaums steht und dort nichts Ungesichertes getippt ist.
+- **Alte Landkarte:** Namen von Gebirgen und Flüssen haben auch an Biegungen gleichmäßige Abstände. Die
+  Zeichenerklärung heißt auf Englisch „Legend“.
+- **Kupferstich-Stammbaum:** Die Zweige neben dem Titel berühren auf kleinen Blättern die
+  Eckverzierungen nicht mehr.
+- **KI-Schnittstelle:** Zwei Texte waren auf Englisch noch deutsch.
+
 ## 0.6.0 – 2026-12-29
 
 - **Updates mit einem Klick:** TreeCraft fragt beim Start bei GitHub nach einer neuen Version. Gibt es

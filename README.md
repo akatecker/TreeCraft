@@ -55,8 +55,8 @@ places as an antique map: as a PDF up to A0, for a plotter, or straight to the p
 **Follow their journeys.** The *GeoMap* plays back who lived where and when. There are also pedigree,
 descendant and fan charts, the relationship between two people, statistics and anniversaries.
 
-**Research with an AI.** Claude or ChatGPT can look things up in your tree, find gaps, read old
-handwriting and enter what they find together with its source. The step-by-step guide with ready-made
+**Research with an AI.** Click “Connect to AI …”, and Claude or ChatGPT can look things up in your
+tree, find gaps, read old handwriting and enter what they find together with its source. The step-by-step guide with ready-made
 prompts is in German: **[Ahnenforschung mit KI](docs/Ahnenforschung-mit-KI.md)**.
 
 **In your language.** English, German, French, Spanish, Italian, Hungarian, Czech, Slovak, Polish,

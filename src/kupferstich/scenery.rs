@@ -171,7 +171,8 @@ impl Engraver {
         // when the paper is narrow (A3, A2 upright) and the title long. Here they are made
         // smaller (`q`) until they fit inside the frame, down to half their size; only then
         // the title itself shrinks further. On wide sheets `q` is 1 and nothing changes.
-        let room = self.w / 2.0 - 20.0;
+        // They also stay clear of the ornaments in the corners, which hang down beside them.
+        let room = self.w / 2.0 - 20.0 - 26.0 * page;
         let mut q = ((room - tw / 2.0) / 118.0).min(1.0);
         if q < 0.5 {
             q = 0.5;
@@ -225,12 +226,14 @@ impl Engraver {
         }
         self.text(&line, cx, cy + line.size * 0.3528 * 0.28 + sag * 0.7);
 
-        // Laurel twigs at the sides.
+        // Laurel twigs at the sides. Where they reach below the ornaments in the corners
+        // (not in the original: small sheets), they rise only as far as there is room.
+        let below_corner = tw / 2.0 + 118.0 * q > self.w / 2.0 - 19.5 - 74.0 * page;
+        let rise = if below_corner { (20.0 * q).min(14.0 * page - 2.5 - 2.0 * q).max(0.0) } else { 20.0 * q };
         for side in [-1.0, 1.0] {
             let x = if side < 0.0 { x0 - 36.0 * q } else { x1 + 36.0 * q };
-            let p0 = [x, cy + 6.0 * q];
-            let p3 = [x + side * 44.0 * q, cy - 14.0 * q];
-            self.laurel(p0, [x + side * 15.0 * q, cy + 6.0 * q], [x + side * 32.0 * q, cy - 4.0 * q], p3, 0.9 * q);
+            let foot = cy + 6.0 * q;
+            self.laurel([x, foot], [x + side * 15.0 * q, foot], [x + side * 32.0 * q, foot - rise * 0.5], [x + side * 44.0 * q, foot - rise], 0.9 * q);
         }
 
         if !subtitle.is_empty() {

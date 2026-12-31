@@ -37,6 +37,9 @@ Englisch verwendet. `TREECRAFT_LANG=de` oder `TREECRAFT_LANG=en` geht vor. Namen
 
 ## Einrichten
 
+Am einfachsten über „Mit KI verbinden …“ links unten in TreeCraft: Das Fenster stellt die folgenden
+Angaben mit dem richtigen Pfad zusammen, zum Kopieren.
+
 Der Pfad ist der des Programms **im** Paket. Hier steht TreeCraft in „Programme“; liegt es
 woanders, den Pfad anpassen.
 
