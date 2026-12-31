@@ -76,9 +76,9 @@ Die letzte Regel ist Gold wert: Nächsten Monat sucht niemand noch einmal im sel
 TreeCraft bringt einen **MCP-Server** mit. Das ist die Steckdose, über die eine KI andere Programme
 bedient. Einmal einrichten genügt.
 
-In TreeCraft links unten auf **„Mit KI verbinden …“** klicken. Dort stehen die Angaben für Claude und
-ChatGPT schon mit dem richtigen Pfad deines Rechners bereit; du brauchst sie nur zu kopieren und
-einzufügen. Wohin, sagt das Fragezeichen daneben. Willst du es von Hand machen, geht es so:
+In TreeCraft links unten auf **„Mit KI verbinden …“** klicken. Für Claude Code genügt dort **„In Claude
+Code einrichten“**. Für Claude Desktop und ChatGPT stehen die Angaben schon mit dem richtigen Pfad deines
+Rechners zum Kopieren bereit; wohin sie gehören, sagt das Fragezeichen daneben. Von Hand geht es so:
 
 ### Claude Code
 

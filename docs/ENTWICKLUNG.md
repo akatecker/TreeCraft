@@ -131,7 +131,7 @@ Die Schritte stehen am Anfang von `src/ui/script.rs`.
 | `src/geocode.rs` | Koordinatensuche bei einem Ortssuchdienst |
 | `src/fonts.rs`, `assets/fonts/` | Schriften der Berichte (EB Garamond, Pinyon Script) |
 | `src/api/`, `src/mcp.rs`, `src/cli.rs` | Schnittstelle für Programme und KI: Werkzeuge, MCP-Server, Befehlszeile |
-| `src/connect.rs` | Was man in ein KI-Programm einfügt (Befehl, Eintrag, Argumente) |
+| `src/connect.rs` | Mit KI verbinden: Claude Code einrichten, Angaben für andere KI-Programme |
 | `src/ui/` | Oberfläche; `workspace.rs` ist der Stammbaum mit dem Eingabeformular |
 
 ### Sprachen

@@ -1558,3 +1558,39 @@ fn an_ai_is_connected_with_what_the_dialog_copies() {
     click(&mut harness, "Schließen");
     assert!(harness.query_by_label("Befehl kopieren").is_none());
 }
+
+#[cfg(unix)]
+#[test]
+fn claude_code_is_only_set_up_after_a_question() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let (claude, called) = (dir.path().join("claude"), dir.path().join("called"));
+    std::fs::write(&claude, format!("#!/bin/sh\nprintf '%s ' \"$@\" > '{}'\n", called.display())).unwrap();
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let store = Store::open_in_memory().unwrap();
+    store.set_setting("claude_program", claude.to_str().unwrap()).unwrap();
+    let mut harness = harness_with(store);
+    click(&mut harness, "Beispielbaum laden");
+    harness.get_by_label("Mit KI verbinden …").scroll_to_me();
+    harness.run_steps(3);
+    click(&mut harness, "Mit KI verbinden …");
+    click(&mut harness, "Nur lesen");
+    click(&mut harness, "In Claude Code einrichten");
+    shot(&mut harness, "64-claude-code-einrichten");
+    click(&mut harness, "Abbrechen");
+    assert!(harness.query_by_label("Einrichten").is_none() && !called.exists(), "nothing happens without a yes");
+    click(&mut harness, "In Claude Code einrichten");
+    click(&mut harness, "Einrichten");
+    let done = "Eingerichtet. Beginne in Claude Code eine neue Sitzung.";
+    for _ in 0..200 {
+        if harness.query_by_label(done).is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        harness.step();
+    }
+    assert!(harness.query_by_label(done).is_some());
+    shot(&mut harness, "65-claude-code-eingerichtet");
+    let args = std::fs::read_to_string(&called).unwrap();
+    assert!(args.starts_with("mcp add --scope user treecraft -- /") && args.ends_with(" mcp --read-only "), "{args}");
+}

@@ -2,8 +2,9 @@
 
 ## 0.6.1 – 2026-12-31
 
-- **„Mit KI verbinden …“** links unten: stellt für Claude Code, Claude Desktop, ChatGPT und andere
-  KI-Programme die Angaben zum Einfügen zusammen, auf Wunsch nur zum Lesen oder nur für einen Stammbaum.
+- **„Mit KI verbinden …“** links unten: richtet TreeCraft nach einer Rückfrage in Claude Code ein und
+  stellt für Claude Desktop, ChatGPT und andere KI-Programme die Angaben zum Einfügen zusammen, auf
+  Wunsch nur zum Lesen oder nur für einen Stammbaum.
 - **Behoben:** Unmögliche Datumsangaben mit Schrägstrichen wie „31/2/1995“ oder „45/13/1850“ galten als
   Jahr 31 oder 45. Sie bleiben jetzt stehen, wie sie getippt sind, werden orange markiert und beim
   Sichern und in der Prüfung gemeldet; ein Jahr wird daraus nicht mehr gelesen.

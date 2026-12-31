@@ -952,7 +952,9 @@ impl App {
                 let tree = self.tree.as_ref().map(|t| (t.info.name.as_str(), t.info.title.as_str()));
                 // Only a folder of one's own has to be named.
                 let data = std::env::var_os("TREECRAFT_DATA").and_then(|_| self.store.path.parent());
-                keep = connect::dialog(ui, state, program, tree, data);
+                // Another `claude` than the one that is found (tests).
+                let claude = self.store.setting("claude_program").map(Into::into);
+                keep = connect::dialog(ui, state, program, claude, tree, data);
             }
             Dialog::Update(release) => keep = updates::dialog(ui, release, &mut self.actions),
             Dialog::Rename { id, name, title } => {
